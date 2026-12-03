@@ -132,6 +132,16 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX artworks_banner ON artworks(banner_id);
   `,
+  // Which AI provider and model made a variant. Earlier variants are filled in from what is known about them.
+  `
+  ALTER TABLE variants ADD COLUMN provider TEXT;
+  ALTER TABLE variants ADD COLUMN model TEXT;
+  UPDATE variants SET provider = CASE
+      WHEN concept LIKE 'Hình do ChatGPT%' THEN 'openai'
+      WHEN concept LIKE 'Hình do Gemini%' THEN 'gemini'
+      ELSE 'anthropic' END
+    WHERE origin = 'auto';
+  `,
 ];
 
 export class Db {

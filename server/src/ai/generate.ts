@@ -234,7 +234,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     const colours = result.colours.length ? result.colours : readContentColors(banner);
     db.run('UPDATE banners SET content_colors = ? WHERE id = ?', JSON.stringify(colours), bannerId);
     const paletteIndex = matchPalette(result.doc, config.palettes);
-    const variant = addVariant(db, { bannerId, origin: 'auto', concept: result.concept || null, paletteIndex: paletteIndex >= 0 ? paletteIndex : null, doc: result.doc });
+    const variant = addVariant(db, { bannerId, origin: 'auto', concept: result.concept || null, paletteIndex: paletteIndex >= 0 ? paletteIndex : null, doc: result.doc, provider: 'anthropic', model: ai.model });
     logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
     sse.send({ type: 'variant', variant, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
 
@@ -262,7 +262,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
               sse.signal,
             );
             const doc = BannerDoc.parse(placePicture(base, config, picture, serverMeasurer));
-            const extra = addVariant(db, { bannerId, origin: 'auto', concept: `Hình do ${label} vẽ`, paletteIndex: null, doc });
+            const extra = addVariant(db, { bannerId, origin: 'auto', concept: `Hình do ${label} vẽ`, paletteIndex: null, doc, provider, model: deps.settings.model(provider) });
             sse.send({ type: 'variant', variant: extra, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
           } catch (err) {
             const failure = describeAiError(err, deps.settings.model(provider));

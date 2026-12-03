@@ -3,7 +3,7 @@
 import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
+import { variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, ThemeToggle, toast } from '../components/ui';
 import { AutoPanel, ChatPanel, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
@@ -20,7 +20,6 @@ interface Loaded {
   info: AppInfoDto;
 }
 
-const ORIGIN_LABELS: Record<VariantDto['origin'], string> = { template: 'Mẫu gốc', auto: 'AI tự động', chat: 'Chat', copy: 'Bản sao' };
 
 export function EditorPage() {
   const bannerId = Number(useParams().id);
@@ -452,8 +451,8 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                     <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={`Mẫu ${index + 1}`} />
                   </button>
                   <div className="variant-meta">
-                    <span>
-                      Mẫu {index + 1} · {ORIGIN_LABELS[variant.origin]}
+                    <span title={variant.model ? `Model: ${variant.model}` : undefined}>
+                      Mẫu {index + 1} · {variantSource(variant)}
                     </span>
                     <IconButton label="Tạo bản sao của mẫu này" onClick={() => void duplicateVariant(variant)}>
                       <Copy size={13} />

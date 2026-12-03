@@ -85,7 +85,7 @@ export function bannerRoutes({ db }: Deps): Router {
     getBannerRow(db, id, user.id);
     const source = getVariant(db, parse(CopyBody, req.body).fromVariantId);
     if (!source || source.bannerId !== id) throw notFound('Không tìm thấy mẫu');
-    const variant = addVariant(db, { bannerId: id, origin: 'copy', concept: source.concept, paletteIndex: source.paletteIndex, doc: source.doc });
+    const variant = addVariant(db, { bannerId: id, origin: 'copy', concept: source.concept, paletteIndex: source.paletteIndex, doc: source.doc, provider: source.provider, model: source.model });
     res.status(201).json({ variant, banner: getBannerSummary(db, id, user.id) });
   });
 

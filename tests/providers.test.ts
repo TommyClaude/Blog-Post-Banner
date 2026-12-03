@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AiSettingsDto, AppInfoDto, BannerDetailDto, GenerateEvent } from '../shared/api';
+import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type VariantDto } from '../shared/api';
 import { contrastRatio, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { cleanImage } from '../server/src/ai/images';
@@ -249,8 +249,17 @@ describe('variants with pictures from image models', () => {
       expect(px.width).toBeLessThan(160);
     }
     expect(pictures.map((v) => v.concept).sort()).toEqual(['Hình do ChatGPT (OpenAI) vẽ', 'Hình do Gemini (Google) vẽ']);
+    // Every variant says which provider and model made it.
+    expect(claude).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-5' });
+    expect(pictures.map((v) => `${v.provider}:${v.model}`).sort()).toEqual(['gemini:gemini-nano-banana-2.1', 'openai:gpt-image-2.6-flare']);
+    expect(made.map((v) => variantSource(v)).sort()).toEqual(['ChatGPT', 'Claude', 'Gemini']);
     const saved = await reload(banner.id);
     expect(saved.variants).toHaveLength(4);
+    expect(saved.variants.map((v) => variantSource(v))).toEqual(expect.arrayContaining(['Mẫu gốc', 'Claude', 'ChatGPT', 'Gemini']));
+    // A copy keeps the maker of the variant it was copied from.
+    const picture = saved.variants.find((v) => v.provider === 'openai')!;
+    const copy = (await admin.json<{ variant: VariantDto }>('POST', `/api/banners/${banner.id}/variants`, { fromVariantId: picture.id })).data.variant;
+    expect(copy).toMatchObject({ origin: 'copy', provider: 'openai', model: 'gpt-image-2.6-flare' });
 
     // Each image model was asked once, for the background of its own variant.
     const openai = images.requests.find((r) => r.path === '/openai/images/generations')!;
@@ -472,11 +481,14 @@ describe('upgrading an existing installation', () => {
     raw.exec(`INSERT INTO styles (id, name, config, created_at, updated_at) VALUES (1, 'S', '{}', '2026-01-01', '2026-01-01')`);
     raw.exec(`INSERT INTO banners (id, user_id, style_id, name, created_at, updated_at) VALUES (1, 1, 1, 'B', '2026-01-01', '2026-01-01')`);
     raw.exec(`INSERT INTO generations (user_id, banner_id, kind, model, input_tokens, output_tokens, duration_ms, status, created_at) VALUES (1, 1, 'auto', 'claude-opus-5-5', 900, 70, 5, 'ok', '2026-01-02')`);
+    raw.exec(`INSERT INTO variants (banner_id, origin, concept, doc, created_at, updated_at) VALUES (1, 'template', NULL, '{}', '2026-01-01', '2026-01-01'), (1, 'auto', 'Thẻ thanh toán', '{}', '2026-01-02', '2026-01-02'), (1, 'auto', 'Hình do Gemini (Google) vẽ', '{}', '2026-01-02', '2026-01-02')`);
     raw.close();
 
     const db = openDb(file);
     expect(db.get('SELECT provider, kind, input_tokens, output_tokens, cost_usd, images FROM generations')).toEqual({ provider: 'anthropic', kind: 'auto', input_tokens: 900, output_tokens: 70, cost_usd: 0, images: 0 });
     expect(db.get('SELECT content_colors FROM banners')).toEqual({ content_colors: null });
+    // Variants made before the maker was recorded are attributed from what is known about them.
+    expect(db.all<{ provider: string | null }>('SELECT provider FROM variants ORDER BY id').map((r) => r.provider)).toEqual([null, 'anthropic', 'gemini']);
     db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, status, created_at) VALUES (1, 1, 'art', 'openai', 'ok', '2026-01-03')`);
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });

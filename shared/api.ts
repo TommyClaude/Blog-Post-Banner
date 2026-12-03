@@ -40,6 +40,9 @@ export interface VariantMetaDto {
   id: number;
   bannerId: number;
   origin: VariantOrigin;
+  /** The AI provider whose artwork the variant carries, and the model that made it; null for a variant no AI generated. */
+  provider: ProviderId | null;
+  model: string | null;
   concept: string | null;
   createdAt: string;
   updatedAt: string;
@@ -196,6 +199,14 @@ export type ChatEvent =
   | { type: 'message'; message: ChatMessageDto; userMessage: ChatMessageDto }
   | { type: 'error'; message: string }
   | { type: 'done' };
+
+const MAKERS: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+
+/** Short label of where a variant came from: the AI that made it, or how else it came about. */
+export function variantSource(variant: Pick<VariantMetaDto, 'origin' | 'provider'>): string {
+  if (variant.provider) return MAKERS[variant.provider] ?? variant.provider;
+  return { template: 'Mẫu gốc', auto: 'AI tự động', chat: 'Chat với AI', copy: 'Bản sao' }[variant.origin];
+}
 
 export function variantThumbUrl(variantId: number, updatedAt: string, scale = 0.5): string {
   return `/api/variants/${variantId}/thumb?scale=${scale}&v=${encodeURIComponent(updatedAt)}`;

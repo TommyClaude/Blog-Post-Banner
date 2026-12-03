@@ -2,12 +2,11 @@
 import { ArrowLeft, Download, ExternalLink, Images } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { variantThumbUrl, type AdminBannerDto, type AdminUserDto, type VariantMetaDto, type VariantOrigin } from '../../../shared/api';
+import { variantSource, variantThumbUrl, type AdminBannerDto, type AdminUserDto, type VariantMetaDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { cx, EmptyState, ErrorNote, formatDate, Modal, Spinner } from '../components/ui';
 import { fileSlug } from '../lib/assets';
 
-const ORIGIN_LABELS: Record<VariantOrigin, string> = { template: 'Mẫu gốc', auto: 'AI tự động', chat: 'Chat với AI', copy: 'Bản sao' };
 
 interface Preview {
   banner: AdminBannerDto;
@@ -94,7 +93,7 @@ export function AdminUserBannersPage() {
                   <button key={variant.id} type="button" className={cx('variant-tile', variant.id === banner.currentVariantId && 'is-current')} onClick={() => setPreview({ banner, variant, index })}>
                     <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={`Ảnh ${index + 1} của banner ${banner.name}`} loading="lazy" />
                     <span>
-                      Ảnh {index + 1} · {ORIGIN_LABELS[variant.origin]}
+                      Ảnh {index + 1} · {variantSource(variant)}
                       {variant.id === banner.currentVariantId ? ' · đang dùng' : ''}
                     </span>
                     <small>{formatDate(variant.createdAt)}</small>
@@ -120,7 +119,8 @@ export function AdminUserBannersPage() {
         >
           <img className="preview-image" src={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} alt={`Ảnh ${preview.index + 1} của banner ${preview.banner.name}`} />
           <p className="muted">
-            {ORIGIN_LABELS[preview.variant.origin]} · tạo {formatDate(preview.variant.createdAt)} · sửa {formatDate(preview.variant.updatedAt)}
+            {variantSource(preview.variant)}
+            {preview.variant.model ? ` (${preview.variant.model})` : ''} · tạo {formatDate(preview.variant.createdAt)} · sửa {formatDate(preview.variant.updatedAt)}
           </p>
           {preview.variant.concept && <p className="muted">Ý tưởng hình minh họa: {preview.variant.concept}</p>}
         </Modal>

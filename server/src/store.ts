@@ -109,6 +109,8 @@ interface VariantRow {
   id: number;
   banner_id: number;
   origin: VariantOrigin;
+  provider: ProviderId | null;
+  model: string | null;
   concept: string | null;
   palette_index: number | null;
   doc: string;
@@ -120,6 +122,8 @@ const toVariantMeta = (row: Omit<VariantRow, 'doc'>): VariantMetaDto => ({
   id: row.id,
   bannerId: row.banner_id,
   origin: row.origin,
+  provider: row.provider,
+  model: row.model,
   concept: row.concept,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -176,7 +180,7 @@ export function listVariants(db: Db, bannerId: number): VariantDto[] {
 
 export function listVariantMeta(db: Db, bannerId: number): VariantMetaDto[] {
   return db
-    .all<Omit<VariantRow, 'doc'>>('SELECT id, banner_id, origin, concept, palette_index, created_at, updated_at FROM variants WHERE banner_id = ? ORDER BY id', bannerId)
+    .all<Omit<VariantRow, 'doc'>>('SELECT id, banner_id, origin, provider, model, concept, palette_index, created_at, updated_at FROM variants WHERE banner_id = ? ORDER BY id', bannerId)
     .map(toVariantMeta);
 }
 
@@ -220,12 +224,15 @@ export function createBanner(db: Db, input: { userId: number; styleId: number; n
 }
 
 /** Add a variant and make it the current one. */
-export function addVariant(db: Db, input: { bannerId: number; origin: VariantOrigin; concept: string | null; paletteIndex: number | null; doc: BannerDoc }): VariantDto {
+export function addVariant(
+  db: Db,
+  input: { bannerId: number; origin: VariantOrigin; concept: string | null; paletteIndex: number | null; doc: BannerDoc; provider?: ProviderId | null; model?: string | null },
+): VariantDto {
   return db.tx(() => {
     const t = now();
     const { id } = db.run(
-      'INSERT INTO variants (banner_id, origin, concept, palette_index, doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      input.bannerId, input.origin, input.concept, input.paletteIndex, JSON.stringify(input.doc), t, t,
+      'INSERT INTO variants (banner_id, origin, provider, model, concept, palette_index, doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      input.bannerId, input.origin, input.provider ?? null, input.model ?? null, input.concept, input.paletteIndex, JSON.stringify(input.doc), t, t,
     );
     db.run('UPDATE banners SET current_variant_id = ?, updated_at = ? WHERE id = ?', id, t, input.bannerId);
     return toVariant(db.get<VariantRow>('SELECT * FROM variants WHERE id = ?', id)!);
