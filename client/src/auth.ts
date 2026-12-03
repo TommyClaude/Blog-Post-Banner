@@ -1,7 +1,8 @@
 // The signed-in user, shared by every page.
 import { create } from 'zustand';
-import type { UserDto } from '../../shared/api';
+import type { UserDto, UserRole } from '../../shared/api';
 import { api, setUnauthorizedHandler } from './api';
+import { currentLang, t } from './i18n';
 
 interface AuthState {
   user: UserDto | null;
@@ -35,5 +36,11 @@ export const useAuth = create<AuthState>((set) => ({
     }
   },
 }));
+
+/**
+ * Name of a role in the interface language. "Người dùng" is also the heading "Users"
+ * (navigation, page title), so the singular English role name cannot share its key.
+ */
+export const roleName = (role: UserRole): string => (role === 'admin' ? t('Quản trị viên') : currentLang() === 'en' ? 'User' : 'Người dùng');
 
 setUnauthorizedHandler(() => useAuth.setState({ user: null }));

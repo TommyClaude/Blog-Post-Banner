@@ -7,6 +7,7 @@ import { renderDoc } from '../../../shared/render';
 import type { BadgeElement, BannerDoc, BannerElement, Box, TextElement } from '../../../shared/schema';
 import { BADGE_LINE_HEIGHT, elementBox, layoutBadge, layoutText, textInkWidth } from '../../../shared/text';
 import { IconButton, Spinner } from '../components/ui';
+import { t } from '../i18n';
 import { assetsVersion, browserEnv, browserMeasurer, loadDocFonts, subscribeAssets } from '../lib/assets';
 import { useEditor, useEditorStore } from './store';
 
@@ -362,21 +363,21 @@ export function Stage({ busyLabel }: { busyLabel?: string | null }) {
             <div className="stage-busy">
               <div className="stage-busy-card">
                 <Spinner size={18} />
-                <span>{busyLabel || 'AI đang làm việc…'}</span>
+                <span>{busyLabel || t('AI đang làm việc…')}</span>
               </div>
             </div>
           )}
         </div>
       </div>
       <div className="zoom-bar">
-        <IconButton label="Thu nhỏ" onClick={() => stepZoom(-1)}>
+        <IconButton label={t('Thu nhỏ')} onClick={() => stepZoom(-1)}>
           <Minus size={15} />
         </IconButton>
         <span className="zoom-value">{Math.round(zoom * 100)}%</span>
-        <IconButton label="Phóng to" onClick={() => stepZoom(1)}>
+        <IconButton label={t('Phóng to')} onClick={() => stepZoom(1)}>
           <Plus size={15} />
         </IconButton>
-        <IconButton label="Vừa khung nhìn" active={manualZoom === null} onClick={() => setManualZoom(null)}>
+        <IconButton label={t('Vừa khung nhìn')} active={manualZoom === null} onClick={() => setManualZoom(null)}>
           <Maximize size={15} />
         </IconButton>
       </div>

@@ -4,6 +4,7 @@ import { FONT_WEIGHTS, fontUrl, nearestWeight } from '../../../shared/fonts';
 import { renderDoc, type RenderEnv } from '../../../shared/render';
 import type { BannerDoc } from '../../../shared/schema';
 import type { TextMeasurer } from '../../../shared/text';
+import { t } from '../i18n';
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -220,7 +221,7 @@ export async function renderToBlob(doc: BannerDoc, scale: number, type: 'image/p
   ctx.scale(scale, scale);
   renderDoc(ctx, doc, browserEnv);
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không xuất được ảnh'))), type, 0.92);
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t('Không xuất được ảnh')))), type, 0.92);
   });
 }
 

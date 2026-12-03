@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { variantSource, variantThumbUrl, type AdminBannerDto, type AdminUserDto, type VariantMetaDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
+import { roleName } from '../auth';
 import { cx, EmptyState, ErrorNote, formatDate, Modal, Spinner } from '../components/ui';
+import { t } from '../i18n';
 import { fileSlug } from '../lib/assets';
 
+/** The banner's name; the default name the server gives is shown in the interface language. */
+const bannerName = (name: string) => (name === 'Banner chưa đặt tên' ? t(name) : name);
 
 interface Preview {
   banner: AdminBannerDto;
@@ -36,7 +40,7 @@ export function AdminUserBannersPage() {
   return (
     <div className="page">
       <Link to="/admin/users" className="back-link">
-        <ArrowLeft size={15} /> Tất cả người dùng
+        <ArrowLeft size={15} /> {t('Tất cả người dùng')}
       </Link>
 
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -49,52 +53,53 @@ export function AdminUserBannersPage() {
         <>
           <div className="page-head">
             <div>
-              <h1>Ảnh của {data.user.name}</h1>
+              <h1>{t('Ảnh của {name}', { name: data.user.name })}</h1>
               <p>
-                {data.user.email} · {data.user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}
-                {data.user.disabled ? ' · Đã khóa' : ''} · đăng nhập gần nhất {formatDate(data.user.lastLoginAt)}
+                {data.user.email} · {roleName(data.user.role)}
+                {data.user.disabled ? ` · ${t('Đã khóa')}` : ''} · {t('đăng nhập gần nhất {date}', { date: formatDate(data.user.lastLoginAt) })}
               </p>
             </div>
           </div>
           <div className="stats">
             <div className="stat">
               <strong>{data.user.bannerCount}</strong>
-              <span>Banner</span>
+              <span>{t('Banner')}</span>
             </div>
             <div className="stat">
               <strong>{data.user.variantCount}</strong>
-              <span>Ảnh đã tạo</span>
+              <span>{t('Ảnh đã tạo')}</span>
             </div>
             <div className="stat">
               <strong>{data.user.aiRequestCount}</strong>
-              <span>Lượt dùng AI</span>
+              <span>{t('Lượt dùng AI')}</span>
             </div>
           </div>
 
-          {data.banners.length === 0 && <EmptyState icon={<Images size={34} />} title="Người này chưa tạo banner nào" />}
+          {data.banners.length === 0 && <EmptyState icon={<Images size={34} />} title={t('Người này chưa tạo banner nào')} />}
 
           {data.banners.map((banner) => (
             <section key={banner.id} className="user-banner">
               <header>
                 <div>
-                  <h2>{banner.name}</h2>
+                  <h2>{bannerName(banner.name)}</h2>
                   <span className="banner-meta">
-                    Style {banner.styleName} · {banner.variants.length} ảnh · tạo {formatDate(banner.createdAt)} · sửa {formatDate(banner.updatedAt)}
+                    {t('Style {style}', { style: banner.styleName })} · {banner.variants.length === 1 ? t('1 ảnh') : t('{count} ảnh', { count: banner.variants.length })} ·{' '}
+                    {t('tạo {created} · sửa {updated}', { created: formatDate(banner.createdAt), updated: formatDate(banner.updatedAt) })}
                   </span>
                 </div>
                 {banner.sourceUrl && (
                   <a href={banner.sourceUrl} target="_blank" rel="noreferrer noopener" className="source-link" title={banner.sourceUrl}>
-                    <ExternalLink size={14} /> Bài viết nguồn
+                    <ExternalLink size={14} /> {t('Bài viết nguồn')}
                   </a>
                 )}
               </header>
               <div className="variant-grid">
                 {banner.variants.map((variant, index) => (
                   <button key={variant.id} type="button" className={cx('variant-tile', variant.id === banner.currentVariantId && 'is-current')} onClick={() => setPreview({ banner, variant, index })}>
-                    <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={`Ảnh ${index + 1} của banner ${banner.name}`} loading="lazy" />
+                    <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={t('Ảnh {n} của banner {name}', { n: index + 1, name: bannerName(banner.name) })} loading="lazy" />
                     <span>
-                      Ảnh {index + 1} · {variantSource(variant)}
-                      {variant.id === banner.currentVariantId ? ' · đang dùng' : ''}
+                      {t('Ảnh {n}', { n: index + 1 })} · {t(variantSource(variant))}
+                      {variant.id === banner.currentVariantId ? ` · ${t('đang dùng')}` : ''}
                     </span>
                     <small>{formatDate(variant.createdAt)}</small>
                   </button>
@@ -107,22 +112,23 @@ export function AdminUserBannersPage() {
 
       {preview && (
         <Modal
-          title={`${preview.banner.name} — ảnh ${preview.index + 1}`}
+          title={`${bannerName(preview.banner.name)} — ${t('ảnh {n}', { n: preview.index + 1 })}`}
           onClose={() => setPreview(null)}
           width={920}
           footer={
             <a className="btn btn-primary" href={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} download={`${fileSlug(preview.banner.name)}-${preview.index + 1}.png`}>
               <Download size={16} />
-              <span>Tải ảnh PNG</span>
+              <span>{t('Tải ảnh PNG')}</span>
             </a>
           }
         >
-          <img className="preview-image" src={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} alt={`Ảnh ${preview.index + 1} của banner ${preview.banner.name}`} />
+          <img className="preview-image" src={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} alt={t('Ảnh {n} của banner {name}', { n: preview.index + 1, name: bannerName(preview.banner.name) })} />
           <p className="muted">
-            {variantSource(preview.variant)}
-            {preview.variant.model ? ` (${preview.variant.model})` : ''} · tạo {formatDate(preview.variant.createdAt)} · sửa {formatDate(preview.variant.updatedAt)}
+            {t(variantSource(preview.variant))}
+            {preview.variant.model ? ` (${preview.variant.model})` : ''} ·{' '}
+            {t('tạo {created} · sửa {updated}', { created: formatDate(preview.variant.createdAt), updated: formatDate(preview.variant.updatedAt) })}
           </p>
-          {preview.variant.concept && <p className="muted">Ý tưởng hình minh họa: {preview.variant.concept}</p>}
+          {preview.variant.concept && <p className="muted">{t('Ý tưởng hình minh họa: {concept}', { concept: preview.variant.concept })}</p>}
         </Modal>
       )}
     </div>

@@ -4,18 +4,26 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, Tip, toast } from '../components/ui';
+import { locale, t } from '../i18n';
 
 const usd = (value: number) => {
   // Small amounts keep more decimals so a single request does not read as $0.00.
   const digits = value > 0 && value < 1 ? 4 : 2;
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 };
-const count = (value: number) => value.toLocaleString('vi-VN');
+const count = (value: number) => value.toLocaleString(locale());
 
+// Vietnamese wording, translated where it is shown.
 const KEY_SOURCES: Record<NonNullable<ProviderSettingsDto['keySource']>, string> = {
   saved: 'Đã lưu API key trong ứng dụng',
   env: 'Dùng API key từ biến môi trường của máy chủ',
   profile: 'Dùng phiên đăng nhập "ant auth login" trên máy chủ',
+};
+
+/** A model's label from the server; the one made up for a model not in the list ends in " — đang dùng". */
+const modelLabel = (label: string) => {
+  const suffix = ' — đang dùng';
+  return label.endsWith(suffix) ? `${label.slice(0, -suffix.length)} — ${t('đang dùng')}` : t(label);
 };
 
 /** "" stands for "use the default", which the server stores as null. */
@@ -27,7 +35,7 @@ const numberOrNull = (text: string): number | null => {
 function UsageRow({ label, usage }: { label: string; usage: UsageDto }) {
   return (
     <tr>
-      <td>{label}</td>
+      <td>{t(label)}</td>
       <td className="num">{count(usage.requests)}</td>
       <td className="num">{count(usage.failed)}</td>
       <td className="num">{count(usage.inputTokens)}</td>
@@ -51,7 +59,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const unit = provider.id === 'anthropic' ? 'banner' : 'ảnh';
+  const perBanner = provider.id === 'anthropic';
   const left = Math.max(0, provider.budgetUsd - provider.month.costUsd);
 
   const save = async (e: FormEvent) => {
@@ -69,7 +77,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
       });
       setApiKey('');
       onChange(settings);
-      toast(`Đã lưu cài đặt ${provider.label}.`);
+      toast(t('Đã lưu cài đặt {provider}.', { provider: provider.label }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -78,12 +86,17 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   };
 
   const removeKey = async () => {
-    const ok = await confirmDialog({ title: 'Xóa API key?', message: `API key của ${provider.label} đã lưu trong ứng dụng sẽ bị xóa.`, confirmLabel: 'Xóa API key', danger: true });
+    const ok = await confirmDialog({
+      title: t('Xóa API key?'),
+      message: t('API key của {provider} đã lưu trong ứng dụng sẽ bị xóa.', { provider: provider.label }),
+      confirmLabel: t('Xóa API key'),
+      danger: true,
+    });
     if (!ok) return;
     try {
       onChange(await api.put<AiSettingsDto>(`/api/admin/ai/${provider.id}`, { apiKey: null }));
       setTest(null);
-      toast('Đã xóa API key.');
+      toast(t('Đã xóa API key.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -106,11 +119,11 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
       <header className="provider-head">
         <div>
           <h2>{provider.label}</h2>
-          <p>{provider.purpose}</p>
+          <p>{t(provider.purpose)}</p>
         </div>
         <span className={cx('tag', provider.keySource ? 'tag-ok' : 'tag-danger')}>
           {provider.keySource ? <CheckCircle2 size={12} /> : <CircleAlert size={12} />}
-          {provider.keySource ? `${KEY_SOURCES[provider.keySource]}${provider.keyHint ? ` (••••${provider.keyHint})` : ''}` : 'Chưa có API key'}
+          {provider.keySource ? `${t(KEY_SOURCES[provider.keySource])}${provider.keyHint ? ` (••••${provider.keyHint})` : ''}` : t('Chưa có API key')}
         </span>
       </header>
 
@@ -119,7 +132,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
           label="API key"
           hint={
             <a className="key-link" href={provider.keyUrl} target="_blank" rel="noreferrer noopener">
-              Tạo API key <ExternalLink size={12} />
+              {t('Tạo API key')} <ExternalLink size={12} />
             </a>
           }
           className="span-2"
@@ -131,7 +144,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
               type="password"
               autoComplete="off"
               spellCheck={false}
-              placeholder={provider.keySource === 'saved' ? `••••••••${provider.keyHint ?? ''}` : 'Dán API key vào đây'}
+              placeholder={provider.keySource === 'saved' ? `••••••••${provider.keyHint ?? ''}` : t('Dán API key vào đây')}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
@@ -141,7 +154,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
             {provider.models.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label}
+                {modelLabel(m.label)}
               </option>
             ))}
           </select>
@@ -149,8 +162,8 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         <Field
           label={
             <>
-              Hạn mức mỗi tháng (USD)
-              <Tip text={`Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định $${provider.defaultBudgetUsd}.`} />
+              {t('Hạn mức mỗi tháng (USD)')}
+              <Tip text={t('Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định {budget}.', { budget: `$${provider.defaultBudgetUsd}` })} />
             </>
           }
         >
@@ -159,8 +172,8 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         <Field
           label={
             <>
-              Giá đầu vào (USD / 1 triệu token)
-              <Tip text="Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model." />
+              {t('Giá đầu vào (USD / 1 triệu token)')}
+              <Tip text={t('Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model.')} />
             </>
           }
         >
@@ -169,8 +182,8 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         <Field
           label={
             <>
-              Giá đầu ra (USD / 1 triệu token)
-              <Tip text="Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model." />
+              {t('Giá đầu ra (USD / 1 triệu token)')}
+              <Tip text={t('Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model.')} />
             </>
           }
         >
@@ -179,14 +192,14 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="provider-actions span-2">
           <Button type="submit" variant="primary" busy={busy}>
-            Lưu
+            {t('Lưu')}
           </Button>
           <Button busy={testing} disabled={!provider.keySource} onClick={() => void runTest()}>
-            Kiểm tra API key
+            {t('Kiểm tra API key')}
           </Button>
           {provider.keySource === 'saved' && (
             <Button icon={<Trash2 size={14} />} onClick={() => void removeKey()}>
-              Xóa API key
+              {t('Xóa API key')}
             </Button>
           )}
           {test && (
@@ -201,13 +214,13 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         <table className="table">
           <thead>
             <tr>
-              <th>Đã dùng</th>
-              <th className="num">Lượt gọi</th>
-              <th className="num">Lỗi</th>
-              <th className="num">Token vào</th>
-              <th className="num">Token ra</th>
-              <th className="num">Ảnh</th>
-              <th className="num">Chi phí ước tính</th>
+              <th>{t('Đã dùng')}</th>
+              <th className="num">{t('Lượt gọi')}</th>
+              <th className="num">{t('Lỗi')}</th>
+              <th className="num">{t('Token vào')}</th>
+              <th className="num">{t('Token ra')}</th>
+              <th className="num">{t('Số ảnh')}</th>
+              <th className="num">{t('Chi phí ước tính')}</th>
             </tr>
           </thead>
           <tbody>
@@ -218,21 +231,45 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
       </div>
 
       <div className="provider-foot">
-        <span>{provider.unitCostUsd === null ? `Chưa có dữ liệu để tính chi phí mỗi ${unit}.` : `Trung bình mỗi ${unit}: ${usd(provider.unitCostUsd)}.`}</span>
-        {
-          <span className={cx(left === 0 && 'is-over')}>
-            Hạn mức tháng này: đã dùng {usd(provider.month.costUsd)} / {usd(provider.budgetUsd)}, còn <strong>{usd(left)}</strong>
-            {provider.unitsLeft !== null && (
+        <span>
+          {provider.unitCostUsd === null
+            ? perBanner
+              ? t('Chưa có dữ liệu để tính chi phí mỗi banner.')
+              : t('Chưa có dữ liệu để tính chi phí mỗi ảnh.')
+            : perBanner
+              ? t('Trung bình mỗi banner: {cost}.', { cost: usd(provider.unitCostUsd) })
+              : t('Trung bình mỗi ảnh: {cost}.', { cost: usd(provider.unitCostUsd) })}
+        </span>
+        <span className={cx(left === 0 && 'is-over')}>
+          {/* The amount left and the units it buys are set in bold, so each sentence is split at its placeholder. */}
+          {(() => {
+            const [before, after] = t('Hạn mức tháng này: đã dùng {used} / {budget}, còn {left}', { used: usd(provider.month.costUsd), budget: usd(provider.budgetUsd) }).split('{left}');
+            return (
               <>
-                {' '}
-                (khoảng <strong>{count(provider.unitsLeft)}</strong> {unit})
+                {before}
+                <strong>{usd(left)}</strong>
+                {after}
               </>
-            )}
-            .{left === 0 && ' Đã chạm hạn mức: các yêu cầu tới nhà cung cấp này đang bị dừng.'}
-          </span>
-        }
+            );
+          })()}
+          {provider.unitsLeft !== null &&
+            (() => {
+              const n = provider.unitsLeft;
+              const text = perBanner ? (n === 1 ? t('(khoảng 1 banner)') : t('(khoảng {count} banner)')) : n === 1 ? t('(khoảng 1 ảnh)') : t('(khoảng {count} ảnh)');
+              const [before, after] = text.includes('{count}') ? text.split('{count}') : [text, ''];
+              return (
+                <>
+                  {' '}
+                  {before}
+                  {text.includes('{count}') && <strong>{count(n)}</strong>}
+                  {after}
+                </>
+              );
+            })()}
+          .{left === 0 && ` ${t('Đã chạm hạn mức: các yêu cầu tới nhà cung cấp này đang bị dừng.')}`}
+        </span>
         <a href={provider.billingUrl} target="_blank" rel="noreferrer noopener">
-          Xem số dư thật ở trang thanh toán của nhà cung cấp <ExternalLink size={12} />
+          {t('Xem số dư thật ở trang thanh toán của nhà cung cấp')} <ExternalLink size={12} />
         </a>
       </div>
     </section>
@@ -258,8 +295,8 @@ export function AdminAiPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Cài đặt AI</h1>
-          <p>API key, model và chi phí của từng nhà cung cấp AI.</p>
+          <h1>{t('Cài đặt AI')}</h1>
+          <p>{t('API key, model và chi phí của từng nhà cung cấp AI.')}</p>
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -273,23 +310,23 @@ export function AdminAiPage() {
           <div className="stats">
             <div className="stat">
               <strong>{count(settings.bannersMonth)}</strong>
-              <span>Banner AI tạo tháng này</span>
+              <span>{t('Banner AI tạo tháng này')}</span>
             </div>
             <div className="stat">
               <strong>{count(settings.bannersTotal)}</strong>
-              <span>Banner AI tạo từ trước đến nay</span>
+              <span>{t('Banner AI tạo từ trước đến nay')}</span>
             </div>
             <div className="stat">
               <strong>{usd(monthCost)}</strong>
-              <span>Chi phí ước tính tháng này</span>
+              <span>{t('Chi phí ước tính tháng này')}</span>
             </div>
             <div className="stat">
               <strong>{usd(totalCost)}</strong>
-              <span>Chi phí ước tính từ trước đến nay</span>
+              <span>{t('Chi phí ước tính từ trước đến nay')}</span>
             </div>
           </div>
-          <p className="muted">Chi phí là số ước tính từ số token của từng lần gọi. “Còn lại” tính theo hạn mức tháng, không phải số dư thật.</p>
-          <div className="provider-tabs" role="tablist" aria-label="Nhà cung cấp AI">
+          <p className="muted">{t('Chi phí là số ước tính từ số token của từng lần gọi. “Còn lại” tính theo hạn mức tháng, không phải số dư thật.')}</p>
+          <div className="provider-tabs" role="tablist" aria-label={t('Nhà cung cấp AI')}>
             {settings.providers.map((provider) => (
               <button
                 key={provider.id}
@@ -300,11 +337,11 @@ export function AdminAiPage() {
                 className={cx('provider-tab', provider.id === active && 'is-active')}
                 onClick={() => setActive(provider.id)}
               >
-                <span className={cx('provider-dot', provider.keySource ? 'is-on' : 'is-off')} title={provider.keySource ? 'Đã có API key' : 'Chưa có API key'} />
+                <span className={cx('provider-dot', provider.keySource ? 'is-on' : 'is-off')} title={provider.keySource ? t('Đã có API key') : t('Chưa có API key')} />
                 <span className="provider-tab-text">
                   <strong>{provider.label}</strong>
                   <small>
-                    {provider.keySource ? `${usd(provider.month.costUsd)} / ${usd(provider.budgetUsd)} tháng này` : 'Chưa có API key'}
+                    {provider.keySource ? t('{used} / {budget} tháng này', { used: usd(provider.month.costUsd), budget: usd(provider.budgetUsd) }) : t('Chưa có API key')}
                   </small>
                 </span>
               </button>

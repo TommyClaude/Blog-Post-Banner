@@ -4,8 +4,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { AdminUserDto, UserRole } from '../../../shared/api';
 import { api, errorMessage } from '../api';
-import { useAuth } from '../auth';
+import { roleName, useAuth } from '../auth';
 import { Button, confirmDialog, cx, ErrorNote, Field, formatDate, IconButton, Modal, Spinner, toast } from '../components/ui';
+import { t } from '../i18n';
 
 function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | null; isSelf: boolean; onClose(): void; onSaved(user: AdminUserDto): void }) {
   const [name, setName] = useState(user?.name ?? '');
@@ -18,8 +19,8 @@ function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | n
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError('Tên không được để trống.');
-    if ((!user || password) && password.length < 8) return setError('Mật khẩu cần ít nhất 8 ký tự.');
+    if (!name.trim()) return setError(t('Tên không được để trống.'));
+    if ((!user || password) && password.length < 8) return setError(t('Mật khẩu cần ít nhất 8 ký tự.'));
     setBusy(true);
     setError(null);
     try {
@@ -33,7 +34,7 @@ function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | n
           })
         : await api.post<{ user: AdminUserDto }>('/api/admin/users', { name: name.trim(), email: email.trim(), role, password });
       onSaved(saved.user);
-      toast(user ? 'Đã lưu thay đổi.' : 'Đã tạo người dùng.');
+      toast(user ? t('Đã lưu thay đổi.') : t('Đã tạo người dùng.'));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -43,38 +44,38 @@ function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | n
 
   return (
     <Modal
-      title={user ? 'Sửa người dùng' : 'Thêm người dùng'}
+      title={user ? t('Sửa người dùng') : t('Thêm người dùng')}
       onClose={onClose}
       width={460}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose}>{t('Hủy')}</Button>
           <Button variant="primary" type="submit" form="user-form" busy={busy}>
-            {user ? 'Lưu thay đổi' : 'Tạo người dùng'}
+            {user ? t('Lưu thay đổi') : t('Tạo người dùng')}
           </Button>
         </>
       }
     >
       <form id="user-form" className="form" onSubmit={(e) => void submit(e)}>
-        <Field label="Tên hiển thị">
+        <Field label={t('Tên hiển thị')}>
           <input className="input" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required />
         </Field>
-        <Field label="Email đăng nhập">
+        <Field label={t('Email đăng nhập')}>
           <input className="input" type="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
         </Field>
-        <Field label="Vai trò" hint={isSelf ? 'Bạn không thể tự đổi vai trò của chính mình.' : 'Quản trị viên quản lý được người dùng và style.'}>
+        <Field label={t('Vai trò')} hint={isSelf ? t('Bạn không thể tự đổi vai trò của chính mình.') : t('Quản trị viên quản lý được người dùng và style.')}>
           <select className="input" value={role} onChange={(e) => setRole(e.target.value as UserRole)} disabled={isSelf}>
-            <option value="user">Người dùng</option>
-            <option value="admin">Quản trị viên</option>
+            <option value="user">{roleName('user')}</option>
+            <option value="admin">{roleName('admin')}</option>
           </select>
         </Field>
-        <Field label={user ? 'Mật khẩu mới' : 'Mật khẩu'} hint={user ? 'Để trống nếu không đổi. Đổi mật khẩu sẽ đăng xuất người này khỏi mọi thiết bị.' : 'Ít nhất 8 ký tự.'}>
+        <Field label={user ? t('Mật khẩu mới') : t('Mật khẩu')} hint={user ? t('Để trống nếu không đổi. Đổi mật khẩu sẽ đăng xuất người này khỏi mọi thiết bị.') : t('Ít nhất 8 ký tự.')}>
           <input className="input" type="password" value={password} maxLength={200} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required={!user} />
         </Field>
         {user && !isSelf && (
           <label className="check">
             <input type="checkbox" checked={disabled} onChange={(e) => setDisabled(e.target.checked)} />
-            <span>Khóa tài khoản (không đăng nhập được, dữ liệu vẫn giữ nguyên)</span>
+            <span>{t('Khóa tài khoản (không đăng nhập được, dữ liệu vẫn giữ nguyên)')}</span>
           </label>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -110,21 +111,29 @@ export function AdminUsersPage() {
   };
 
   const remove = async (user: AdminUserDto) => {
+    // The name is set in bold, so the sentence is split at its placeholder.
+    const [before, after] = t('Tài khoản {name} ({email}) sẽ bị xóa cùng {banners} banner và {images} ảnh của người này. Thao tác này không hoàn tác được. Nếu chỉ muốn chặn đăng nhập, hãy khóa tài khoản thay vì xóa.', {
+      email: user.email,
+      banners: user.bannerCount,
+      images: user.variantCount,
+    }).split('{name}');
     const ok = await confirmDialog({
-      title: 'Xóa người dùng?',
+      title: t('Xóa người dùng?'),
       message: (
         <>
-          Tài khoản <strong>{user.name}</strong> ({user.email}) sẽ bị xóa cùng {user.bannerCount} banner và {user.variantCount} ảnh của người này. Thao tác này không hoàn tác được. Nếu chỉ muốn chặn đăng nhập, hãy khóa tài khoản thay vì xóa.
+          {before}
+          <strong>{user.name}</strong>
+          {after}
         </>
       ),
-      confirmLabel: 'Xóa người dùng',
+      confirmLabel: t('Xóa người dùng'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/admin/users/${user.id}`);
       setUsers((list) => (list ?? []).filter((u) => u.id !== user.id));
-      toast('Đã xóa người dùng.');
+      toast(t('Đã xóa người dùng.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -136,12 +145,12 @@ export function AdminUsersPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Người dùng</h1>
-          <p>Tạo, sửa, khóa hoặc xóa tài khoản và xem mỗi người đã tạo bao nhiêu ảnh.</p>
+          <h1>{t('Người dùng')}</h1>
+          <p>{t('Tạo, sửa, khóa hoặc xóa tài khoản và xem mỗi người đã tạo bao nhiêu ảnh.')}</p>
         </div>
         <div className="page-actions">
           <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setDialog({ user: null })}>
-            Thêm người dùng
+            {t('Thêm người dùng')}
           </Button>
         </div>
       </div>
@@ -157,33 +166,33 @@ export function AdminUsersPage() {
           <div className="stats">
             <div className="stat">
               <strong>{users.length}</strong>
-              <span>Người dùng</span>
+              <span>{t('Người dùng')}</span>
             </div>
             <div className="stat">
               <strong>{totals.banners}</strong>
-              <span>Banner</span>
+              <span>{t('Banner')}</span>
             </div>
             <div className="stat">
               <strong>{totals.images}</strong>
-              <span>Ảnh đã tạo</span>
+              <span>{t('Ảnh đã tạo')}</span>
             </div>
             <div className="stat">
               <strong>{totals.ai}</strong>
-              <span>Lượt dùng AI</span>
+              <span>{t('Lượt dùng AI')}</span>
             </div>
           </div>
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Người dùng</th>
-                  <th>Vai trò</th>
-                  <th className="num">Banner</th>
-                  <th className="num">Ảnh đã tạo</th>
-                  <th className="num">Lượt dùng AI</th>
-                  <th>Đăng nhập gần nhất</th>
-                  <th>Banner gần nhất</th>
-                  <th aria-label="Thao tác" />
+                  <th>{t('Người dùng')}</th>
+                  <th>{t('Vai trò')}</th>
+                  <th className="num">{t('Banner')}</th>
+                  <th className="num">{t('Ảnh đã tạo')}</th>
+                  <th className="num">{t('Lượt dùng AI')}</th>
+                  <th>{t('Đăng nhập gần nhất')}</th>
+                  <th>{t('Banner gần nhất')}</th>
+                  <th aria-label={t('Thao tác')} />
                 </tr>
               </thead>
               <tbody>
@@ -195,17 +204,17 @@ export function AdminUsersPage() {
                         <div>
                           <strong>
                             {user.name}
-                            {user.id === me.id && <span className="tag">Bạn</span>}
+                            {user.id === me.id && <span className="tag">{t('Bạn')}</span>}
                           </strong>
                           <span>{user.email}</span>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <span className={cx('tag', user.role === 'admin' && 'tag-accent')}>{user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}</span>
+                      <span className={cx('tag', user.role === 'admin' && 'tag-accent')}>{roleName(user.role)}</span>
                       {user.disabled && (
                         <span className="tag tag-danger">
-                          <Lock size={11} /> Đã khóa
+                          <Lock size={11} /> {t('Đã khóa')}
                         </span>
                       )}
                     </td>
@@ -218,12 +227,12 @@ export function AdminUsersPage() {
                       <div className="row-actions">
                         <Link to={`/admin/users/${user.id}`} className="btn btn-default btn-sm">
                           <Images size={14} />
-                          <span>Xem ảnh</span>
+                          <span>{t('Xem ảnh')}</span>
                         </Link>
-                        <IconButton label="Sửa" onClick={() => setDialog({ user })}>
+                        <IconButton label={t('Sửa')} onClick={() => setDialog({ user })}>
                           <Pencil size={15} />
                         </IconButton>
-                        <IconButton label={user.id === me.id ? 'Không thể xóa tài khoản của chính bạn' : 'Xóa'} className="is-danger" disabled={user.id === me.id} onClick={() => void remove(user)}>
+                        <IconButton label={user.id === me.id ? t('Không thể xóa tài khoản của chính bạn') : t('Xóa')} className="is-danger" disabled={user.id === me.id} onClick={() => void remove(user)}>
                           <Trash2 size={15} />
                         </IconButton>
                       </div>

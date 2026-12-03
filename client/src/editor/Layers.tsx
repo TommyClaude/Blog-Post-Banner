@@ -5,6 +5,7 @@ import { newElementId } from '../../../shared/doc';
 import { fileUrl, type BannerElement, type StyleAsset } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
 import { Button, cx, IconButton, toast } from '../components/ui';
+import { t } from '../i18n';
 import { elementLabel, useEditor, useEditorStore } from './store';
 
 function TypeIcon({ el }: { el: BannerElement }) {
@@ -29,7 +30,7 @@ export function Layers() {
   const actions = store.getState();
   return (
     <div className="layers">
-      {elements.length === 0 && <p className="insp-text">Banner chưa có phần tử nào.</p>}
+      {elements.length === 0 && <p className="insp-text">{t('Banner chưa có phần tử nào.')}</p>}
       {[...elements].reverse().map((el) => (
         <div key={el.id} className={cx('layer', el.id === selectedId && 'is-active', el.hidden && 'is-hidden')} onClick={() => actions.select(el.id)}>
           <span className="layer-icon">
@@ -37,7 +38,7 @@ export function Layers() {
           </span>
           <span className="layer-name">{elementLabel(el)}</span>
           <IconButton
-            label={el.locked ? 'Mở khóa' : 'Khóa vị trí'}
+            label={el.locked ? t('Mở khóa') : t('Khóa vị trí')}
             active={Boolean(el.locked)}
             className={el.locked ? undefined : 'layer-quiet'}
             onClick={(e) => {
@@ -48,7 +49,7 @@ export function Layers() {
             <Lock size={13} />
           </IconButton>
           <IconButton
-            label={el.hidden ? 'Hiện' : 'Ẩn'}
+            label={el.hidden ? t('Hiện') : t('Ẩn')}
             active={Boolean(el.hidden)}
             className={el.hidden ? undefined : 'layer-quiet'}
             onClick={(e) => {
@@ -59,7 +60,7 @@ export function Layers() {
             {el.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
           </IconButton>
           <IconButton
-            label="Xóa"
+            label={t('Xóa')}
             className="layer-quiet is-danger"
             onClick={(e) => {
               e.stopPropagation();
@@ -103,7 +104,8 @@ export function InsertBar() {
       x: style.padding.left,
       y: Math.round(doc.height / 2 - 20),
       w: Math.min(480, doc.width - style.padding.left - style.padding.right),
-      text: 'Nội dung mới',
+      // The starting text is shown on the canvas, so it is in the interface language; the name stays as stored.
+      text: t('Nội dung mới'),
       fontFamily: style.fontFamily,
       fontWeight: 500,
       fontSize: 30,
@@ -160,19 +162,19 @@ export function InsertBar() {
   return (
     <div className="insert-bar" ref={root}>
       <Button size="sm" icon={<Type size={14} />} disabled={busy} onClick={addText}>
-        Chữ
+        {t('Chữ')}
       </Button>
       <div className="menu-anchor">
         <Button size="sm" icon={<Shapes size={14} />} disabled={busy} onClick={() => setMenu(menu === 'shape' ? null : 'shape')}>
-          Hình khối
+          {t('Hình khối')}
         </Button>
         {menu === 'shape' && (
           <div className="menu">
             <button type="button" onClick={() => addShape('rect')}>
-              <Square size={14} /> Hình chữ nhật
+              <Square size={14} /> {t('Hình chữ nhật')}
             </button>
             <button type="button" onClick={() => addShape('ellipse')}>
-              <Circle size={14} /> Hình elip
+              <Circle size={14} /> {t('Hình elip')}
             </button>
           </div>
         )}
@@ -189,7 +191,7 @@ export function InsertBar() {
         }}
       />
       <Button size="sm" icon={<ImagePlus size={14} />} disabled={busy} busy={uploading} onClick={() => fileInput.current?.click()}>
-        Ảnh
+        {t('Ảnh')}
       </Button>
       {assets.length > 0 && (
         <div className="menu-anchor">
@@ -199,8 +201,8 @@ export function InsertBar() {
           {menu === 'asset' && (
             <div className="menu menu-assets">
               {assets.map((asset) => (
-                <button key={asset.key} type="button" className="asset-tile" title={asset.name} onClick={() => addAsset(asset)}>
-                  <img src={fileUrl(asset.fileId)} alt={asset.name} />
+                <button key={asset.key} type="button" className="asset-tile" title={t(asset.name)} onClick={() => addAsset(asset)}>
+                  <img src={fileUrl(asset.fileId)} alt={t(asset.name)} />
                 </button>
               ))}
             </div>

@@ -7,6 +7,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { newElementId } from '../../../shared/doc';
 import type { ContentColorDto } from '../../../shared/api';
 import type { BannerDoc, BannerElement, StyleConfig } from '../../../shared/schema';
+import { t } from '../i18n';
 
 const HISTORY_LIMIT = 80;
 /** Changes with the same key that follow each other this quickly form one undo step. */
@@ -101,15 +102,15 @@ export function createEditorStore(init: { doc: BannerDoc; style: StyleConfig; te
         if (s.busy) return;
         const next = recipe(s.doc);
         if (next === s.doc) return;
-        const t = Date.now();
-        const coalesce = key !== undefined && key === s.lastKey && t - s.lastAt < COALESCE_MS;
+        const now = Date.now();
+        const coalesce = key !== undefined && key === s.lastKey && now - s.lastAt < COALESCE_MS;
         set({
           doc: next,
           past: coalesce ? s.past : [...s.past, s.doc].slice(-HISTORY_LIMIT),
           future: [],
           revision: s.revision + 1,
           lastKey: key ?? null,
-          lastAt: t,
+          lastAt: now,
         });
       },
 
@@ -247,19 +248,26 @@ export function useEditor<T>(selector: (state: EditorState) => T): T {
   return useStore(useEditorStore(), selector);
 }
 
-/** Label of an element in lists: its name, or a description of what it is. */
+/**
+ * Label of an element in lists, in the interface language: its name, or a description of what it is.
+ * Names given by the seeds and the AI are Vietnamese words with an English translation.
+ */
 export function elementLabel(el: BannerElement): string {
-  if (el.name) return el.name;
+  if (el.name) {
+    // Pictures drawn by an image model are named after it: 'Hình minh họa (Gemini)'.
+    const drawn = /^Hình minh họa \((.+)\)$/.exec(el.name);
+    return drawn ? t('Hình minh họa ({maker})', { maker: drawn[1] }) : t(el.name);
+  }
   switch (el.type) {
     case 'text':
-      return el.text.split('\n')[0].slice(0, 30) || 'Chữ';
+      return el.text.split('\n')[0].slice(0, 30) || t('Chữ');
     case 'badge':
-      return 'Badge';
+      return t('Badge');
     case 'image':
-      return 'Ảnh';
+      return t('Ảnh');
     case 'svg':
-      return 'Hình minh họa';
+      return t('Hình minh họa');
     case 'shape':
-      return el.shape === 'ellipse' ? 'Hình elip' : 'Hình chữ nhật';
+      return el.shape === 'ellipse' ? t('Hình elip') : t('Hình chữ nhật');
   }
 }

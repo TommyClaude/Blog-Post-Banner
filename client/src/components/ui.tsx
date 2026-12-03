@@ -92,7 +92,7 @@ export function ThemeToggle() {
   const theme = useTheme((s) => s.theme);
   const toggle = useTheme((s) => s.toggle);
   return (
-    <IconButton label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'} className="theme-toggle" onClick={toggle}>
+    <IconButton label={theme === 'dark' ? t('Chuyển sang giao diện sáng') : t('Chuyển sang giao diện tối')} className="theme-toggle" onClick={toggle}>
       {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
     </IconButton>
   );
@@ -177,7 +177,7 @@ export function ColorInput({ value, onChange, swatches, ...rest }: ColorInputPro
     <div className="color-input">
       <div className="color-row">
         <span className="color-well" style={{ background: value }}>
-          <input type="color" value={value.slice(0, 7)} onChange={(e) => onChange(e.target.value)} aria-label={rest['aria-label'] ?? 'Chọn màu'} />
+          <input type="color" value={value.slice(0, 7)} onChange={(e) => onChange(e.target.value)} aria-label={rest['aria-label'] ?? t('Chọn màu')} />
         </span>
         <input
           className="input"
@@ -197,7 +197,7 @@ export function ColorInput({ value, onChange, swatches, ...rest }: ColorInputPro
       {swatches && swatches.length > 0 && (
         <div className="swatches">
           {swatches.map((c) => (
-            <button key={c} type="button" className={cx('swatch', c.toLowerCase() === value.toLowerCase() && 'is-active')} style={{ background: c }} title={c} aria-label={`Màu ${c}`} onClick={() => onChange(c)} />
+            <button key={c} type="button" className={cx('swatch', c.toLowerCase() === value.toLowerCase() && 'is-active')} style={{ background: c }} title={c} aria-label={t('Màu {color}', { color: c })} onClick={() => onChange(c)} />
           ))}
         </div>
       )}
@@ -237,7 +237,7 @@ export function Modal({ title, onClose, children, footer, width = 480 }: { title
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ width }} ref={ref}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <IconButton label="Đóng" onClick={onClose}>
+          <IconButton label={t('Đóng')} onClick={onClose}>
             <X size={18} />
           </IconButton>
         </div>
@@ -276,7 +276,7 @@ let toastId = 0;
 export function confirmDialog(options: { title: string; message: ReactNode; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     useFeedback.setState({
-      confirm: { title: options.title, message: options.message, confirmLabel: options.confirmLabel ?? 'Đồng ý', danger: options.danger ?? false, resolve },
+      confirm: { title: options.title, message: options.message, confirmLabel: options.confirmLabel ?? t('Đồng ý'), danger: options.danger ?? false, resolve },
     });
   });
 }
@@ -303,7 +303,7 @@ export function FeedbackHost() {
           width={420}
           footer={
             <>
-              <Button onClick={() => answer(false)}>Hủy</Button>
+              <Button onClick={() => answer(false)}>{t('Hủy')}</Button>
               <Button variant={confirm.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
                 {confirm.confirmLabel}
               </Button>

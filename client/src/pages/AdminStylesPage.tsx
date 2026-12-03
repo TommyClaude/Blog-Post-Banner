@@ -6,6 +6,7 @@ import type { StyleDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { DocPreview } from '../components/DocPreview';
 import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatDate, IconButton, Modal, Spinner, toast } from '../components/ui';
+import { t } from '../i18n';
 
 function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void }) {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError('Tên style không được để trống.');
+    if (!name.trim()) return setError(t('Tên style không được để trống.'));
     setBusy(true);
     setError(null);
     try {
@@ -35,31 +36,31 @@ function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void
 
   return (
     <Modal
-      title="Tạo style mới"
+      title={t('Tạo style mới')}
       onClose={onClose}
       width={480}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose}>{t('Hủy')}</Button>
           <Button variant="primary" type="submit" form="create-style" busy={busy} icon={<Plus size={16} />}>
-            Tạo style
+            {t('Tạo style')}
           </Button>
         </>
       }
     >
       <form id="create-style" className="form" onSubmit={(e) => void submit(e)}>
-        <Field label="Tên style">
-          <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ví dụ: YayCommerce" required />
+        <Field label={t('Tên style')}>
+          <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t('Ví dụ: YayCommerce')} required />
         </Field>
-        <Field label="Mô tả ngắn (không bắt buộc)" hint="Người dùng thấy dòng này khi chọn style cho banner mới.">
+        <Field label={t('Mô tả ngắn (không bắt buộc)')} hint={t('Người dùng thấy dòng này khi chọn style cho banner mới.')}>
           <input className="input" value={description} maxLength={400} onChange={(e) => setDescription(e.target.value)} />
         </Field>
-        <Field label="Bắt đầu từ" hint="Sao chép thì giữ nguyên định nghĩa, bảng màu, logo và bố cục của style gốc để bạn sửa tiếp.">
+        <Field label={t('Bắt đầu từ')} hint={t('Sao chép thì giữ nguyên định nghĩa, bảng màu, logo và bố cục của style gốc để bạn sửa tiếp.')}>
           <select className="input" value={fromStyleId} onChange={(e) => setFromStyleId(e.target.value)}>
-            <option value="">Style trống</option>
+            <option value="">{t('Style trống')}</option>
             {styles.map((s) => (
               <option key={s.id} value={s.id}>
-                Bản sao của “{s.name}”
+                {t('Bản sao của “{name}”', { name: s.name })}
               </option>
             ))}
           </select>
@@ -90,7 +91,7 @@ export function AdminStylesPage() {
     try {
       const res = await api.put<{ style: StyleDto }>(`/api/styles/${style.id}`, { name: style.name, description: style.description, config: style.config, archived });
       setStyles((list) => (list ?? []).map((s) => (s.id === style.id ? res.style : s)));
-      toast(archived ? 'Đã lưu trữ style. Banner cũ vẫn dùng được, nhưng không tạo banner mới từ style này.' : 'Style đã hoạt động trở lại.');
+      toast(archived ? t('Đã lưu trữ style. Banner cũ vẫn dùng được, nhưng không tạo banner mới từ style này.') : t('Style đã hoạt động trở lại.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -98,30 +99,33 @@ export function AdminStylesPage() {
 
   const duplicate = async (style: StyleDto) => {
     try {
-      const res = await api.post<{ style: StyleDto }>('/api/styles', { name: `${style.name} (bản sao)`.slice(0, 80), fromStyleId: style.id });
+      const res = await api.post<{ style: StyleDto }>('/api/styles', { name: t('{name} (bản sao)', { name: style.name }).slice(0, 80), fromStyleId: style.id });
       setStyles((list) => [...(list ?? []), res.style]);
-      toast('Đã nhân bản style.');
+      toast(t('Đã nhân bản style.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
   };
 
   const remove = async (style: StyleDto) => {
+    const [before, after] = t('Style {name} cùng logo và banner mẫu của nó sẽ bị xóa. Thao tác này không hoàn tác được.').split('{name}');
     const ok = await confirmDialog({
-      title: 'Xóa style?',
+      title: t('Xóa style?'),
       message: (
         <>
-          Style <strong>{style.name}</strong> cùng logo và banner mẫu của nó sẽ bị xóa. Thao tác này không hoàn tác được.
+          {before}
+          <strong>{style.name}</strong>
+          {after}
         </>
       ),
-      confirmLabel: 'Xóa style',
+      confirmLabel: t('Xóa style'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/styles/${style.id}`);
       setStyles((list) => (list ?? []).filter((s) => s.id !== style.id));
-      toast('Đã xóa style.');
+      toast(t('Đã xóa style.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -131,12 +135,12 @@ export function AdminStylesPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Style</h1>
-          <p>Mỗi style định nghĩa cách thiết kế: lời dặn cho AI, kích thước, padding, font, bảng màu, logo và bố cục mẫu.</p>
+          <h1>{t('Style')}</h1>
+          <p>{t('Mỗi style định nghĩa cách thiết kế: lời dặn cho AI, kích thước, padding, font, bảng màu, logo và bố cục mẫu.')}</p>
         </div>
         <div className="page-actions">
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
-            Tạo style mới
+            {t('Tạo style mới')}
           </Button>
         </div>
       </div>
@@ -148,41 +152,44 @@ export function AdminStylesPage() {
         </div>
       )}
       {styles && styles.length === 0 && (
-        <EmptyState icon={<Palette size={34} />} title="Chưa có style nào">
-          <p>Tạo style đầu tiên để mọi người bắt đầu thiết kế banner.</p>
+        <EmptyState icon={<Palette size={34} />} title={t('Chưa có style nào')}>
+          <p>{t('Tạo style đầu tiên để mọi người bắt đầu thiết kế banner.')}</p>
         </EmptyState>
       )}
 
       <div className="style-grid">
         {(styles ?? []).map((style) => (
           <article key={style.id} className={cx('style-card', style.archived && 'is-off')}>
-            <Link to={`/admin/styles/${style.id}`} className="style-thumb" aria-label={`Chỉnh sửa style ${style.name}`}>
+            <Link to={`/admin/styles/${style.id}`} className="style-thumb" aria-label={t('Chỉnh sửa style {name}', { name: style.name })}>
               <DocPreview doc={style.config.template} width={420} />
             </Link>
             <div className="style-body">
               <h2>
                 <Link to={`/admin/styles/${style.id}`}>{style.name}</Link>
-                {style.archived && <span className="tag">Đã lưu trữ</span>}
+                {style.archived && <span className="tag">{t('Đã lưu trữ')}</span>}
               </h2>
-              {style.description && <p>{style.description}</p>}
+              {style.description && <p>{t(style.description)}</p>}
               <span className="banner-meta">
-                {style.config.width} × {style.config.height}px · {style.config.fontFamily} · {style.config.palettes.length} bảng màu · {style.config.assets.length} logo/ảnh · {style.bannerCount} banner đang dùng
+                {style.config.width} × {style.config.height}px · {style.config.fontFamily} ·{' '}
+                {style.config.palettes.length === 1 ? t('1 bảng màu') : t('{n} bảng màu', { n: style.config.palettes.length })} ·{' '}
+                {style.config.assets.length === 1 ? t('1 logo/ảnh') : t('{n} logo/ảnh', { n: style.config.assets.length })} ·{' '}
+                {style.bannerCount === 1 ? t('1 banner đang dùng') : t('{n} banner đang dùng', { n: style.bannerCount })}
               </span>
-              <span className="banner-meta">Sửa lần cuối {formatDate(style.updatedAt)}</span>
+              <span className="banner-meta">{t('Sửa lần cuối {date}', { date: formatDate(style.updatedAt) })}</span>
             </div>
             <div className="style-actions">
               <Link to={`/admin/styles/${style.id}`} className="btn btn-default btn-sm">
                 <Pencil size={14} />
-                <span>Chỉnh sửa</span>
+                <span>{t('Chỉnh sửa')}</span>
               </Link>
-              <IconButton label="Nhân bản" onClick={() => void duplicate(style)}>
+              <IconButton label={t('Nhân bản')} onClick={() => void duplicate(style)}>
                 <Copy size={15} />
               </IconButton>
-              <IconButton label={style.archived ? 'Bỏ lưu trữ' : 'Lưu trữ (ẩn khỏi danh sách tạo banner)'} onClick={() => void setArchived(style, !style.archived)}>
+              <IconButton label={style.archived ? t('Bỏ lưu trữ') : t('Lưu trữ (ẩn khỏi danh sách tạo banner)')} onClick={() => void setArchived(style, !style.archived)}>
                 {style.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
               </IconButton>
               <IconButton
-                label={style.bannerCount > 0 ? `Đang có ${style.bannerCount} banner dùng style này nên không xóa được` : 'Xóa'}
+                label={style.bannerCount > 0 ? t('Đang có {n} banner dùng style này nên không xóa được', { n: style.bannerCount }) : t('Xóa')}
                 className="is-danger"
                 disabled={style.bannerCount > 0}
                 onClick={() => void remove(style)}

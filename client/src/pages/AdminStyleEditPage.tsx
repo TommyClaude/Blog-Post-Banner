@@ -14,6 +14,7 @@ import { Grid, Inspector, Section } from '../editor/Inspector';
 import { InsertBar, Layers, useEditorShortcuts } from '../editor/Layers';
 import { Stage } from '../editor/Stage';
 import { createEditorStore, EditorContext, useEditor, type EditorStore } from '../editor/store';
+import { t } from '../i18n';
 import { fileSlug, loadFamily } from '../lib/assets';
 
 const MAX_PALETTES = 40;
@@ -65,7 +66,7 @@ export function AdminStyleEditPage() {
         <ErrorNote>{error}</ErrorNote>
         <Link to="/admin/styles" className="btn btn-default">
           <ArrowLeft size={16} />
-          <span>Về danh sách style</span>
+          <span>{t('Về danh sách style')}</span>
         </Link>
       </div>
     );
@@ -143,15 +144,15 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
   const save = async () => {
     if (saving) return;
     const cleanName = name.trim();
-    if (!cleanName) return setError('Tên style không được để trống.');
+    if (!cleanName) return setError(t('Tên style không được để trống.'));
     // Rows left blank are dropped rather than refused.
     const categories = config.categories.map((c) => ({ ...c, label: c.label.trim() })).filter((c) => c.label);
     const keys = new Set<string>();
     for (const asset of config.assets) {
       let problem: string | null = null;
-      if (!asset.name.trim()) problem = `Logo có mã “${asset.key}” đang thiếu tên.`;
-      else if (!ASSET_KEY_RE.test(asset.key)) problem = `Mã “${asset.key}” của logo “${asset.name}” chỉ được gồm chữ thường không dấu, số và dấu gạch ngang.`;
-      else if (keys.has(asset.key)) problem = `Mã “${asset.key}” đang được dùng cho hai logo. Mỗi logo cần một mã riêng.`;
+      if (!asset.name.trim()) problem = t('Logo có mã “{key}” đang thiếu tên.', { key: asset.key });
+      else if (!ASSET_KEY_RE.test(asset.key)) problem = t('Mã “{key}” của logo “{name}” chỉ được gồm chữ thường không dấu, số và dấu gạch ngang.', { key: asset.key, name: asset.name });
+      else if (keys.has(asset.key)) problem = t('Mã “{key}” đang được dùng cho hai logo. Mỗi logo cần một mã riêng.', { key: asset.key });
       if (problem) {
         setTab('assets');
         return setError(problem);
@@ -175,7 +176,7 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
         setConfig(res.style.config);
         setDirty(false);
       }
-      toast('Đã lưu style.');
+      toast(t('Đã lưu style.'));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -198,7 +199,12 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
 
   const leave = async () => {
     if (dirty) {
-      const ok = await confirmDialog({ title: 'Rời trang mà chưa lưu?', message: 'Các thay đổi của style này chưa được lưu và sẽ mất.', confirmLabel: 'Rời trang, bỏ thay đổi', danger: true });
+      const ok = await confirmDialog({
+        title: t('Rời trang mà chưa lưu?'),
+        message: t('Các thay đổi của style này chưa được lưu và sẽ mất.'),
+        confirmLabel: t('Rời trang, bỏ thay đổi'),
+        danger: true,
+      });
       if (!ok) return;
     }
     navigate('/admin/styles');
@@ -207,35 +213,38 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
   return (
     <div className="editor editor-style">
       <header className="editor-bar">
-        <IconButton label="Về danh sách style" onClick={() => void leave()}>
+        <IconButton label={t('Về danh sách style')} onClick={() => void leave()}>
           <ArrowLeft size={18} />
         </IconButton>
         <input
           className="name-input"
           value={name}
           maxLength={80}
-          aria-label="Tên style"
+          aria-label={t('Tên style')}
           onChange={(e) => {
             setName(e.target.value);
             touch();
           }}
         />
-        <span className="style-tag">Style{initial.bannerCount > 0 ? ` · ${initial.bannerCount} banner đang dùng` : ''}</span>
+        <span className="style-tag">
+          Style
+          {initial.bannerCount > 0 && ` · ${initial.bannerCount === 1 ? t('1 banner đang dùng') : t('{n} banner đang dùng', { n: initial.bannerCount })}`}
+        </span>
         <div className="bar-space" />
         <InsertBar />
         <div className="bar-sep" />
-        <IconButton label="Hoàn tác (Ctrl+Z)" disabled={!canUndo} onClick={() => store.getState().undo()}>
+        <IconButton label={t('Hoàn tác (Ctrl+Z)')} disabled={!canUndo} onClick={() => store.getState().undo()}>
           <Undo2 size={17} />
         </IconButton>
-        <IconButton label="Làm lại (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => store.getState().redo()}>
+        <IconButton label={t('Làm lại (Ctrl+Shift+Z)')} disabled={!canRedo} onClick={() => store.getState().redo()}>
           <Redo2 size={17} />
         </IconButton>
         <span className={cx('save-badge', dirty && 'is-dirty')}>
           {dirty ? <CircleAlert size={14} /> : <Check size={14} />}
-          {dirty ? 'Có thay đổi chưa lưu' : 'Đã lưu'}
+          {dirty ? t('Có thay đổi chưa lưu') : t('Đã lưu')}
         </span>
         <Button variant="primary" icon={<Save size={16} />} busy={saving} disabled={!dirty} onClick={() => void save()}>
-          Lưu style
+          {t('Lưu style')}
         </Button>
       </header>
 
@@ -243,13 +252,13 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
         <aside className="side side-left">
           <div className="tabs">
             <button type="button" className={cx(tab === 'define' && 'is-active')} onClick={() => setTab('define')}>
-              Định nghĩa
+              {t('Định nghĩa')}
             </button>
             <button type="button" className={cx(tab === 'colors' && 'is-active')} onClick={() => setTab('colors')}>
-              Màu &amp; category
+              {t('Màu & category')}
             </button>
             <button type="button" className={cx(tab === 'assets' && 'is-active')} onClick={() => setTab('assets')}>
-              Logo &amp; ảnh mẫu
+              {t('Logo & ảnh mẫu')}
             </button>
           </div>
           <div className="side-scroll">
@@ -283,18 +292,20 @@ function StyleEditor({ initial, store }: { initial: StyleDto; store: EditorStore
         <main className="editor-main">
           <Stage />
           <div className="template-note">
-            <strong>Bố cục mẫu</strong>
-            <span>Mọi banner mới của style này bắt đầu từ bố cục ở trên. Nhấp vào phần tử để chỉnh, nhấp đúp vào chữ để sửa. Bố cục mới chỉ áp dụng cho banner tạo sau khi lưu; định nghĩa, bảng màu và logo áp dụng ngay cho cả banner đã có.</span>
+            <strong>{t('Bố cục mẫu')}</strong>
+            <span>
+              {t('Mọi banner mới của style này bắt đầu từ bố cục ở trên. Nhấp vào phần tử để chỉnh, nhấp đúp vào chữ để sửa. Bố cục mới chỉ áp dụng cho banner tạo sau khi lưu; định nghĩa, bảng màu và logo áp dụng ngay cho cả banner đã có.')}
+            </span>
           </div>
         </main>
 
         <aside className="side side-right">
           <div className="tabs">
             <button type="button" className={cx(rightTab === 'props' && 'is-active')} onClick={() => setRightTab('props')}>
-              <SlidersHorizontal size={15} /> Thuộc tính
+              <SlidersHorizontal size={15} /> {t('Thuộc tính')}
             </button>
             <button type="button" className={cx(rightTab === 'layers' && 'is-active')} onClick={() => setRightTab('layers')}>
-              <LayersIcon size={15} /> Lớp
+              <LayersIcon size={15} /> {t('Lớp')}
             </button>
           </div>
           <div className="side-scroll">{rightTab === 'props' ? <Inspector /> : <Layers />}</div>
@@ -316,10 +327,10 @@ function BoxFields({ box, onChange }: { box: Box; onChange(box: Box): void }) {
       <Field label="Y">
         <NumberInput value={box.y} onChange={(y) => onChange({ ...box, y })} />
       </Field>
-      <Field label="Rộng">
+      <Field label={t('Rộng')}>
         <NumberInput value={box.w} min={1} max={8000} onChange={(w) => onChange({ ...box, w })} />
       </Field>
-      <Field label="Cao">
+      <Field label={t('Cao')}>
         <NumberInput value={box.h} min={1} max={8000} onChange={(h) => onChange({ ...box, h })} />
       </Field>
     </Grid>
@@ -361,77 +372,79 @@ function DefineTab({ config, update, store, description, onDescription, archived
 
   return (
     <div className="inspector">
-      <Section title="Giới thiệu">
-        <Field label="Mô tả ngắn" hint="Người dùng thấy dòng này khi chọn style cho banner mới.">
+      <Section title={t('Giới thiệu')}>
+        <Field label={t('Mô tả ngắn')} hint={t('Người dùng thấy dòng này khi chọn style cho banner mới.')}>
           <input className="input" value={description} maxLength={400} onChange={(e) => onDescription(e.target.value)} />
         </Field>
         <label className="check">
           <input type="checkbox" checked={archived} onChange={(e) => onArchived(e.target.checked)} />
-          <span>Lưu trữ style này (không tạo được banner mới, banner cũ vẫn dùng bình thường)</span>
+          <span>{t('Lưu trữ style này (không tạo được banner mới, banner cũ vẫn dùng bình thường)')}</span>
         </label>
       </Section>
 
-      <Section title="Định nghĩa phong cách cho AI">
+      <Section title={t('Định nghĩa phong cách cho AI')}>
         <textarea className="input brief" rows={14} maxLength={8000} value={config.brief} onChange={(e) => update((c) => ({ ...c, brief: e.target.value }))} />
         <span className="field-hint">
-          Viết như đang dặn một designer: phong cách, bố cục, kiểu hình minh họa, điều nên và không nên làm. AI đọc phần này mỗi lần vẽ hoặc chat. Kích thước, padding, font, bảng màu, category và logo bên dưới được gửi kèm tự động, không cần chép lại. ({config.brief.length}/8000 ký tự)
+          {t(
+            'Viết như đang dặn một designer: phong cách, bố cục, kiểu hình minh họa, điều nên và không nên làm. AI đọc phần này mỗi lần vẽ hoặc chat. Kích thước, padding, font, bảng màu, category và logo bên dưới được gửi kèm tự động, không cần chép lại. ({n}/8000 ký tự)',
+            { n: config.brief.length },
+          )}
         </span>
       </Section>
 
-      <Section title="Kích thước banner (px)">
+      <Section title={t('Kích thước banner (px)')}>
         <Grid>
-          <Field label="Rộng">
+          <Field label={t('Rộng')}>
             <NumberInput value={config.width} min={100} max={4000} digits={0} onChange={(v) => setSize({ width: Math.round(v) })} />
           </Field>
-          <Field label="Cao">
+          <Field label={t('Cao')}>
             <NumberInput value={config.height} min={100} max={4000} digits={0} onChange={(v) => setSize({ height: Math.round(v) })} />
           </Field>
         </Grid>
       </Section>
 
-      <Section title="Padding nội dung (px)">
+      <Section title={t('Padding nội dung (px)')}>
         <Grid>
-          <Field label="Trên">
+          <Field label={t('Trên')}>
             <NumberInput value={config.padding.top} min={0} max={2000} onChange={(v) => setPadding('top', v)} />
           </Field>
-          <Field label="Phải">
+          <Field label={t('Phải')}>
             <NumberInput value={config.padding.right} min={0} max={2000} onChange={(v) => setPadding('right', v)} />
           </Field>
-          <Field label="Dưới">
+          <Field label={t('Dưới')}>
             <NumberInput value={config.padding.bottom} min={0} max={2000} onChange={(v) => setPadding('bottom', v)} />
           </Field>
-          <Field label="Trái">
+          <Field label={t('Trái')}>
             <NumberInput value={config.padding.left} min={0} max={2000} onChange={(v) => setPadding('left', v)} />
           </Field>
         </Grid>
-        <span className="field-hint">Khung nét đứt trên canvas là vùng nội dung sau khi trừ padding. Phần tử bắt dính vào các cạnh này khi kéo.</span>
+        <span className="field-hint">{t('Khung nét đứt trên canvas là vùng nội dung sau khi trừ padding. Phần tử bắt dính vào các cạnh này khi kéo.')}</span>
       </Section>
 
-      <Section title="Chữ">
-        <Field label="Font của style" hint="Tiêu đề, badge và chữ mới đều dùng font này.">
+      <Section title={t('Chữ')}>
+        <Field label={t('Font của style')} hint={t('Tiêu đề, badge và chữ mới đều dùng font này.')}>
           <select className="input" value={config.fontFamily} onChange={(e) => setFont(e.target.value)}>
             {FONT_FAMILIES.map((f) => (
               <option key={f.family} value={f.family}>
-                {f.family}
-                {f.vietnamese ? '' : ' (không có dấu tiếng Việt)'}
+                {f.vietnamese ? f.family : t('{family} (không có dấu tiếng Việt)', { family: f.family })}
               </option>
             ))}
           </select>
         </Field>
         <Grid>
-          <Field label="Tiêu đề rộng tối đa">
+          <Field label={t('Tiêu đề rộng tối đa')}>
             <NumberInput value={config.title.maxWidth} min={50} max={4000} onChange={(v) => update((c) => ({ ...c, title: { ...c.title, maxWidth: v } }))} />
           </Field>
-          <Field label="Số dòng tối đa">
+          <Field label={t('Số dòng tối đa')}>
             <NumberInput value={config.title.maxLines} min={1} max={8} digits={0} onChange={(v) => update((c) => ({ ...c, title: { ...c.title, maxLines: Math.round(v) } }))} />
           </Field>
         </Grid>
-        <span className="field-hint">AI ngắt dòng tiêu đề trong bề rộng này; tiêu đề dài quá số dòng thì chữ được thu nhỏ dần.</span>
+        <span className="field-hint">{t('AI ngắt dòng tiêu đề trong bề rộng này; tiêu đề dài quá số dòng thì chữ được thu nhỏ dần.')}</span>
       </Section>
 
-      <Section title="Vùng hình minh họa (px)">
+      <Section title={t('Vùng hình minh họa (px)')}>
         <BoxFields box={config.illustration} onChange={(illustration) => update((c) => ({ ...c, illustration }))} />
-        <span className="field-hint">Hình AI vẽ được đặt vừa trong vùng này, canh sát mép phải và giữa theo chiều dọc. Vùng hiện bằng khung nét đứt thứ hai trên canvas.</span>
+        <span className="field-hint">{t('Hình AI vẽ được đặt vừa trong vùng này, canh sát mép phải và giữa theo chiều dọc. Vùng hiện bằng khung nét đứt thứ hai trên canvas.')}</span>
       </Section>
     </div>
   );
@@ -446,8 +459,8 @@ function ColorsTab({ config, update, store }: { config: StyleConfig; update: Upd
 
   return (
     <div className="inspector">
-      <Section title={`Bảng màu (${config.palettes.length})`}>
-        <span className="field-hint">Mỗi bảng màu đổi một lần cả nền, tiêu đề và badge. AI chọn một bảng cho mỗi banner và đổi sang bảng khác khi bạn bấm “Tạo mẫu khác”.</span>
+      <Section title={t('Bảng màu ({n})', { n: config.palettes.length })}>
+        <span className="field-hint">{t('Mỗi bảng màu đổi một lần cả nền, tiêu đề và badge. AI chọn một bảng cho mỗi banner và đổi sang bảng khác khi bạn bấm “Tạo mẫu khác”.')}</span>
         {config.palettes.map((palette, index) => (
           // Rows keep their position while they are edited, so the position is the key.
           <div className="palette-row" key={index}>
@@ -459,15 +472,15 @@ function ColorsTab({ config, update, store }: { config: StyleConfig; update: Upd
                 className="input"
                 value={palette.name ?? ''}
                 maxLength={40}
-                placeholder={`Bảng màu ${index + 1}`}
-                aria-label={`Tên bảng màu ${index + 1}`}
+                placeholder={t('Bảng màu {n}', { n: index + 1 })}
+                aria-label={t('Tên bảng màu {n}', { n: index + 1 })}
                 onChange={(e) => setPalette(index, { name: e.target.value || undefined })}
               />
-              <IconButton label="Xem thử trên bố cục mẫu" onClick={() => store.getState().change((doc) => applyPalette(doc, palette))}>
+              <IconButton label={t('Xem thử trên bố cục mẫu')} onClick={() => store.getState().change((doc) => applyPalette(doc, palette))}>
                 <Eye size={15} />
               </IconButton>
               <IconButton
-                label={config.palettes.length <= 1 ? 'Style cần ít nhất một bảng màu' : 'Xóa bảng màu'}
+                label={config.palettes.length <= 1 ? t('Style cần ít nhất một bảng màu') : t('Xóa bảng màu')}
                 className="is-danger"
                 disabled={config.palettes.length <= 1}
                 onClick={() => update((c) => ({ ...c, palettes: c.palettes.filter((_, i) => i !== index) }))}
@@ -476,16 +489,16 @@ function ColorsTab({ config, update, store }: { config: StyleConfig; update: Upd
               </IconButton>
             </div>
             <Grid>
-              <Field label="Nền">
+              <Field label={t('Nền')}>
                 <ColorInput value={palette.background} onChange={(background) => setPalette(index, { background })} />
               </Field>
-              <Field label="Tiêu đề">
+              <Field label={t('Tiêu đề')}>
                 <ColorInput value={palette.title} onChange={(title) => setPalette(index, { title })} />
               </Field>
-              <Field label="Nền badge">
+              <Field label={t('Nền badge')}>
                 <ColorInput value={palette.badgeFill} onChange={(badgeFill) => setPalette(index, { badgeFill })} />
               </Field>
-              <Field label="Chữ badge">
+              <Field label={t('Chữ badge')}>
                 <ColorInput value={palette.badgeText} onChange={(badgeText) => setPalette(index, { badgeText })} />
               </Field>
             </Grid>
@@ -497,30 +510,30 @@ function ColorsTab({ config, update, store }: { config: StyleConfig; update: Upd
           disabled={config.palettes.length >= MAX_PALETTES}
           onClick={() => update((c) => ({ ...c, palettes: [...c.palettes, { ...c.palettes[c.palettes.length - 1], name: undefined }] }))}
         >
-          Thêm bảng màu
+          {t('Thêm bảng màu')}
         </Button>
       </Section>
 
-      <Section title={`Category badge (${config.categories.length})`}>
-        <span className="field-hint">Các nhãn AI được chọn cho badge. Phần “khi nào dùng” giúp AI chọn đúng nhãn theo nội dung bài viết.</span>
+      <Section title={t('Category badge ({n})', { n: config.categories.length })}>
+        <span className="field-hint">{t('Các nhãn AI được chọn cho badge. Phần “khi nào dùng” giúp AI chọn đúng nhãn theo nội dung bài viết.')}</span>
         {config.categories.map((category, index) => (
           <div className="category-row" key={index}>
-            <input className="input" value={category.label} maxLength={40} placeholder="TUTORIALS" aria-label={`Nhãn category ${index + 1}`} onChange={(e) => setCategory(index, { label: e.target.value })} />
+            <input className="input" value={category.label} maxLength={40} placeholder="TUTORIALS" aria-label={t('Nhãn category {n}', { n: index + 1 })} onChange={(e) => setCategory(index, { label: e.target.value })} />
             <input
               className="input"
               value={category.hint ?? ''}
               maxLength={200}
-              placeholder="Khi nào dùng nhãn này"
-              aria-label={`Khi nào dùng category ${index + 1}`}
+              placeholder={t('Khi nào dùng nhãn này')}
+              aria-label={t('Khi nào dùng category {n}', { n: index + 1 })}
               onChange={(e) => setCategory(index, { hint: e.target.value || undefined })}
             />
-            <IconButton label="Xóa category" className="is-danger" onClick={() => update((c) => ({ ...c, categories: c.categories.filter((_, i) => i !== index) }))}>
+            <IconButton label={t('Xóa category')} className="is-danger" onClick={() => update((c) => ({ ...c, categories: c.categories.filter((_, i) => i !== index) }))}>
               <Trash2 size={15} />
             </IconButton>
           </div>
         ))}
         <Button size="sm" icon={<Plus size={14} />} disabled={config.categories.length >= MAX_CATEGORIES} onClick={() => update((c) => ({ ...c, categories: [...c.categories, { label: '' }] }))}>
-          Thêm category
+          {t('Thêm category')}
         </Button>
       </Section>
     </div>
@@ -530,6 +543,7 @@ function ColorsTab({ config, update, store }: { config: StyleConfig; update: Upd
 // ---------------------------------------------------------------------------
 // Tab: logos and sample banners
 
+// Vietnamese wording; translated with t() where it is shown.
 const KIND_LABELS: Record<StyleAsset['kind'], string> = {
   logo: 'Logo thương hiệu (góc banner)',
   mark: 'Logo phụ đặt cạnh hình minh họa',
@@ -600,8 +614,10 @@ function AssetsTab({ config, update, store }: { config: StyleConfig; update: Upd
 
   return (
     <div className="inspector">
-      <Section title={`Logo và ảnh của style (${config.assets.length})`}>
-        <span className="field-hint">Logo thương hiệu đổi được ngay trên banner; logo phụ (ví dụ logo Woo) là thứ AI được phép đặt cạnh hình minh họa. Mô tả giúp AI biết nên dùng logo nào trên nền nào.</span>
+      <Section title={t('Logo và ảnh của style ({n})', { n: config.assets.length })}>
+        <span className="field-hint">
+          {t('Logo thương hiệu đổi được ngay trên banner; logo phụ (ví dụ logo Woo) là thứ AI được phép đặt cạnh hình minh họa. Mô tả giúp AI biết nên dùng logo nào trên nền nào.')}
+        </span>
         {config.assets.map((asset, index) => (
           <div className="asset-row" key={asset.fileId}>
             <div className="asset-row-head">
@@ -609,40 +625,40 @@ function AssetsTab({ config, update, store }: { config: StyleConfig; update: Upd
                 <img src={fileUrl(asset.fileId)} alt="" />
               </span>
               <div>
-                <strong>{asset.name || asset.key}</strong>
+                <strong>{asset.name ? t(asset.name) : asset.key}</strong>
                 <span className="field-hint">
                   {asset.width} × {asset.height}px
                 </span>
               </div>
-              <IconButton label="Xóa khỏi style" className="is-danger" onClick={() => update((c) => ({ ...c, assets: c.assets.filter((_, i) => i !== index) }))}>
+              <IconButton label={t('Xóa khỏi style')} className="is-danger" onClick={() => update((c) => ({ ...c, assets: c.assets.filter((_, i) => i !== index) }))}>
                 <Trash2 size={15} />
               </IconButton>
             </div>
             <Grid>
-              <Field label="Tên">
+              <Field label={t('Tên')}>
                 <input className="input" value={asset.name} maxLength={60} onChange={(e) => setAsset(index, { name: e.target.value })} />
               </Field>
-              <Field label="Mã">
+              <Field label={t('Mã')}>
                 <input className="input" value={asset.key} maxLength={40} spellCheck={false} onChange={(e) => renameKey(index, e.target.value.toLowerCase())} />
               </Field>
             </Grid>
-            <Field label="Loại">
+            <Field label={t('Loại')}>
               <select className="input" value={asset.kind} onChange={(e) => setAsset(index, { kind: e.target.value as StyleAsset['kind'] })}>
                 {(Object.keys(KIND_LABELS) as Array<StyleAsset['kind']>).map((kind) => (
                   <option key={kind} value={kind}>
-                    {KIND_LABELS[kind]}
+                    {t(KIND_LABELS[kind])}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Mô tả cho AI">
-              <textarea className="input" rows={2} maxLength={400} value={asset.description} placeholder="Ví dụ: logo chữ trắng, dùng trên nền đậm" onChange={(e) => setAsset(index, { description: e.target.value })} />
+            <Field label={t('Mô tả cho AI')}>
+              <textarea className="input" rows={2} maxLength={400} value={asset.description} placeholder={t('Ví dụ: logo chữ trắng, dùng trên nền đậm')} onChange={(e) => setAsset(index, { description: e.target.value })} />
             </Field>
             {asset.kind === 'logo' && (
               <>
                 <label className="check">
                   <input type="checkbox" checked={Boolean(asset.box)} onChange={(e) => setAsset(index, { box: e.target.checked ? defaultBox(asset) : undefined })} />
-                  <span>Có vị trí riêng khi được chọn làm logo của banner</span>
+                  <span>{t('Có vị trí riêng khi được chọn làm logo của banner')}</span>
                 </label>
                 {asset.box && <BoxFields box={asset.box} onChange={(box) => setAsset(index, { box })} />}
               </>
@@ -662,19 +678,19 @@ function AssetsTab({ config, update, store }: { config: StyleConfig; update: Upd
           }}
         />
         <Button size="sm" icon={<Upload size={14} />} busy={uploading === 'asset'} disabled={config.assets.length >= MAX_ASSETS || uploading !== null} onClick={() => assetInput.current?.click()}>
-          Tải logo hoặc ảnh lên
+          {t('Tải logo hoặc ảnh lên')}
         </Button>
-        <span className="field-hint">PNG, JPG, WebP hoặc SVG. Nên dùng PNG nền trong suốt.</span>
+        <span className="field-hint">{t('PNG, JPG, WebP hoặc SVG. Nên dùng PNG nền trong suốt.')}</span>
       </Section>
 
-      <Section title={`Banner mẫu cho AI tham khảo (${config.references.length}/${MAX_REFERENCES})`}>
-        <span className="field-hint">AI nhìn các banner này để bắt chước phong cách: bố cục, kiểu hình minh họa, cách phối màu.</span>
+      <Section title={t('Banner mẫu cho AI tham khảo ({n}/{max})', { n: config.references.length, max: MAX_REFERENCES })}>
+        <span className="field-hint">{t('AI nhìn các banner này để bắt chước phong cách: bố cục, kiểu hình minh họa, cách phối màu.')}</span>
         {config.references.length > 0 && (
           <div className="ref-grid">
             {config.references.map((reference, index) => (
               <div className="ref-tile" key={reference.fileId}>
-                <img src={fileUrl(reference.fileId)} alt={`Banner mẫu ${index + 1}`} loading="lazy" />
-                <IconButton label="Bỏ banner mẫu này" onClick={() => update((c) => ({ ...c, references: c.references.filter((_, i) => i !== index) }))}>
+                <img src={fileUrl(reference.fileId)} alt={t('Banner mẫu {n}', { n: index + 1 })} loading="lazy" />
+                <IconButton label={t('Bỏ banner mẫu này')} onClick={() => update((c) => ({ ...c, references: c.references.filter((_, i) => i !== index) }))}>
                   <X size={14} />
                 </IconButton>
               </div>
@@ -700,7 +716,7 @@ function AssetsTab({ config, update, store }: { config: StyleConfig; update: Upd
           disabled={config.references.length >= MAX_REFERENCES || uploading !== null}
           onClick={() => referenceInput.current?.click()}
         >
-          Thêm banner mẫu
+          {t('Thêm banner mẫu')}
         </Button>
       </Section>
     </div>

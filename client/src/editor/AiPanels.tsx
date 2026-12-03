@@ -4,6 +4,7 @@ import { ArrowRight, Bot, ClipboardPaste, Eraser, Link as LinkIcon, RefreshCw, S
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ArticleDto, ArtProviderDto, ChatMessageDto, ProviderId } from '../../../shared/api';
 import { Button, cx, ErrorNote, Field, IconButton, Spinner, Tip } from '../components/ui';
+import { t } from '../i18n';
 
 /** Body of POST /api/banners/:id/generate. */
 export interface GenerateRequest {
@@ -18,8 +19,8 @@ export interface GenerateRequest {
 export function AiUnavailable() {
   return (
     <div className="note note-warn">
-      <strong>Tính năng AI chưa được bật.</strong>
-      <span>Quản trị viên cần nhập API key của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.</span>
+      <strong>{t('Tính năng AI chưa được bật.')}</strong>
+      <span>{t('Quản trị viên cần nhập API key của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.')}</span>
     </div>
   );
 }
@@ -70,7 +71,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
     } else if (link) {
       request.url = link;
     } else if (!article) {
-      setHint(paste ? 'Hãy dán nội dung bài viết vào ô bên dưới.' : 'Hãy nhập link bài viết.');
+      setHint(paste ? t('Hãy dán nội dung bài viết vào ô bên dưới.') : t('Hãy nhập link bài viết.'));
       return;
     }
     // Another variant of the same article keeps the wording (the user may have edited it); a new article gets new wording.
@@ -81,10 +82,10 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
 
   return (
     <form className="ai-panel" onSubmit={submit}>
-      <p className="panel-intro">Dán link bài viết để AI tạo banner theo style.</p>
+      <p className="panel-intro">{t('Dán link bài viết để AI tạo banner theo style.')}</p>
       {!aiConfigured && <AiUnavailable />}
 
-      <Field label="Link bài viết">
+      <Field label={t('Link bài viết')}>
         <div className="input-icon">
           <LinkIcon size={15} />
           <input className="input" type="text" inputMode="url" placeholder="https://yaycommerce.com/…" value={url} onChange={(e) => setUrl(e.target.value)} disabled={running} />
@@ -93,15 +94,15 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
 
       <button type="button" className="link-btn" onClick={() => setPaste(!paste)}>
         <ClipboardPaste size={14} />
-        {paste ? 'Dùng link thay vì dán nội dung' : 'Không đọc được link? Dán nội dung bài viết'}
+        {paste ? t('Dùng link thay vì dán nội dung') : t('Không đọc được link? Dán nội dung bài viết')}
       </button>
       {paste && (
         <div className="paste-box">
-          <Field label="Tiêu đề bài viết (không bắt buộc)">
+          <Field label={t('Tiêu đề bài viết (không bắt buộc)')}>
             <input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} disabled={running} />
           </Field>
-          <Field label="Nội dung bài viết">
-            <textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} disabled={running} placeholder="Dán toàn bộ bài viết vào đây…" />
+          <Field label={t('Nội dung bài viết')}>
+            <textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} disabled={running} placeholder={t('Dán toàn bộ bài viết vào đây…')} />
           </Field>
         </div>
       )}
@@ -110,8 +111,8 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
         {imageModels.length > 0 && (
           <>
             <span className="field-label">
-              Tạo thêm mẫu với hình của
-              <Tip text="Claude luôn tạo một mẫu với hình vector. Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề, hình của model đó và một màu nền khác hợp nội dung." />
+              {t('Tạo thêm mẫu với hình của')}
+              <Tip text={t('Claude luôn tạo một mẫu với hình vector. Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề, hình của model đó và một màu nền khác hợp nội dung.')} />
             </span>
             {imageModels.map((p) => (
               <label key={p.id} className="check">
@@ -139,7 +140,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
             <span>{status}</span>
           </div>
           <Button size="sm" icon={<Square size={13} />} onClick={onCancel}>
-            Dừng
+            {t('Dừng')}
           </Button>
         </div>
       ) : (
@@ -149,20 +150,20 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
           icon={hasGenerated ? <RefreshCw size={16} /> : <Sparkles size={16} />}
           disabled={!aiConfigured}
           className="btn-block"
-          title={hasGenerated ? 'Thêm mẫu mới với ý tưởng và màu nền khác; các mẫu cũ vẫn được giữ' : undefined}
+          title={hasGenerated ? t('Thêm mẫu mới với ý tưởng và màu nền khác; các mẫu cũ vẫn được giữ') : undefined}
         >
-          {hasGenerated ? 'Tạo mẫu khác' : 'Tạo banner'}
+          {hasGenerated ? t('Tạo mẫu khác') : t('Tạo banner')}
         </Button>
       )}
       {concept && (
         <div className="article-card">
-          <span className="eyebrow">Ý tưởng hình minh họa của mẫu này</span>
+          <span className="eyebrow">{t('Ý tưởng hình minh họa của mẫu này')}</span>
           <p>{concept}</p>
         </div>
       )}
       {hasGenerated && !running && (
         <button type="button" className="handoff" onClick={onOpenChat}>
-          <strong>Chỉnh chi tiết hơn bằng chat với AI</strong>
+          <strong>{t('Chỉnh chi tiết hơn bằng chat với AI')}</strong>
           <ArrowRight size={18} />
         </button>
       )}
@@ -190,12 +191,28 @@ interface ChatPanelProps {
   onClear(): void;
 }
 
+// Vietnamese keys; translated where they are shown and when one is put into the box.
 const SUGGESTIONS = [
   'Đổi màu nền sang tông tím, giữ badge dễ đọc',
   'Rút gọn tiêu đề còn 2 dòng',
   'Vẽ lại hình minh họa theo ý tưởng khác',
   'Thêm logo Woo cạnh hình minh họa',
 ];
+
+/**
+ * An action label stored with a chat message, in the interface language. Some are
+ * fixed ('Đổi màu'), others name an element or a picture ('Sửa Tiêu đề', 'Thêm Woo (chữ tím)').
+ */
+function actionLabel(action: string): string {
+  const whole = t(action);
+  if (whole !== action) return whole;
+  const m = /^(Sửa|Thêm|Xóa) (.+)$/.exec(action);
+  if (!m) return action;
+  const name = t(m[2]);
+  if (m[1] === 'Sửa') return t('Sửa {name}', { name });
+  if (m[1] === 'Thêm') return t('Thêm {name}', { name });
+  return t('Xóa {name}', { name });
+}
 
 export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDraft, onSend, onCancel, onClear }: ChatPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -218,11 +235,11 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
         {messages.length === 0 && !pending && (
           <div className="chat-empty">
             <Bot size={26} />
-            <p>Nói cho AI biết bạn muốn đổi gì trên banner đang mở.</p>
+            <p>{t('Nói cho AI biết bạn muốn đổi gì trên banner đang mở.')}</p>
             <div className="chips">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" className="chip" onClick={() => onDraft(s)}>
-                  {s}
+                <button key={s} type="button" className="chip" onClick={() => onDraft(t(s))}>
+                  {t(s)}
                 </button>
               ))}
             </div>
@@ -234,7 +251,7 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
             {m.actions.length > 0 && (
               <div className="bubble-actions">
                 {m.actions.map((a) => (
-                  <span key={a}>{a}</span>
+                  <span key={a}>{actionLabel(a)}</span>
                 ))}
               </div>
             )}
@@ -262,7 +279,7 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
         <textarea
           className="input"
           rows={3}
-          placeholder="Nhập yêu cầu cho AI…"
+          placeholder={t('Nhập yêu cầu cho AI…')}
           value={draft}
           disabled={!aiConfigured}
           onChange={(e) => onDraft(e.target.value)}
@@ -274,19 +291,19 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
           }}
         />
         <div className="chat-box-row">
-          <span className="field-hint">Enter để gửi, Shift+Enter để xuống dòng</span>
+          <span className="field-hint">{t('Enter để gửi, Shift+Enter để xuống dòng')}</span>
           {messages.length > 0 && !running && (
-            <IconButton label="Xóa hội thoại" onClick={onClear}>
+            <IconButton label={t('Xóa hội thoại')} onClick={onClear}>
               <Eraser size={15} />
             </IconButton>
           )}
           {running ? (
             <Button size="sm" icon={<Square size={13} />} onClick={onCancel}>
-              Dừng
+              {t('Dừng')}
             </Button>
           ) : (
             <Button size="sm" variant="primary" icon={<Send size={14} />} disabled={!aiConfigured || !draft.trim()} onClick={send}>
-              Gửi
+              {t('Gửi')}
             </Button>
           )}
         </div>

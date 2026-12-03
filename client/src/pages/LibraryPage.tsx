@@ -6,6 +6,12 @@ import { variantThumbUrl, type BannerDetailDto, type BannerSummaryDto, type Styl
 import { api, errorMessage } from '../api';
 import { DocPreview } from '../components/DocPreview';
 import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatDate, IconButton, Modal, Spinner, toast } from '../components/ui';
+import { t } from '../i18n';
+
+/** The name the server gives a banner nobody has named yet; only its display is translated. */
+const DEFAULT_BANNER_NAME = 'Banner chưa đặt tên';
+
+const displayName = (banner: BannerSummaryDto) => (banner.name === DEFAULT_BANNER_NAME ? t(DEFAULT_BANNER_NAME) : banner.name);
 
 function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void }) {
   const navigate = useNavigate();
@@ -30,28 +36,28 @@ function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void
 
   return (
     <Modal
-      title="Tạo banner mới"
+      title={t('Tạo banner mới')}
       onClose={onClose}
       width={720}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose}>{t('Hủy')}</Button>
           <Button variant="primary" type="submit" form="create-banner" busy={busy} disabled={styleId === null} icon={<Plus size={16} />}>
-            Tạo banner
+            {t('Tạo banner')}
           </Button>
         </>
       }
     >
       <form id="create-banner" className="form" onSubmit={(e) => void submit(e)}>
         {styles.length === 0 ? (
-          <ErrorNote>Chưa có style nào để dùng. Hãy nhờ quản trị viên tạo style trước.</ErrorNote>
+          <ErrorNote>{t('Chưa có style nào để dùng. Hãy nhờ quản trị viên tạo style trước.')}</ErrorNote>
         ) : (
           <>
-            <Field label="Tên banner (không bắt buộc)" hint="Bỏ trống cũng được: khi tạo bằng AI, banner tự lấy tên theo tiêu đề bài viết.">
-              <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Ví dụ: Bài hướng dẫn phí thanh toán" />
+            <Field label={t('Tên banner (không bắt buộc)')} hint={t('Bỏ trống cũng được: khi tạo bằng AI, banner tự lấy tên theo tiêu đề bài viết.')}>
+              <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t('Ví dụ: Bài hướng dẫn phí thanh toán')} />
             </Field>
             <div className="field">
-              <span className="field-label">Chọn style</span>
+              <span className="field-label">{t('Chọn style')}</span>
               <div className="style-picker">
                 {styles.map((style) => (
                   <button key={style.id} type="button" className={cx('style-option', style.id === styleId && 'is-active')} onClick={() => setStyleId(style.id)} aria-pressed={style.id === styleId}>
@@ -59,7 +65,7 @@ function CreateDialog({ styles, onClose }: { styles: StyleDto[]; onClose(): void
                       <DocPreview doc={style.config.template} width={320} />
                     </span>
                     <strong>{style.name}</strong>
-                    {style.description && <span>{style.description}</span>}
+                    {style.description && <span>{t(style.description)}</span>}
                   </button>
                 ))}
               </div>
@@ -80,7 +86,7 @@ function RenameDialog({ banner, onClose, onRenamed }: { banner: BannerSummaryDto
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next = name.trim();
-    if (!next) return setError('Tên không được để trống.');
+    if (!next) return setError(t('Tên không được để trống.'));
     setBusy(true);
     setError(null);
     try {
@@ -95,20 +101,20 @@ function RenameDialog({ banner, onClose, onRenamed }: { banner: BannerSummaryDto
 
   return (
     <Modal
-      title="Đổi tên banner"
+      title={t('Đổi tên banner')}
       onClose={onClose}
       width={420}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose}>{t('Hủy')}</Button>
           <Button variant="primary" type="submit" form="rename-banner" busy={busy}>
-            Lưu tên
+            {t('Lưu tên')}
           </Button>
         </>
       }
     >
       <form id="rename-banner" className="form" onSubmit={(e) => void submit(e)}>
-        <Field label="Tên banner">
+        <Field label={t('Tên banner')}>
           <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -144,25 +150,28 @@ export function LibraryPage() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? (banners ?? []).filter((b) => b.name.toLowerCase().includes(q)) : (banners ?? []);
+    return q ? (banners ?? []).filter((b) => displayName(b).toLowerCase().includes(q)) : (banners ?? []);
   }, [banners, query]);
 
   const remove = async (banner: BannerSummaryDto) => {
+    const [before, after] = t('Banner {name} cùng {n} mẫu và hội thoại với AI của nó sẽ bị xóa. Thao tác này không hoàn tác được.', { n: banner.variantCount }).split('{name}');
     const ok = await confirmDialog({
-      title: 'Xóa banner?',
+      title: t('Xóa banner?'),
       message: (
         <>
-          Banner <strong>{banner.name}</strong> cùng {banner.variantCount} mẫu và hội thoại với AI của nó sẽ bị xóa. Thao tác này không hoàn tác được.
+          {before}
+          <strong>{displayName(banner)}</strong>
+          {after}
         </>
       ),
-      confirmLabel: 'Xóa banner',
+      confirmLabel: t('Xóa banner'),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/banners/${banner.id}`);
       setBanners((list) => (list ?? []).filter((b) => b.id !== banner.id));
-      toast('Đã xóa banner.');
+      toast(t('Đã xóa banner.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -172,18 +181,18 @@ export function LibraryPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Banner của tôi</h1>
-          <p>Mỗi banner giữ lại mọi mẫu bạn đã tạo, kể cả các mẫu AI vẽ.</p>
+          <h1>{t('Banner của tôi')}</h1>
+          <p>{t('Mỗi banner giữ lại mọi mẫu bạn đã tạo, kể cả các mẫu AI vẽ.')}</p>
         </div>
         <div className="page-actions">
           {banners && banners.length > 0 && (
             <div className="input-icon search">
               <Search size={15} />
-              <input className="input" placeholder="Tìm theo tên…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Tìm banner theo tên" />
+              <input className="input" placeholder={t('Tìm theo tên…')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Tìm banner theo tên')} />
             </div>
           )}
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
-            Tạo banner mới
+            {t('Tạo banner mới')}
           </Button>
         </div>
       </div>
@@ -195,34 +204,34 @@ export function LibraryPage() {
         </div>
       )}
       {banners && banners.length === 0 && (
-        <EmptyState icon={<Images size={34} />} title="Chưa có banner nào">
-          <p>Tạo banner đầu tiên: chọn style, dán link bài viết và để AI vẽ, hoặc tự chỉnh trên canvas.</p>
+        <EmptyState icon={<Images size={34} />} title={t('Chưa có banner nào')}>
+          <p>{t('Tạo banner đầu tiên: chọn style, dán link bài viết và để AI vẽ, hoặc tự chỉnh trên canvas.')}</p>
           <Button variant="primary" icon={<ImagePlus size={16} />} onClick={() => setCreating(true)}>
-            Tạo banner mới
+            {t('Tạo banner mới')}
           </Button>
         </EmptyState>
       )}
-      {banners && banners.length > 0 && shown.length === 0 && <p className="muted">Không có banner nào khớp với “{query.trim()}”.</p>}
+      {banners && banners.length > 0 && shown.length === 0 && <p className="muted">{t('Không có banner nào khớp với “{query}”.', { query: query.trim() })}</p>}
 
       <div className="banner-grid">
         {shown.map((banner) => (
           <article key={banner.id} className="banner-card">
-            <Link to={`/banners/${banner.id}`} className="banner-thumb" aria-label={`Mở banner ${banner.name}`}>
+            <Link to={`/banners/${banner.id}`} className="banner-thumb" aria-label={t('Mở banner {name}', { name: displayName(banner) })}>
               <img src={variantThumbUrl(banner.currentVariantId, banner.currentVariantUpdatedAt, 0.5)} alt="" loading="lazy" />
             </Link>
             <div className="banner-info">
-              <Link to={`/banners/${banner.id}`} className="banner-name" title={banner.name}>
-                {banner.name}
+              <Link to={`/banners/${banner.id}`} className="banner-name" title={displayName(banner)}>
+                {displayName(banner)}
               </Link>
               <span className="banner-meta">
-                {banner.styleName} · {banner.variantCount} mẫu · sửa {formatDate(banner.updatedAt)}
+                {banner.styleName} · {banner.variantCount === 1 ? t('1 mẫu') : t('{n} mẫu', { n: banner.variantCount })} · {t('sửa {date}', { date: formatDate(banner.updatedAt) })}
               </span>
             </div>
             <div className="banner-actions">
-              <IconButton label="Đổi tên" onClick={() => setRenaming(banner)}>
+              <IconButton label={t('Đổi tên')} onClick={() => setRenaming(banner)}>
                 <Pencil size={15} />
               </IconButton>
-              <IconButton label="Xóa banner" className="is-danger" onClick={() => void remove(banner)}>
+              <IconButton label={t('Xóa banner')} className="is-danger" onClick={() => void remove(banner)}>
                 <Trash2 size={15} />
               </IconButton>
             </div>

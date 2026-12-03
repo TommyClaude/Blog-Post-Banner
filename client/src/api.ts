@@ -20,7 +20,7 @@ export function setUnauthorizedHandler(handler: () => void): void {
 }
 
 async function toError(res: Response): Promise<ApiError> {
-  let message = `Máy chủ trả về lỗi ${res.status}`;
+  let message = t('Máy chủ trả về lỗi {status}', { status: res.status });
   let code: string | undefined;
   try {
     const body = (await res.json()) as ApiErrorBody;
@@ -35,7 +35,7 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(message, res.status, code);
 }
 
-const offline = () => new ApiError('Không kết nối được tới máy chủ. Hãy kiểm tra mạng rồi thử lại.', 0, 'network');
+const offline = () => new ApiError(t('Không kết nối được tới máy chủ. Hãy kiểm tra mạng rồi thử lại.'), 0, 'network');
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -114,5 +114,5 @@ export const api = {
 
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
-  return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+  return t('Đã xảy ra lỗi. Vui lòng thử lại.');
 }

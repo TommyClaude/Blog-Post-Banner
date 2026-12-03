@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { Button, ErrorNote, Field, LangToggle, ThemeToggle } from '../components/ui';
+import { t } from '../i18n';
 
 export function LoginPage() {
   const user = useAuth((s) => s.user);
@@ -39,16 +40,16 @@ export function LoginPage() {
           <img src="/favicon.svg" alt="" width={32} height={32} />
           <span>Banner Studio</span>
         </div>
-        <p className="login-intro">Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản quản trị viên đã cấp cho bạn.</p>
+        <p className="login-intro">{t('Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản quản trị viên đã cấp cho bạn.')}</p>
         <Field label="Email">
           <input className="input" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
-        <Field label="Mật khẩu">
+        <Field label={t('Mật khẩu')}>
           <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button type="submit" variant="primary" className="btn-block" busy={busy} icon={<LogIn size={16} />}>
-          Đăng nhập
+          {t('Đăng nhập')}
         </Button>
       </form>
     </div>

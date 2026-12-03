@@ -3,7 +3,8 @@ import { ChevronDown, Images, KeyRound, LogOut, Palette, Sparkles, Users } from 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api, errorMessage } from '../api';
-import { useAuth } from '../auth';
+import { roleName, useAuth } from '../auth';
+import { t } from '../i18n';
 import { Button, ErrorNote, Field, Modal, LangToggle, ThemeToggle, toast } from './ui';
 
 function PasswordDialog({ onClose }: { onClose(): void }) {
@@ -15,13 +16,13 @@ function PasswordDialog({ onClose }: { onClose(): void }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (next.length < 8) return setError('Mật khẩu mới cần ít nhất 8 ký tự.');
-    if (next !== again) return setError('Hai lần nhập mật khẩu mới không giống nhau.');
+    if (next.length < 8) return setError(t('Mật khẩu mới cần ít nhất 8 ký tự.'));
+    if (next !== again) return setError(t('Hai lần nhập mật khẩu mới không giống nhau.'));
     setBusy(true);
     setError(null);
     try {
       await api.post('/api/auth/password', { current, next });
-      toast('Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.');
+      toast(t('Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.'));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -32,26 +33,26 @@ function PasswordDialog({ onClose }: { onClose(): void }) {
 
   return (
     <Modal
-      title="Đổi mật khẩu"
+      title={t('Đổi mật khẩu')}
       onClose={onClose}
       width={400}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose}>{t('Hủy')}</Button>
           <Button variant="primary" type="submit" form="password-form" busy={busy}>
-            Đổi mật khẩu
+            {t('Đổi mật khẩu')}
           </Button>
         </>
       }
     >
       <form id="password-form" className="form" onSubmit={(e) => void submit(e)}>
-        <Field label="Mật khẩu hiện tại">
+        <Field label={t('Mật khẩu hiện tại')}>
           <input className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
-        <Field label="Mật khẩu mới" hint="Ít nhất 8 ký tự.">
+        <Field label={t('Mật khẩu mới')} hint={t('Ít nhất 8 ký tự.')}>
           <input className="input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </Field>
-        <Field label="Nhập lại mật khẩu mới">
+        <Field label={t('Nhập lại mật khẩu mới')}>
           <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -84,18 +85,18 @@ export function Shell() {
         </NavLink>
         <nav className="topnav">
           <NavLink to="/" end>
-            <Images size={16} /> Banner của tôi
+            <Images size={16} /> {t('Banner của tôi')}
           </NavLink>
           {user.role === 'admin' && (
             <>
               <NavLink to="/admin/users">
-                <Users size={16} /> Người dùng
+                <Users size={16} /> {t('Người dùng')}
               </NavLink>
               <NavLink to="/admin/styles">
-                <Palette size={16} /> Style
+                <Palette size={16} /> {t('Style')}
               </NavLink>
               <NavLink to="/admin/ai">
-                <Sparkles size={16} /> Cài đặt AI
+                <Sparkles size={16} /> {t('Cài đặt AI')}
               </NavLink>
             </>
           )}
@@ -113,7 +114,7 @@ export function Shell() {
               <div className="menu-note">
                 {user.email}
                 <br />
-                {user.role === 'admin' ? 'Quản trị viên' : 'Người dùng'}
+                {roleName(user.role)}
               </div>
               <button
                 type="button"
@@ -123,10 +124,10 @@ export function Shell() {
                   setPasswordOpen(true);
                 }}
               >
-                <KeyRound size={15} /> Đổi mật khẩu
+                <KeyRound size={15} /> {t('Đổi mật khẩu')}
               </button>
               <button type="button" role="menuitem" onClick={() => void useAuth.getState().logout()}>
-                <LogOut size={15} /> Đăng xuất
+                <LogOut size={15} /> {t('Đăng xuất')}
               </button>
             </div>
           )}

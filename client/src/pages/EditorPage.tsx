@@ -12,7 +12,12 @@ import { Inspector } from '../editor/Inspector';
 import { InsertBar, Layers, useEditorShortcuts } from '../editor/Layers';
 import { Stage } from '../editor/Stage';
 import { createEditorStore, EditorContext, useEditor, useEditorStore } from '../editor/store';
+import { t } from '../i18n';
 import { downloadBlob, fileSlug, loadFamily, renderToBlob } from '../lib/assets';
+
+/** Name the server gives a new banner; shown in the interface language until the banner is renamed. */
+const DEFAULT_BANNER_NAME = 'Banner chưa đặt tên';
+const shownName = (name: string) => (name === DEFAULT_BANNER_NAME ? t(DEFAULT_BANNER_NAME) : name);
 
 interface Loaded {
   banner: BannerDetailDto;
@@ -51,7 +56,7 @@ export function EditorPage() {
         <ErrorNote>{error}</ErrorNote>
         <Link to="/" className="btn btn-default">
           <ArrowLeft size={16} />
-          <span>Về thư viện banner</span>
+          <span>{t('Về thư viện banner')}</span>
         </Link>
       </div>
     );
@@ -188,7 +193,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       const res = await api.post<{ variant: VariantDto; banner: BannerSummaryDto }>(`/api/banners/${bannerId}/variants`, { fromVariantId: variant.id });
       setVariants((list) => [...list, res.variant]);
       show(res.variant, res.banner);
-      toast('Đã tạo bản sao. Bạn đang chỉnh trên bản sao, mẫu cũ được giữ nguyên.');
+      toast(t('Đã tạo bản sao. Bạn đang chỉnh trên bản sao, mẫu cũ được giữ nguyên.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -196,7 +201,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
 
   const deleteVariant = async (variant: VariantDto, index: number) => {
     if (busy) return;
-    const ok = await confirmDialog({ title: 'Xóa mẫu này?', message: `Mẫu ${index + 1} sẽ bị xóa khỏi banner. Thao tác này không hoàn tác được.`, confirmLabel: 'Xóa mẫu', danger: true });
+    const ok = await confirmDialog({ title: t('Xóa mẫu này?'), message: t('Mẫu {n} sẽ bị xóa khỏi banner. Thao tác này không hoàn tác được.', { n: index + 1 }), confirmLabel: t('Xóa mẫu'), danger: true });
     if (!ok) return;
     try {
       const wasCurrent = variant.id === currentId.current;
@@ -218,9 +223,9 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     setExporting(true);
     try {
       const blob = await renderToBlob(store.getState().doc, scale, type);
-      downloadBlob(blob, `${fileSlug(banner.name)}${scale === 2 ? '@2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
+      downloadBlob(blob, `${fileSlug(shownName(banner.name))}${scale === 2 ? '@2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
     } catch {
-      toast('Không xuất được ảnh. Vui lòng thử lại.', 'error');
+      toast(t('Không xuất được ảnh. Vui lòng thử lại.'), 'error');
     } finally {
       setExporting(false);
     }
@@ -232,7 +237,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     if (busy) return;
     setAutoError(null);
     setAutoNotices([]);
-    setAutoRun({ status: 'Đang gửi yêu cầu…' });
+    setAutoRun({ status: t('Đang gửi yêu cầu…') });
     store.getState().setBusy(true);
     const abort = new AbortController();
     abortRef.current = abort;
@@ -267,7 +272,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     if (busy) return;
     setChatError(null);
     setChatDraft('');
-    setPendingChat({ user: text, reply: '', status: 'Đang gửi yêu cầu…' });
+    setPendingChat({ user: text, reply: '', status: t('Đang gửi yêu cầu…') });
     store.getState().setBusy(true);
     const abort = new AbortController();
     abortRef.current = abort;
@@ -322,7 +327,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const cancelAi = () => abortRef.current?.abort();
 
   const clearChat = async () => {
-    const ok = await confirmDialog({ title: 'Xóa hội thoại?', message: 'Toàn bộ tin nhắn với AI của banner này sẽ bị xóa. Banner không thay đổi.', confirmLabel: 'Xóa hội thoại', danger: true });
+    const ok = await confirmDialog({ title: t('Xóa hội thoại?'), message: t('Toàn bộ tin nhắn với AI của banner này sẽ bị xóa. Banner không thay đổi.'), confirmLabel: t('Xóa hội thoại'), danger: true });
     if (!ok) return;
     try {
       await api.delete(`/api/banners/${bannerId}/chat`);
@@ -343,14 +348,14 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   return (
     <div className="editor">
       <header className="editor-bar">
-        <Link to="/" className="icon-btn" title="Về thư viện banner" aria-label="Về thư viện banner">
+        <Link to="/" className="icon-btn" title={t('Về thư viện banner')} aria-label={t('Về thư viện banner')}>
           <ArrowLeft size={18} />
         </Link>
         <input
           className="name-input"
-          value={name}
+          value={shownName(name)}
           maxLength={120}
-          aria-label="Tên banner"
+          aria-label={t('Tên banner')}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => void rename()}
           onKeyDown={(e) => {
@@ -361,10 +366,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         <div className="bar-space" />
         <InsertBar />
         <div className="bar-sep" />
-        <IconButton label="Hoàn tác (Ctrl+Z)" disabled={!canUndo || busy} onClick={() => store.getState().undo()}>
+        <IconButton label={t('Hoàn tác (Ctrl+Z)')} disabled={!canUndo || busy} onClick={() => store.getState().undo()}>
           <Undo2 size={17} />
         </IconButton>
-        <IconButton label="Làm lại (Ctrl+Shift+Z)" disabled={!canRedo || busy} onClick={() => store.getState().redo()}>
+        <IconButton label={t('Làm lại (Ctrl+Shift+Z)')} disabled={!canRedo || busy} onClick={() => store.getState().redo()}>
           <Redo2 size={17} />
         </IconButton>
         <SaveBadge state={saveState} onRetry={() => void saver.flush()} />
@@ -372,7 +377,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         <ThemeToggle />
         <div className="menu-anchor">
           <Button variant="primary" icon={<Download size={16} />} busy={exporting} onClick={() => setExportOpen(!exportOpen)}>
-            Xuất ảnh <ChevronDown size={14} />
+            {t('Xuất ảnh')} <ChevronDown size={14} />
           </Button>
           {exportOpen && (
             <>
@@ -382,10 +387,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                   PNG · {current?.doc.width ?? 1200} × {current?.doc.height ?? 628}
                 </button>
                 <button type="button" onClick={() => void exportImage(2, 'image/png')}>
-                  PNG nét gấp đôi (2x)
+                  {t('PNG nét gấp đôi (2x)')}
                 </button>
                 <button type="button" onClick={() => void exportImage(1, 'image/jpeg')}>
-                  JPG · dung lượng nhỏ
+                  {t('JPG · dung lượng nhỏ')}
                 </button>
               </div>
             </>
@@ -397,10 +402,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         <aside className="side side-left">
           <div className="tabs">
             <button type="button" className={cx(leftTab === 'auto' && 'is-active')} onClick={() => setLeftTab('auto')}>
-              <WandSparkles size={15} /> Tự động
+              <WandSparkles size={15} /> {t('Tự động')}
             </button>
             <button type="button" className={cx(leftTab === 'chat' && 'is-active')} onClick={() => setLeftTab('chat')}>
-              <MessageSquare size={15} /> Chat với AI
+              <MessageSquare size={15} /> {t('Chat với AI')}
             </button>
           </div>
           <div className={cx('side-scroll', leftTab !== 'auto' && 'is-hidden')}>
@@ -438,7 +443,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         <main className="editor-main">
           <Stage busyLabel={busyLabel} />
           <div className="variants">
-            <span className="variants-title">Các mẫu ({variants.length})</span>
+            <span className="variants-title">{t('Các mẫu ({count})', { count: variants.length })}</span>
             <div className="variants-list">
               {variants.map((variant, index) => (
                 <div key={variant.id} className={cx('variant', variant.id === banner.currentVariantId && 'is-active')}>
@@ -449,17 +454,17 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                     title={variantTooltip(variant)}
                     onClick={() => void switchVariant(variant)}
                   >
-                    <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={`Mẫu ${index + 1}`} />
+                    <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={t('Mẫu {n}', { n: index + 1 })} />
                   </button>
                   <div className="variant-meta">
                     <span title={variantTooltip(variant)}>
-                      Mẫu {index + 1} · {variantSource(variant)}
+                      {t('Mẫu {n} · {source}', { n: index + 1, source: t(variantSource(variant)) })}
                     </span>
-                    <IconButton label="Tạo bản sao của mẫu này" onClick={() => void duplicateVariant(variant)}>
+                    <IconButton label={t('Tạo bản sao của mẫu này')} onClick={() => void duplicateVariant(variant)}>
                       <Copy size={13} />
                     </IconButton>
                     {variants.length > 1 && (
-                      <IconButton label="Xóa mẫu này" className="is-danger" onClick={() => void deleteVariant(variant, index)}>
+                      <IconButton label={t('Xóa mẫu này')} className="is-danger" onClick={() => void deleteVariant(variant, index)}>
                         <Trash2 size={13} />
                       </IconButton>
                     )}
@@ -473,10 +478,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         <aside className={cx('side side-right', busy && 'is-busy')}>
           <div className="tabs">
             <button type="button" className={cx(rightTab === 'props' && 'is-active')} onClick={() => setRightTab('props')}>
-              <SlidersHorizontal size={15} /> Thuộc tính
+              <SlidersHorizontal size={15} /> {t('Thuộc tính')}
             </button>
             <button type="button" className={cx(rightTab === 'layers' && 'is-active')} onClick={() => setRightTab('layers')}>
-              <LayersIcon size={15} /> Lớp
+              <LayersIcon size={15} /> {t('Lớp')}
             </button>
           </div>
           <div className="side-scroll">{rightTab === 'props' ? <Inspector /> : <Layers />}</div>
@@ -488,22 +493,23 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
 
 /** Tooltip of a variant: who made it (with the model), then what its artwork shows. */
 function variantTooltip(variant: VariantDto): string {
-  const maker = variant.model ? `${variantSource(variant)} · ${variant.model}` : variantSource(variant);
+  const source = t(variantSource(variant));
+  const maker = variant.model ? `${source} · ${variant.model}` : source;
   return variant.concept && !variant.concept.startsWith('Hình do ') ? `${maker}\n${variant.concept}` : maker;
 }
 
 function SaveBadge({ state, onRetry }: { state: SaveState; onRetry(): void }) {
   if (state === 'error') {
     return (
-      <button type="button" className="save-badge is-error" onClick={onRetry} title="Bấm để lưu lại">
-        <CircleAlert size={14} /> Chưa lưu được — thử lại
+      <button type="button" className="save-badge is-error" onClick={onRetry} title={t('Bấm để lưu lại')}>
+        <CircleAlert size={14} /> {t('Chưa lưu được — thử lại')}
       </button>
     );
   }
   return (
     <span className="save-badge">
       {state === 'saved' ? <Check size={14} /> : <Spinner size={13} />}
-      {state === 'saved' ? 'Đã lưu' : 'Đang lưu…'}
+      {state === 'saved' ? t('Đã lưu') : t('Đang lưu…')}
     </span>
   );
 }
