@@ -42,6 +42,8 @@ async function drawVector(ctx: Context): Promise<ArtworkDto> {
   const { db, ai } = deps;
   const started = Date.now();
   const usage = noUsage();
+  const over = deps.settings.overBudget('anthropic');
+  if (over) throw new AiError(over, 'budget_exceeded');
   try {
     const banner = getBannerRow(db, bannerId, user.id);
     const style = getStyle(db, banner.style_id);
@@ -99,6 +101,8 @@ async function drawPicture(ctx: Context, provider: ImageProviderId): Promise<Art
   const model = settings.model(provider);
   const started = Date.now();
   let tokens = { inputTokens: 0, outputTokens: 0 };
+  const over = settings.overBudget(provider);
+  if (over) throw new AiError(over, 'budget_exceeded');
   try {
     const apiKey = settings.apiKey(provider);
     if (!apiKey) throw new AiError(`Chưa có khóa API của ${label}. Quản trị viên nhập khóa trong mục "Cài đặt AI".`, 'ai_not_configured');

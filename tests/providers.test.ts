@@ -88,7 +88,8 @@ describe('AI settings', () => {
     expect(info.artProviders.map((p) => [p.id, p.kind, p.configured])).toEqual([['anthropic', 'svg', false], ['openai', 'image', false], ['gemini', 'image', false]]);
     const s = await settings();
     expect(s.providers.map((p) => p.keySource)).toEqual([null, null, null]);
-    expect(provider(s, 'openai')).toMatchObject({ model: 'gpt-image-2.6-flare', priceIn: 5, priceOut: 30, customPrice: false, budgetUsd: null });
+    expect(provider(s, 'openai')).toMatchObject({ model: 'gpt-image-2.6-flare', priceIn: 5, priceOut: 30, customPrice: false, budgetUsd: 100, defaultBudgetUsd: 100, customBudget: false });
+    expect(s.providers.map((p) => p.budgetUsd)).toEqual([200, 100, 100]);
     expect(provider(s, 'gemini')).toMatchObject({ model: 'gemini-nano-banana-2.1', priceIn: 1.5, priceOut: 30 });
     expect(provider(s, 'anthropic')).toMatchObject({ model: 'claude-opus-5-5', priceIn: 4, priceOut: 20 });
     const banner = await newBanner();
@@ -360,6 +361,34 @@ describe('upgrading an existing installation', () => {
     upgradeBuiltInStyles(db, s, files, config);
     expect(getStyle(db, 1).config.palettes).toHaveLength(12);
     updateStyle(db, 1, { name: style.name, description: style.description, config: style.config, archived: false });
+  });
+
+  it('stops calling a provider whose monthly limit is reached', async () => {
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer()] });
+    variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE })).events);
+    // Limits below what this month already cost.
+    await admin.json('PUT', '/api/admin/ai/anthropic', { budgetUsd: 0.000001 });
+    await admin.json('PUT', '/api/admin/ai/openai', { budgetUsd: 0.000001 });
+    mock.requests.length = 0;
+    images.requests.length = 0;
+    const refused = await admin.json('POST', `/api/banners/${banner.id}/generate`, {});
+    expect(refused.status).toBe(429);
+    expect(refused.data.error).toMatchObject({ code: 'budget_exceeded', message: expect.stringContaining('hạn mức') });
+    expect((await admin.json('POST', `/api/banners/${banner.id}/chat`, { message: 'đổi nền' })).status).toBe(429);
+    const { events } = await admin.events<ArtworkEvent>(`/api/banners/${banner.id}/artworks`, { providers: ['anthropic', 'openai'] });
+    expect(events.filter((e) => e.type === 'failed').map((e) => e.type === 'failed' && e.provider).sort()).toEqual(['anthropic', 'openai']);
+    expect(events.some((e) => e.type === 'failed' && e.message.includes('hạn mức'))).toBe(true);
+    expect(mock.requests).toHaveLength(0);
+    expect(images.requests).toHaveLength(0);
+    expect(provider(await settings(), 'openai')).toMatchObject({ customBudget: true, unitsLeft: 0 });
+
+    // Back to the defaults: requests go through again.
+    await admin.json('PUT', '/api/admin/ai/anthropic', { budgetUsd: null });
+    const back = provider((await admin.json<AiSettingsDto>('PUT', '/api/admin/ai/openai', { budgetUsd: null })).data, 'openai');
+    expect(back).toMatchObject({ budgetUsd: 100, customBudget: false });
+    mock.reply({ blocks: [answer({ background: '#0f5132' })] });
+    variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {})).events);
   });
 
   it('offers a list of models with the recommended one first, and keeps Haiku free of the fallback option', async () => {

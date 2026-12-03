@@ -25,6 +25,8 @@ export function aiRoutes(deps: Deps): Router {
   async function admit(userId: number, bannerId: number): Promise<void> {
     getBannerRow(deps.db, bannerId, userId);
     await deps.ai.requireConfigured();
+    const over = deps.settings.overBudget('anthropic');
+    if (over) throw new HttpError(429, over, 'budget_exceeded');
     if (busy.has(bannerId)) throw new HttpError(409, 'AI đang xử lý banner này. Vui lòng đợi xong rồi thử lại.', 'busy');
     if (!limiter.take(String(userId))) {
       throw new HttpError(429, `Bạn đã dùng hết ${deps.config.ai.hourlyLimit} lượt AI trong một giờ. Vui lòng thử lại sau.`, 'rate_limited');

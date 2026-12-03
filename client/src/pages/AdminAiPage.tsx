@@ -45,14 +45,14 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
   const [model, setModel] = useState(provider.model);
   const [priceIn, setPriceIn] = useState(provider.customPrice ? String(provider.priceIn) : '');
   const [priceOut, setPriceOut] = useState(provider.customPrice ? String(provider.priceOut) : '');
-  const [budget, setBudget] = useState(provider.budgetUsd === null ? '' : String(provider.budgetUsd));
+  const [budget, setBudget] = useState(provider.customBudget ? String(provider.budgetUsd) : '');
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const unit = provider.id === 'anthropic' ? 'banner' : 'ảnh';
-  const left = provider.budgetUsd === null ? null : Math.max(0, provider.budgetUsd - provider.month.costUsd);
+  const left = Math.max(0, provider.budgetUsd - provider.month.costUsd);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -138,8 +138,8 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
             ))}
           </select>
         </Field>
-        <Field label="Ngân sách mỗi tháng (USD)" hint="Chỉ để theo dõi; để trống nếu không đặt.">
-          <input className="input" inputMode="decimal" placeholder="Không đặt" value={budget} onChange={(e) => setBudget(e.target.value)} />
+        <Field label="Hạn mức mỗi tháng (USD)" hint={`Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định $${provider.defaultBudgetUsd}.`}>
+          <input className="input budget-input" inputMode="decimal" placeholder={String(provider.defaultBudgetUsd)} value={budget} onChange={(e) => setBudget(e.target.value)} />
         </Field>
         <Field label="Giá đầu vào (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định của model.' : `Đang dùng giá mặc định của model: ${provider.priceIn}`}>
           <input className="input" inputMode="decimal" placeholder={String(provider.priceIn)} value={priceIn} onChange={(e) => setPriceIn(e.target.value)} />
@@ -190,18 +190,18 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
 
       <div className="provider-foot">
         <span>{provider.unitCostUsd === null ? `Chưa có dữ liệu để tính chi phí mỗi ${unit}.` : `Trung bình mỗi ${unit}: ${usd(provider.unitCostUsd)}.`}</span>
-        {left !== null && (
-          <span>
-            Ngân sách tháng này: đã dùng {usd(provider.month.costUsd)} / {usd(provider.budgetUsd!)}, còn <strong>{usd(left)}</strong>
+        {
+          <span className={cx(left === 0 && 'is-over')}>
+            Hạn mức tháng này: đã dùng {usd(provider.month.costUsd)} / {usd(provider.budgetUsd)}, còn <strong>{usd(left)}</strong>
             {provider.unitsLeft !== null && (
               <>
                 {' '}
                 (khoảng <strong>{count(provider.unitsLeft)}</strong> {unit})
               </>
             )}
-            .
+            .{left === 0 && ' Đã chạm hạn mức: các yêu cầu tới nhà cung cấp này đang bị dừng.'}
           </span>
-        )}
+        }
         <a href={provider.billingUrl} target="_blank" rel="noreferrer noopener">
           Xem số dư thật ở trang thanh toán của nhà cung cấp <ExternalLink size={12} />
         </a>
@@ -260,7 +260,7 @@ export function AdminAiPage() {
           </div>
           <p className="note">
             <span>
-              Chi phí là số ước tính: công cụ ghi lại số token của từng lần gọi rồi nhân với giá ở dưới. Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên "còn lại" được tính từ ngân sách bạn đặt, không phải số dư
+              Chi phí là số ước tính: công cụ ghi lại số token của từng lần gọi rồi nhân với giá ở dưới. Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên "còn lại" được tính từ hạn mức tháng ở dưới (tháng dương lịch, giờ UTC), không phải số dư
               thật. Chi phí của các lượt gọi trước khi có trang này được tính lại theo giá hiện tại nên có thể cao hơn thực tế một chút.
             </span>
           </p>

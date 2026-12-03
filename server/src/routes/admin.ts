@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AdminBannerDto, AdminUserDto, AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { testImageKey } from '../ai/images';
-import { PROVIDER_IDS, PROVIDERS } from '../settings';
+import { monthStart, PROVIDER_IDS, PROVIDERS } from '../settings';
 import { destroyUserSessions, hashPassword, requireAdmin, toUserDto, type UserRow } from '../auth';
 import type { Deps } from '../app';
 import { now, type Db } from '../db';
@@ -84,12 +84,6 @@ function usageSince(db: Db, since: string): Map<ProviderId, UsageDto> {
   return new Map(rows.map((r) => [r.provider, { requests: r.requests, failed: r.failed, inputTokens: r.input_tokens, outputTokens: r.output_tokens, images: r.images, costUsd: r.cost_usd }]));
 }
 
-/** First instant of the current month (UTC), as stored timestamps are written. */
-function monthStart(): string {
-  const d = new Date();
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
-}
-
 async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
   const since = monthStart();
   const month = usageSince(db, since);
@@ -122,11 +116,13 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
       priceIn: prices.priceIn,
       priceOut: prices.priceOut,
       customPrice: prices.custom,
-      budgetUsd: saved.budgetUsd,
+      budgetUsd: settings.budget(id),
+      defaultBudgetUsd: info.defaultBudgetUsd,
+      customBudget: saved.budgetUsd !== null,
       month: month.get(id) ?? NO_USAGE,
       total: total.get(id) ?? NO_USAGE,
       unitCostUsd: unit,
-      unitsLeft: saved.budgetUsd !== null && unit ? Math.floor(Math.max(0, saved.budgetUsd - spent) / unit) : null,
+      unitsLeft: unit ? Math.floor(Math.max(0, settings.budget(id) - spent) / unit) : null,
       billingUrl: info.billingUrl,
     });
   }

@@ -163,13 +163,16 @@ export interface ProviderSettingsDto {
   priceIn: number;
   priceOut: number;
   customPrice: boolean;
-  /** Monthly budget in USD the administrator set for tracking; null when none. */
-  budgetUsd: number | null;
+  /** Monthly spending limit in USD. Requests to the provider stop once the month's estimated cost reaches it. */
+  budgetUsd: number;
+  defaultBudgetUsd: number;
+  /** Whether an administrator set the limit (otherwise it is the default). */
+  customBudget: boolean;
   month: UsageDto;
   total: UsageDto;
   /** What one unit of work (a banner for Anthropic, a picture for the others) cost on average; null without data. */
   unitCostUsd: number | null;
-  /** Units the rest of this month's budget still pays for; null without a budget or data. */
+  /** Units the rest of this month's limit still pays for; null without data. */
   unitsLeft: number | null;
   billingUrl: string;
 }

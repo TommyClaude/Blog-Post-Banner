@@ -18,6 +18,8 @@ export interface ProviderInfo {
   defaultModel: string;
   /** Models offered in the settings page, the recommended one first. */
   models: Array<{ id: string; label: string }>;
+  /** Monthly spending limit in USD until an administrator sets another one. */
+  defaultBudgetUsd: number;
   billingUrl: string;
 }
 
@@ -33,6 +35,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 — nhanh hơn, giá bằng một nửa Opus' },
       { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 — rẻ nhất, hình đơn giản hơn' },
     ],
+    defaultBudgetUsd: 200,
     billingUrl: 'https://console.anthropic.com/settings/billing',
   },
   openai: {
@@ -45,6 +48,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'gpt-image-2.6-sunburst', label: 'GPT Image 2.6 Sunburst — chi tiết hơn, chậm hơn' },
       { id: 'gpt-image-2', label: 'GPT Image 2 — đời trước' },
     ],
+    defaultBudgetUsd: 100,
     billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
   },
   gemini: {
@@ -58,6 +62,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'gemini-3.1-flash-image', label: 'Nano Banana 2 — giá gấp đôi' },
       { id: 'gemini-3-pro-image', label: 'Nano Banana Pro — cao cấp, giá gấp bốn' },
     ],
+    defaultBudgetUsd: 100,
     billingUrl: 'https://aistudio.google.com/usage',
   },
 };
@@ -82,6 +87,12 @@ const PRICES: Array<[RegExp, number, number]> = [
 export function defaultPrice(model: string): { priceIn: number; priceOut: number } {
   const hit = PRICES.find(([re]) => re.test(model));
   return hit ? { priceIn: hit[1], priceOut: hit[2] } : { priceIn: 0, priceOut: 0 };
+}
+
+/** First instant of the current month (UTC), in the form timestamps are stored. */
+export function monthStart(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
 }
 
 export interface ProviderSettings {
@@ -212,6 +223,23 @@ export class Settings {
 
   model(id: ProviderId, fallback = PROVIDERS[id].defaultModel): string {
     return this.provider(id).model ?? fallback;
+  }
+
+  /** The monthly spending limit in USD: the administrator's, else the provider's default. */
+  budget(id: ProviderId): number {
+    return this.provider(id).budgetUsd ?? PROVIDERS[id].defaultBudgetUsd;
+  }
+
+  /** Estimated spend on a provider since the start of the current month (UTC). */
+  monthSpend(id: ProviderId): number {
+    return this.db.get<{ cost: number | null }>('SELECT SUM(cost_usd) AS cost FROM generations WHERE provider = ? AND created_at >= ?', id, monthStart())?.cost ?? 0;
+  }
+
+  /** Why no further request may go to the provider this month, or null while its limit is not reached. */
+  overBudget(id: ProviderId): string | null {
+    const limit = this.budget(id);
+    if (this.monthSpend(id) < limit) return null;
+    return `${PROVIDERS[id].label} đã dùng hết hạn mức $${limit} của tháng này. Quản trị viên có thể nâng hạn mức trong mục "Cài đặt AI".`;
   }
 
   prices(id: ProviderId, model: string): { priceIn: number; priceOut: number; custom: boolean } {

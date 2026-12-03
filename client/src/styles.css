@@ -2019,3 +2019,4 @@ textarea.brief {
 .content-color > span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.1); }
 .content-color:hover { background: var(--hover); }
 .content-color.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring); }
+.provider-foot .is-over { color: var(--danger); }
