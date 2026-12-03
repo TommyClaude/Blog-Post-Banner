@@ -445,13 +445,13 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                     type="button"
                     className="variant-thumb"
                     style={{ aspectRatio: `${variant.doc.width} / ${variant.doc.height}` }}
-                    title={variant.concept ?? undefined}
+                    title={variantTooltip(variant)}
                     onClick={() => void switchVariant(variant)}
                   >
                     <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={`Mẫu ${index + 1}`} />
                   </button>
                   <div className="variant-meta">
-                    <span title={variant.model ? `Model: ${variant.model}` : undefined}>
+                    <span title={variantTooltip(variant)}>
                       Mẫu {index + 1} · {variantSource(variant)}
                     </span>
                     <IconButton label="Tạo bản sao của mẫu này" onClick={() => void duplicateVariant(variant)}>
@@ -483,6 +483,12 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       </div>
     </div>
   );
+}
+
+/** Tooltip of a variant: who made it (with the model), then what its artwork shows. */
+function variantTooltip(variant: VariantDto): string {
+  const maker = variant.model ? `${variantSource(variant)} · ${variant.model}` : variantSource(variant);
+  return variant.concept && !variant.concept.startsWith('Hình do ') ? `${maker}\n${variant.concept}` : maker;
 }
 
 function SaveBadge({ state, onRetry }: { state: SaveState; onRetry(): void }) {
