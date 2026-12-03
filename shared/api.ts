@@ -44,8 +44,27 @@ export interface VariantMetaDto {
   provider: ProviderId | null;
   model: string | null;
   concept: string | null;
+  /** The owner's vote on a variant AI designed: 1 good, -1 not good, 0 none. */
+  vote: VoteValue;
   createdAt: string;
   updatedAt: string;
+}
+
+export type VoteValue = -1 | 0 | 1;
+
+/** What users think of the variants one AI model designed, for the administrator. */
+export interface ModelVotesDto {
+  provider: ProviderId;
+  model: string;
+  /** Designs it made that reached a banner. */
+  generated: number;
+  up: number;
+  down: number;
+  /**
+   * always: Claude's main model, which writes every banner's title and first design;
+   * on / off: an option users can (or no longer can) pick; removed: no longer set up, kept for its history.
+   */
+  state: 'always' | 'on' | 'off' | 'removed';
 }
 
 export interface VariantDto extends VariantMetaDto {
@@ -229,7 +248,8 @@ export type ChatEvent =
   | { type: 'error'; message: string }
   | { type: 'done' };
 
-const MAKERS: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+/** The short name each AI goes by in labels. */
+export const MAKERS: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 
 /**
  * A short name for a model id, for labels: "claude-fable-5-2" → "Fable 5.2", "gpt-image-2.6-sunburst" → "Image 2.6 Sunburst",

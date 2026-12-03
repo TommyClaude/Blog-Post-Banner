@@ -1,9 +1,9 @@
 // The banner editor: canvas in the middle, the AI modes on the left, properties
 // and layers on the right, the banner's variants along the bottom.
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, Trash2, Undo2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, ThumbsDown, ThumbsUp, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { modelName, variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
+import { modelName, variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto, type VoteValue } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, LangToggle, ThemeToggle, toast } from '../components/ui';
 import { AutoPanel, ChatPanel, MAX_ATTACHMENTS, type ChatAttachment, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
@@ -197,6 +197,18 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       show(res.variant, res.banner);
       toast(t('Đã tạo bản sao. Bạn đang chỉnh trên bản sao, mẫu cũ được giữ nguyên.'));
     } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  };
+
+  // A vote on a variant AI designed; the same button again takes the vote back.
+  const voteOn = async (variant: VariantDto, value: VoteValue) => {
+    const next: VoteValue = variant.vote === value ? 0 : value;
+    setVariants((list) => list.map((v) => (v.id === variant.id ? { ...v, vote: next } : v)));
+    try {
+      await api.put(`/api/banners/${bannerId}/variants/${variant.id}/vote`, { vote: next });
+    } catch (err) {
+      setVariants((list) => list.map((v) => (v.id === variant.id ? { ...v, vote: variant.vote } : v)));
       toast(errorMessage(err), 'error');
     }
   };
@@ -440,6 +452,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
               article={article}
               concept={concept}
               hasGenerated={variants.some((v) => v.origin === 'auto')}
+              askVotes={variants.some((v) => v.origin === 'auto' && v.provider) && !variants.some((v) => v.vote !== 0)}
               aiConfigured={aiConfigured}
               providers={loaded.info.artProviders}
               running={autoRun !== null}
@@ -489,6 +502,28 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                   >
                     <img src={variantThumbUrl(variant.id, variant.updatedAt, 0.25)} alt={t('Mẫu {n}', { n: index + 1 })} />
                   </button>
+                  {variant.origin === 'auto' && variant.provider && (
+                    <div className={cx('variant-vote', variant.vote !== 0 && 'has-vote')} role="group" aria-label={t('Bình chọn mẫu này')}>
+                      <button
+                        type="button"
+                        className={cx(variant.vote === 1 && 'is-up')}
+                        aria-pressed={variant.vote === 1}
+                        title={variant.vote === 1 ? t('Bỏ bình chọn') : t('Mẫu đẹp')}
+                        onClick={() => void voteOn(variant, 1)}
+                      >
+                        <ThumbsUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className={cx(variant.vote === -1 && 'is-down')}
+                        aria-pressed={variant.vote === -1}
+                        title={variant.vote === -1 ? t('Bỏ bình chọn') : t('Mẫu chưa đẹp')}
+                        onClick={() => void voteOn(variant, -1)}
+                      >
+                        <ThumbsDown size={12} />
+                      </button>
+                    </div>
+                  )}
                   <div className="variant-meta">
                     <span title={variantTooltip(variant)}>
                       {t('Mẫu {n} · {source}', { n: index + 1, source: sourceLabel(variant, variants) })}

@@ -61,6 +61,9 @@ export const EN_EXACT: Record<string, string> = {
   'Style này đã được lưu trữ, không thể tạo banner mới': "This style is archived, so new banners can't be created with it",
   'Không tìm thấy mẫu': 'Variant not found',
   'Banner cần có ít nhất một mẫu': 'A banner needs at least one variant',
+  'Chỉ bình chọn được mẫu do AI thiết kế': 'Only variants AI designed can be voted on',
+  'Model này không còn được cài đặt': 'This model is no longer set up',
+  'Model chính của Claude luôn được dùng: nó viết tiêu đề và thiết kế mẫu đầu tiên': "Claude's main model is always used: it writes the title and designs the first variant",
   'Không tìm thấy style': 'Style not found',
   'Không tìm thấy banner': 'Banner not found',
 

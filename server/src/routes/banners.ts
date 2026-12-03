@@ -17,6 +17,8 @@ const PatchBody = z.strictObject({ name: z.string().trim().min(1, 'Tên không �
 const SaveBody = z.strictObject({ doc: BannerDoc });
 const CopyBody = z.strictObject({ fromVariantId: z.number().int().positive() });
 
+const VoteBody = z.strictObject({ vote: z.union([z.literal(-1), z.literal(0), z.literal(1)]) });
+
 export function bannerRoutes({ db }: Deps): Router {
   const router = Router();
 
@@ -87,6 +89,27 @@ export function bannerRoutes({ db }: Deps): Router {
     if (!source || source.bannerId !== id) throw notFound('Không tìm thấy mẫu');
     const variant = addVariant(db, { bannerId: id, origin: 'copy', concept: source.concept, paletteIndex: source.paletteIndex, doc: source.doc, provider: source.provider, model: source.model });
     res.status(201).json({ variant, banner: getBannerSummary(db, id, user.id) });
+  });
+
+  // The owner's vote on a variant AI designed; 0 takes the vote back.
+  router.put('/:id/variants/:variantId/vote', (req, res) => {
+    const user = requireUser(req);
+    const id = idParam(req);
+    const variantId = idParam(req, 'variantId');
+    getBannerRow(db, id, user.id);
+    const variant = getVariant(db, variantId);
+    if (!variant || variant.bannerId !== id) throw notFound('Không tìm thấy mẫu');
+    if (variant.origin !== 'auto' || !variant.provider) throw badRequest('Chỉ bình chọn được mẫu do AI thiết kế');
+    const { vote } = parse(VoteBody, req.body);
+    if (vote === 0) db.run('DELETE FROM variant_votes WHERE variant_id = ?', variantId);
+    else {
+      db.run(
+        `INSERT INTO variant_votes (variant_id, user_id, provider, model, vote, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(variant_id) DO UPDATE SET vote = excluded.vote, updated_at = excluded.updated_at`,
+        variantId, user.id, variant.provider, variant.model, vote, now(), now(),
+      );
+    }
+    res.json({ vote });
   });
 
   router.delete('/:id/variants/:variantId', (req, res) => {

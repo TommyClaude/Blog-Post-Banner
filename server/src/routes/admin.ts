@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AdminBannerDto, AdminUserDto, AiSettingsDto, BrandLookupDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
-import { testImageKey } from '../ai/images';
+import type { AdminBannerDto, AdminUserDto, AiSettingsDto, BrandLookupDto, ModelVotesDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import { artProviders, testImageKey } from '../ai/images';
 import { monthStart, PROVIDER_IDS, PROVIDERS } from '../settings';
 import { addBrandLogo, deleteBrandLogo, listBrandLogos, resolveBrandLogo } from '../brands';
 import { fileUrl } from '../../../shared/schema';
@@ -143,6 +143,41 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
   return { providers, bannersMonth: banners(since), bannersTotal: banners('') };
 }
 
+/**
+ * Every AI model that designs variants, set up now or used before: how many designs it made and how users voted
+ * on them. The models set up now come first, in the order of the AI settings.
+ */
+function modelVotes({ db, ai, settings }: Deps): ModelVotesDto[] {
+  const key = (provider: string, model: string | null) => `${provider}:${model ?? ''}`;
+  const made = new Map<string, number>();
+  for (const row of db.all<{ provider: string; model: string | null; n: number }>(
+    `SELECT provider, model, COUNT(*) AS n FROM generations WHERE status = 'ok' AND kind IN ('auto', 'art') AND provider IS NOT NULL GROUP BY provider, model`,
+  )) made.set(key(row.provider, row.model), row.n);
+  const votes = new Map<string, { up: number; down: number }>();
+  for (const row of db.all<{ provider: string; model: string | null; up: number; down: number }>(
+    'SELECT provider, model, SUM(vote = 1) AS up, SUM(vote = -1) AS down FROM variant_votes GROUP BY provider, model',
+  )) votes.set(key(row.provider, row.model), { up: row.up, down: row.down });
+
+  const out: ModelVotesDto[] = [];
+  const seen = new Set<string>();
+  const add = (provider: ProviderId, model: string, state: ModelVotesDto['state']) => {
+    const k = key(provider, model);
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ provider, model, generated: made.get(k) ?? 0, up: votes.get(k)?.up ?? 0, down: votes.get(k)?.down ?? 0, state });
+  };
+  for (const o of artProviders(settings, true, ai.model, true)) {
+    add(o.id, o.model, o.id === 'anthropic' && !o.compare ? 'always' : settings.artEnabled(o.id, o.model) ? 'on' : 'off');
+  }
+  for (const k of new Set([...made.keys(), ...votes.keys()])) {
+    const [provider, model] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+    if (model && (PROVIDER_IDS as readonly string[]).includes(provider)) add(provider as ProviderId, model, 'removed');
+  }
+  return out;
+}
+
+const SwitchModel = z.strictObject({ provider: z.enum(['anthropic', 'openai', 'gemini']), model: z.string().trim().min(1).max(100), enabled: z.boolean() });
+
 export function adminRoutes(deps: Deps): Router {
   const { db, files } = deps;
   const router = Router();
@@ -244,6 +279,21 @@ export function adminRoutes(deps: Deps): Router {
   });
 
   // -- AI providers: keys, models, prices, budgets and what has been spent
+
+  // How users voted on each model's designs, and which models users may pick.
+  // Registered before '/ai/:provider', which would otherwise take 'votes' for a provider.
+  router.get('/ai/votes', (_req, res) => {
+    res.json({ models: modelVotes(deps) });
+  });
+
+  router.put('/ai/votes', (req, res) => {
+    const body = parse(SwitchModel, req.body);
+    const row = modelVotes(deps).find((m) => m.provider === body.provider && m.model === body.model);
+    if (!row || row.state === 'removed') throw badRequest('Model này không còn được cài đặt');
+    if (row.state === 'always') throw badRequest('Model chính của Claude luôn được dùng: nó viết tiêu đề và thiết kế mẫu đầu tiên');
+    deps.settings.setArtEnabled(body.provider, body.model, body.enabled);
+    res.json({ models: modelVotes(deps) });
+  });
 
   router.get('/ai', async (_req, res) => {
     res.json(await aiSettings(deps));

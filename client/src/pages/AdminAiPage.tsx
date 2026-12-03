@@ -1,7 +1,7 @@
 // Administration of the AI providers: API keys, models, prices, budgets and what has been spent.
-import { CheckCircle2, CircleAlert, ExternalLink, KeyRound, Trash2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, ExternalLink, KeyRound, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import { MAKERS, modelName, type AiSettingsDto, type ModelVotesDto, type ProviderId, type ProviderSettingsDto, type UsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, Tip, toast } from '../components/ui';
 import { locale, t } from '../i18n';
@@ -297,6 +297,117 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   );
 }
 
+/** Votes under this many say little yet; the rate is shown faded. */
+const FEW_VOTES = 5;
+
+function ModelVotes({ refreshKey }: { refreshKey: string }) {
+  const [models, setModels] = useState<ModelVotesDto[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  // Loaded again when a provider's models change, so a new comparison model shows up.
+  useEffect(() => {
+    api
+      .get<{ models: ModelVotesDto[] }>('/api/admin/ai/votes')
+      .then((res) => setModels(res.models))
+      .catch((err) => setError(errorMessage(err)));
+  }, [refreshKey]);
+
+  const toggle = async (m: ModelVotesDto) => {
+    const k = `${m.provider}:${m.model}`;
+    setBusy(k);
+    try {
+      const res = await api.put<{ models: ModelVotesDto[] }>('/api/admin/ai/votes', { provider: m.provider, model: m.model, enabled: m.state === 'off' });
+      setModels(res.models);
+      toast(m.state === 'off' ? t('Đã bật {model}.', { model: modelName(m.model) }) : t('Đã tắt {model}.', { model: modelName(m.model) }));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="votes-card">
+      <div className="votes-head">
+        <h2>{t('Bình chọn mẫu')}</h2>
+        <p>{t('Người dùng bấm 👍 / 👎 trên các mẫu AI thiết kế. Tắt model ít được thích; model tắt không còn hiện trong mục "Tạo thêm mẫu với hình của".')}</p>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {!models && !error && <Spinner />}
+      {models && (
+        <div className="table-wrap">
+          <table className="table votes-table">
+            <thead>
+              <tr>
+                <th>{t('Model')}</th>
+                <th className="num">{t('Mẫu đã tạo')}</th>
+                <th className="num">
+                  <ThumbsUp size={13} aria-label={t('Thích')} />
+                </th>
+                <th className="num">
+                  <ThumbsDown size={13} aria-label={t('Không thích')} />
+                </th>
+                <th>{t('Tỉ lệ thích')}</th>
+                <th>{t('Trạng thái')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {models.map((m) => {
+                const votes = m.up + m.down;
+                const rate = votes ? m.up / votes : null;
+                const k = `${m.provider}:${m.model}`;
+                return (
+                  <tr key={k} className={cx(m.state === 'off' && 'is-off', m.state === 'removed' && 'is-removed')}>
+                    <td>
+                      <strong>
+                        {MAKERS[m.provider]} {modelName(m.model)}
+                      </strong>
+                      <small className="votes-model">{m.model}</small>
+                    </td>
+                    <td className="num">{count(m.generated)}</td>
+                    <td className="num">{count(m.up)}</td>
+                    <td className="num">{count(m.down)}</td>
+                    <td>
+                      {rate === null ? (
+                        <span className="muted">{t('Chưa có phiếu')}</span>
+                      ) : (
+                        <span className={cx('votes-rate', votes < FEW_VOTES && 'is-few')} title={votes < FEW_VOTES ? t('Mới có {n} phiếu, chưa đủ để kết luận', { n: votes }) : undefined}>
+                          <span className="votes-bar">
+                            <span style={{ width: `${Math.round(rate * 100)}%` }} />
+                          </span>
+                          {Math.round(rate * 100)}%
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {m.state === 'always' ? (
+                        <span className="tag" title={t('Model chính của Claude viết tiêu đề và thiết kế mẫu đầu tiên; đổi nó trong thẻ Claude ở trên.')}>
+                          {t('Luôn dùng')}
+                        </span>
+                      ) : m.state === 'removed' ? (
+                        <span className="tag" title={t('Model này không còn được cài đặt; số liệu được giữ để so sánh.')}>
+                          {t('Đã gỡ')}
+                        </span>
+                      ) : (
+                        <label className="switch">
+                          <input type="checkbox" role="switch" checked={m.state === 'on'} disabled={busy === k} onChange={() => void toggle(m)} />
+                          <span className="switch-track" aria-hidden="true" />
+                          <span>{m.state === 'on' ? t('Bật') : t('Tắt')}</span>
+                        </label>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AdminAiPage() {
   const [settings, setSettings] = useState<AiSettingsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -377,6 +488,7 @@ export function AdminAiPage() {
               onChange={setSettings}
             />
           ))}
+          <ModelVotes refreshKey={settings.providers.map((p) => `${p.model}:${p.compareModel}`).join('|')} />
         </>
       )}
     </div>

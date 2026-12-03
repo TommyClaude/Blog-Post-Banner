@@ -240,6 +240,27 @@ export class Settings {
     return compare && compare !== main ? compare : null;
   }
 
+  /** Models an administrator switched off: users can no longer pick them for extra variants. */
+  private artOff(): Set<string> {
+    try {
+      const list = JSON.parse(this.get('art_off') ?? '[]') as unknown;
+      return new Set(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  artEnabled(id: ProviderId, model: string): boolean {
+    return !this.artOff().has(`${id}:${model}`);
+  }
+
+  setArtEnabled(id: ProviderId, model: string, enabled: boolean): void {
+    const off = this.artOff();
+    if (enabled) off.delete(`${id}:${model}`);
+    else off.add(`${id}:${model}`);
+    this.set('art_off', JSON.stringify([...off]));
+  }
+
   /** The monthly spending limit in USD: the administrator's, else the provider's default. */
   budget(id: ProviderId): number {
     return this.provider(id).budgetUsd ?? PROVIDERS[id].defaultBudgetUsd;

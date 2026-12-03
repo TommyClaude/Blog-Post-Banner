@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type VariantDto } from '../shared/api';
+import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type ModelVotesDto, type VariantDto } from '../shared/api';
 import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { briefForPictures, cleanImage, imagePrompt } from '../server/src/ai/images';
@@ -555,5 +555,56 @@ describe('upgrading an existing installation', () => {
     db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, status, created_at) VALUES (1, 1, 'art', 'openai', 'ok', '2026-01-03')`);
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('votes on AI designs', () => {
+  const votes = async () => (await admin.json<{ models: ModelVotesDto[] }>('GET', '/api/admin/ai/votes')).data.models;
+
+  it('records votes per model, keeps them when a variant goes, and switches models off', async () => {
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer()] });
+    await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['openai'] });
+    const loaded = await reload(banner.id);
+    const template = loaded.variants.find((v) => v.origin === 'template')!;
+    const claude = loaded.variants.find((v) => v.origin === 'auto' && v.provider === 'anthropic')!;
+    const openai = loaded.variants.find((v) => v.origin === 'auto' && v.provider === 'openai')!;
+    expect(claude.vote).toBe(0);
+
+    const before = await votes();
+    const row = (list: ModelVotesDto[], id: string) => list.find((m) => m.provider === id && m.model === (id === 'openai' ? openai.model : claude.model))!;
+    expect(row(before, 'anthropic').state).toBe('always');
+    expect(row(before, 'openai').state).toBe('on');
+
+    expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${openai.id}/vote`, { vote: 1 })).status).toBe(200);
+    expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${claude.id}/vote`, { vote: -1 })).status).toBe(200);
+    expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${template.id}/vote`, { vote: 1 })).status).toBe(400);
+    expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${openai.id}/vote`, { vote: 2 })).status).toBe(400);
+    expect((await reload(banner.id)).variants.find((v) => v.id === openai.id)!.vote).toBe(1);
+
+    // The vote stays in the statistics after the variant is deleted.
+    await admin.json('DELETE', `/api/banners/${banner.id}/variants/${openai.id}`);
+    const after = await votes();
+    expect(row(after, 'openai').up - row(before, 'openai').up).toBe(1);
+    expect(row(after, 'anthropic').down - row(before, 'anthropic').down).toBe(1);
+    expect(row(after, 'openai').generated).toBeGreaterThan(0);
+
+    // Taking a vote back.
+    await admin.json('PUT', `/api/banners/${banner.id}/variants/${claude.id}/vote`, { vote: 0 });
+    expect(row(await votes(), 'anthropic').down).toBe(row(before, 'anthropic').down);
+
+    // Claude's main model cannot be switched off; an image model can, and then is neither offered nor drawn with.
+    expect((await admin.json('PUT', '/api/admin/ai/votes', { provider: 'anthropic', model: claude.model, enabled: false })).status).toBe(400);
+    const off = await admin.json<{ models: ModelVotesDto[] }>('PUT', '/api/admin/ai/votes', { provider: 'openai', model: openai.model, enabled: false });
+    expect(row(off.data.models, 'openai').state).toBe('off');
+    const info = (await admin.json<AppInfoDto>('GET', '/api/info')).data;
+    expect(info.artProviders.some((p) => p.id === 'openai' && p.model === openai.model)).toBe(false);
+    images.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { pictures: ['openai'] });
+    expect(images.requests).toHaveLength(0);
+
+    await admin.json('PUT', '/api/admin/ai/votes', { provider: 'openai', model: openai.model, enabled: true });
+    expect(row(await votes(), 'openai').state).toBe('on');
   });
 });

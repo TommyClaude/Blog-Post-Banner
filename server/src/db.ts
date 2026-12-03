@@ -160,6 +160,20 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE brand_logos ADD COLUMN source TEXT NOT NULL DEFAULT 'upload';
   `,
+  // Votes on the variants AI designed. The AI and model are copied onto the vote and nothing ties it to the
+  // variant row, so deleting a variant (or its banner) keeps the vote in the statistics.
+  `
+  CREATE TABLE variant_votes (
+    variant_id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    provider TEXT NOT NULL,
+    model TEXT,
+    vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX variant_votes_model ON variant_votes(provider, model);
+  `,
 ];
 
 export class Db {

@@ -178,3 +178,7 @@ tests/         Kiểm thử tự động
 ```
 
 Banner được vẽ bởi cùng một đoạn mã ở trình duyệt và ở server (ảnh thu nhỏ, ảnh AI xem lại, ảnh quản trị viên tải về), với cùng các file font, nên hai bên cho kết quả giống nhau.
+
+## Bình chọn mẫu và bật/tắt model
+
+Trên thanh "Các mẫu", mỗi mẫu do AI thiết kế có nút 👍 / 👎 ở góc ảnh (bấm lại để bỏ phiếu). Trang **Cài đặt AI** có bảng **Bình chọn mẫu**: theo từng AI và model, số mẫu đã tạo, số 👍 / 👎 và tỉ lệ thích (dưới 5 phiếu thì hiện mờ vì chưa đủ để kết luận). Công tắc Bật/Tắt quyết định model nào người dùng được chọn trong "Tạo thêm mẫu với hình của". Model chính của Claude luôn được dùng vì nó viết tiêu đề và thiết kế mẫu đầu tiên; muốn đổi thì chọn model khác trong thẻ Claude. Phiếu được lưu riêng nên xóa mẫu hay banner không làm mất số liệu; model đã gỡ khỏi cài đặt vẫn hiện (nhãn "Đã gỡ") để so sánh.

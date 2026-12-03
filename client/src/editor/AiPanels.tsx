@@ -1,6 +1,6 @@
 // The two AI modes of the editor: "auto" (article link in, banner out) and
 // "manual" (a conversation in which the AI edits the banner).
-import { ArrowRight, Bot, ClipboardPaste, Eraser, ImagePlus, Link as LinkIcon, RefreshCw, Send, Sparkles, Square, X } from 'lucide-react';
+import { ArrowRight, Bot, ClipboardPaste, Eraser, ImagePlus, Link as LinkIcon, RefreshCw, Send, Sparkles, Square, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { modelName, type ArticleDto, type ArtProviderDto, type ChatMessageDto, type ProviderId } from '../../../shared/api';
 import { Button, cx, ErrorNote, Field, IconButton, Spinner, Tip } from '../components/ui';
@@ -32,6 +32,8 @@ interface AutoPanelProps {
   concept: string | null;
   /** Whether this banner already has a generated variant. */
   hasGenerated: boolean;
+  /** AI-designed variants are there and none has a vote yet: a line asks for one. */
+  askVotes: boolean;
   aiConfigured: boolean;
   /** Providers that can draw; the image models among them are offered as extra variants. */
   providers: ArtProviderDto[];
@@ -45,7 +47,7 @@ interface AutoPanelProps {
   onOpenChat(): void;
 }
 
-export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigured, providers, running, status, error, notices, onGenerate, onCancel, onOpenChat }: AutoPanelProps) {
+export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes, aiConfigured, providers, running, status, error, notices, onGenerate, onCancel, onOpenChat }: AutoPanelProps) {
   const [url, setUrl] = useState(sourceUrl ?? '');
   const [paste, setPaste] = useState(false);
   const [title, setTitle] = useState('');
@@ -169,6 +171,12 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
           <span className="eyebrow">{t('Ý tưởng hình minh họa của mẫu này')}</span>
           <p>{concept}</p>
         </div>
+      )}
+      {askVotes && !running && (
+        <p className="vote-ask">
+          <ThumbsUp size={14} />
+          {t('Mẫu nào đẹp? Bấm 👍 hoặc 👎 trên ảnh mẫu bên dưới để quản trị viên biết AI nào thiết kế tốt hơn.')}
+        </p>
       )}
       {hasGenerated && !running && (
         <button type="button" className="handoff" onClick={onOpenChat}>

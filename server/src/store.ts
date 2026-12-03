@@ -114,9 +114,13 @@ interface VariantRow {
   concept: string | null;
   palette_index: number | null;
   doc: string;
+  vote: number | null;
   created_at: string;
   updated_at: string;
 }
+
+/** A variant's columns with the owner's vote on it. */
+const VARIANT_COLUMNS = 'v.*, (SELECT vote FROM variant_votes WHERE variant_id = v.id) AS vote';
 
 const toVariantMeta = (row: Omit<VariantRow, 'doc'>): VariantMetaDto => ({
   id: row.id,
@@ -125,6 +129,7 @@ const toVariantMeta = (row: Omit<VariantRow, 'doc'>): VariantMetaDto => ({
   provider: row.provider,
   model: row.model,
   concept: row.concept,
+  vote: row.vote === 1 ? 1 : row.vote === -1 ? -1 : 0,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -175,17 +180,20 @@ export function usedBackgrounds(db: Db, bannerId: number): string[] {
 }
 
 export function listVariants(db: Db, bannerId: number): VariantDto[] {
-  return db.all<VariantRow>('SELECT * FROM variants WHERE banner_id = ? ORDER BY id', bannerId).map(toVariant);
+  return db.all<VariantRow>(`SELECT ${VARIANT_COLUMNS} FROM variants v WHERE banner_id = ? ORDER BY id`, bannerId).map(toVariant);
 }
 
 export function listVariantMeta(db: Db, bannerId: number): VariantMetaDto[] {
   return db
-    .all<Omit<VariantRow, 'doc'>>('SELECT id, banner_id, origin, provider, model, concept, palette_index, created_at, updated_at FROM variants WHERE banner_id = ? ORDER BY id', bannerId)
+    .all<Omit<VariantRow, 'doc'>>(
+      'SELECT id, banner_id, origin, provider, model, concept, palette_index, created_at, updated_at, (SELECT vote FROM variant_votes WHERE variant_id = v.id) AS vote FROM variants v WHERE banner_id = ? ORDER BY id',
+      bannerId,
+    )
     .map(toVariantMeta);
 }
 
 export function getVariant(db: Db, id: number): (VariantDto & { paletteIndex: number | null }) | undefined {
-  const row = db.get<VariantRow>('SELECT * FROM variants WHERE id = ?', id);
+  const row = db.get<VariantRow>(`SELECT ${VARIANT_COLUMNS} FROM variants v WHERE id = ?`, id);
   return row ? { ...toVariant(row), paletteIndex: row.palette_index } : undefined;
 }
 
@@ -235,7 +243,7 @@ export function addVariant(
       input.bannerId, input.origin, input.provider ?? null, input.model ?? null, input.concept, input.paletteIndex, JSON.stringify(input.doc), t, t,
     );
     db.run('UPDATE banners SET current_variant_id = ?, updated_at = ? WHERE id = ?', id, t, input.bannerId);
-    return toVariant(db.get<VariantRow>('SELECT * FROM variants WHERE id = ?', id)!);
+    return toVariant(db.get<VariantRow>(`SELECT ${VARIANT_COLUMNS} FROM variants v WHERE id = ?`, id)!);
   });
 }
 

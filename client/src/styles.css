@@ -2276,3 +2276,172 @@ textarea.brief {
   text-align: center;
   font-size: 12px;
 }
+
+/* Votes on a variant AI designed, on its thumbnail's bottom-right corner */
+.variant {
+  position: relative;
+}
+.variant-vote {
+  position: absolute;
+  top: calc(152px * 628 / 1200 - 30px);
+  right: 6px;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 1px 6px rgba(15, 18, 28, 0.18);
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.variant:hover .variant-vote,
+.variant-vote:focus-within,
+.variant-vote.has-vote {
+  opacity: 1;
+}
+.variant-vote button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted-strong);
+  cursor: pointer;
+}
+.variant-vote button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.variant-vote button.is-up {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.variant-vote button.is-down {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.vote-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.vote-ask svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+/* Admin: votes per AI model */
+.votes-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.votes-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.votes-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.votes-table th.num svg {
+  vertical-align: -2px;
+}
+.votes-table td strong {
+  display: block;
+  font-weight: 600;
+}
+.votes-model {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.votes-table tr.is-removed td {
+  color: var(--muted);
+}
+.votes-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.votes-rate.is-few {
+  opacity: 0.6;
+}
+.votes-bar {
+  overflow: hidden;
+  width: 72px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+}
+.votes-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+}
+
+/* An on/off switch around a checkbox */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.switch-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+.switch input:checked + .switch-track {
+  background: var(--ok);
+}
+.switch input:checked + .switch-track::after {
+  transform: translateX(14px);
+}
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.switch input:disabled + .switch-track {
+  opacity: 0.5;
+}
