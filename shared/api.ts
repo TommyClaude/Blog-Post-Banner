@@ -120,13 +120,15 @@ export interface BrandLogoDto {
   url: string;
   width: number;
   height: number;
+  /** upload: added by an administrator; wordpress.org: the plugin's icon, fetched by the tool. */
+  source: 'upload' | 'wordpress.org';
   createdAt: string;
 }
 
 /** What a lookup of a brand finds: the library's logo, a tile drawn from Simple Icons, or nothing. */
 export interface BrandLookupDto {
   name: string;
-  source: 'library' | 'simple-icons';
+  source: 'library' | 'simple-icons' | 'wordpress.org';
   url: string;
 }
 

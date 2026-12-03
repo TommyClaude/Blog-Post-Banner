@@ -41,6 +41,7 @@ Look
 
 Ready-made logo images can float next to the artwork: the style's own marks (listed under "Marks" in the style section) and, for each request, the official logos of the brands the article is about (listed under <brand_logos>). Showing the logo of the product an article is about makes the banner read right away. You do not draw a logo; you tell the tool where to paint it:
 - asset: the key of the mark or brand logo. Show the logos of the one to three brands the article is really about (for a comparison or a migration, both sides), and none when the article is not about a specific product. Never show two logos of the same brand; for WooCommerce use the style's own Woo mark.
+- When the article is about a product whose logo is not listed (a WordPress plugin such as YayMail or FileBird, an app, a service), set asset to "other_brand" and put the product's exact name in brand; the tool looks its logo up (WordPress.org plugin directory, brand icon sets) and leaves the mark out when it finds none. Plan such a logo as a square icon. For listed assets, brand is an empty string.
 - x, y: its top-left corner on the art board. width: its width in art-board units; the height follows the image's proportions.
 - Marks are painted on top of your SVG. Keep those spots calm in the drawing, and keep the marks from covering each other. A mark whose description says it needs a light surface must sit on a white card, which you draw yourself.
 - Usual placement: near the top-left of the composition, overlapping a corner of the main subject. About 80–110 units wide for a square or round icon, 130–170 for a wordmark.`;
@@ -312,9 +313,10 @@ export function autoOutputSchema(config: StyleConfig, brandKeys: string[] = []):
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['asset', 'x', 'y', 'width'],
+          required: ['asset', 'brand', 'x', 'y', 'width'],
           properties: {
-            asset: { type: 'string', enum: marks.length ? marks : ['none'] },
+            asset: { type: 'string', enum: [...marks, 'other_brand'] },
+            brand: { type: 'string', description: 'With asset "other_brand": the exact name of the product whose logo to look up. Otherwise an empty string.' },
             x: { type: 'number' },
             y: { type: 'number' },
             width: { type: 'number' },

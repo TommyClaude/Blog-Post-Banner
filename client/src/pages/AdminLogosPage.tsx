@@ -69,6 +69,50 @@ function AddLogo({ onAdded }: { onAdded(logo: BrandLogoDto): void }) {
   );
 }
 
+/** Many brands at once: each is looked up like the AI would; WordPress.org icons go into the library. */
+function BulkImport({ onDone }: { onDone(logos: BrandLogoDto[]): void }) {
+  const [text, setText] = useState('');
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [results, setResults] = useState<Array<{ name: string; found: BrandLookupDto | null }>>([]);
+  const run = async (e: FormEvent) => {
+    e.preventDefault();
+    const names = [...new Set(text.split(/[\n,]/).map((n) => n.trim()).filter(Boolean))];
+    if (!names.length) return;
+    setResults([]);
+    setProgress({ done: 0, total: names.length });
+    try {
+      // In small batches, so a long list shows its progress and no request runs for minutes.
+      for (let i = 0; i < names.length; i += 10) {
+        const batch = names.slice(i, i + 10);
+        const res = await api.post<{ results: Array<{ name: string; found: BrandLookupDto | null }>; logos: BrandLogoDto[] }>('/api/admin/logos/import', { names: batch });
+        setResults((list) => [...list, ...res.results]);
+        onDone(res.logos);
+        setProgress({ done: Math.min(names.length, i + batch.length), total: names.length });
+      }
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setProgress(null);
+    }
+  };
+  const missing = results.filter((r) => !r.found);
+  return (
+    <form className="logo-bulk" onSubmit={(e) => void run(e)}>
+      <textarea className="input" rows={4} value={text} placeholder={'YayMail\nYaySMTP\nFileBird'} onChange={(e) => setText(e.target.value)} disabled={progress !== null} />
+      <div className="logo-bulk-row">
+        <Button type="submit" busy={progress !== null} disabled={!text.trim()}>
+          {t('Tìm và thêm vào thư viện')}
+        </Button>
+        {progress && <span className="muted">{t('Đã tìm {done}/{total}…', { done: progress.done, total: progress.total })}</span>}
+        {!progress && results.length > 0 && (
+          <span className="muted">{t('Tìm thấy {found}/{total} thương hiệu.', { found: results.length - missing.length, total: results.length })}</span>
+        )}
+      </div>
+      {!progress && missing.length > 0 && <ErrorNote>{t('Không tìm thấy: {names}. Hãy tải logo của các thương hiệu này lên.', { names: missing.map((m) => m.name).join(', ') })}</ErrorNote>}
+    </form>
+  );
+}
+
 function Lookup() {
   const [name, setName] = useState('');
   const [result, setResult] = useState<BrandLookupDto | null | undefined>(undefined);
@@ -101,7 +145,7 @@ function Lookup() {
               <img src={result.url} alt={result.name} />
               <span>
                 <strong>{result.name}</strong>
-                {result.source === 'library' ? t('Logo trong thư viện') : t('Biểu tượng tự tạo từ Simple Icons (chưa có trong thư viện)')}
+                {result.source === 'library' ? t('Logo trong thư viện') : result.source === 'wordpress.org' ? t('Icon của plugin trên WordPress.org (đã lưu vào thư viện)') : t('Biểu tượng tự tạo từ Simple Icons (chưa có trong thư viện)')}
               </span>
             </>
           ) : (
@@ -140,7 +184,7 @@ export function AdminLogosPage() {
       <div className="page-head">
         <div>
           <h1>{t('Logo thương hiệu')}</h1>
-          <p>{t('Khi bài viết nhắc tới một thương hiệu, AI đặt logo của thương hiệu đó lên banner. AI dùng logo trong thư viện này trước; nếu chưa có, AI dùng biểu tượng tự tạo từ Simple Icons.')}</p>
+          <p>{t('Khi bài viết nói về một thương hiệu hay plugin, AI đặt logo của nó lên banner. Thứ tự tìm: thư viện này, bộ Simple Icons, rồi thư mục plugin WordPress.org (icon tìm được tự lưu vào đây).')}</p>
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -152,6 +196,11 @@ export function AdminLogosPage() {
         <section className="logo-panel">
           <h2>{t('AI sẽ dùng logo nào?')}</h2>
           <Lookup />
+          <h3 className="logo-subhead">
+            {t('Nhập hàng loạt')}
+            <Tip text={t('Mỗi dòng một tên thương hiệu hoặc plugin. Công cụ tìm như AI: thư viện, Simple Icons, rồi WordPress.org; icon plugin tìm được trên WordPress.org được lưu vào thư viện.')} />
+          </h3>
+          <BulkImport onDone={(list) => setLogos(list)} />
         </section>
       </div>
       {!logos && !error && (
@@ -170,7 +219,7 @@ export function AdminLogosPage() {
               <div className="logo-card-meta">
                 <span>
                   <strong>{logo.name}</strong>
-                  {logo.aliases.length > 0 && <small>{logo.aliases.join(', ')}</small>}
+                  <small>{[logo.source === 'wordpress.org' ? 'WordPress.org' : null, ...logo.aliases].filter(Boolean).join(' · ') || '\u00a0'}</small>
                 </span>
                 <IconButton label={t('Xóa logo')} className="is-danger" onClick={() => void remove(logo)}>
                   <Trash2 size={15} />

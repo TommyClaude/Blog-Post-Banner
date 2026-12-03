@@ -404,7 +404,7 @@ export const TOOLS: Array<ToolSpec<z.ZodType>> = [
   spec({
     name: 'find_brand_logo',
     description:
-      "Look up the official logo of a brand (a product, platform or company the banner is about) and make it available as an asset for add_image and for the marks of draw_illustration. Use it whenever the banner needs a brand's logo; never draw a brand logo yourself.",
+      "Look up the official logo of a brand (a product, platform, WordPress plugin or company the banner is about) and make it available as an asset for add_image and for the marks of draw_illustration. Use it whenever the banner needs a brand's logo; never draw a brand logo yourself.",
     schema: FindBrandLogo,
     run: findBrandLogo,
     status: 'Đang tìm logo…',

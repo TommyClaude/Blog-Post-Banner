@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AdminBannerDto, AdminUserDto, AiSettingsDto, BrandLookupDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { testImageKey } from '../ai/images';
 import { monthStart, PROVIDER_IDS, PROVIDERS } from '../settings';
-import { addBrandLogo, deleteBrandLogo, findBrandLogo, listBrandLogos } from '../brands';
+import { addBrandLogo, deleteBrandLogo, listBrandLogos, resolveBrandLogo } from '../brands';
 import { fileUrl } from '../../../shared/schema';
 import { destroyUserSessions, hashPassword, requireAdmin, toUserDto, type UserRow } from '../auth';
 import type { Deps } from '../app';
@@ -64,6 +64,8 @@ const UpdateProvider = z.strictObject({
 });
 
 const ProviderParam = z.enum(['anthropic', 'openai', 'gemini']);
+
+const ImportLogos = z.strictObject({ names: z.array(z.string().max(80)).min(1).max(20) });
 
 const NewLogo = z.strictObject({
   name: z.string().trim().min(1, 'Tên không được để trống').max(60),
@@ -223,11 +225,22 @@ export function adminRoutes(deps: Deps): Router {
   });
 
   // What the AI would find for a brand name, so an administrator can check before adding a logo.
-  router.get('/logos/lookup', (req, res) => {
+  router.get('/logos/lookup', async (req, res) => {
     const name = typeof req.query.name === 'string' ? req.query.name.slice(0, 80) : '';
-    const found = findBrandLogo(db, files, name);
+    const found = await resolveBrandLogo(db, files, name);
     const result: BrandLookupDto | null = found ? { name: found.name, source: found.source, url: fileUrl(found.asset.fileId) } : null;
     res.json({ result });
+  });
+
+  // Many brands at once: each is looked up like the AI would, and WordPress.org icons are kept in the library.
+  router.post('/logos/import', async (req, res) => {
+    const { names } = parse(ImportLogos, req.body);
+    const results: Array<{ name: string; found: BrandLookupDto | null }> = [];
+    for (const name of [...new Set(names.map((n) => n.trim()).filter(Boolean))]) {
+      const found = await resolveBrandLogo(db, files, name);
+      results.push({ name, found: found ? { name: found.name, source: found.source, url: fileUrl(found.asset.fileId) } : null });
+    }
+    res.json({ results, logos: listBrandLogos(db) });
   });
 
   // -- AI providers: keys, models, prices, budgets and what has been spent

@@ -156,6 +156,10 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  // Where a library logo came from: uploaded by an administrator, or fetched from WordPress.org.
+  `
+  ALTER TABLE brand_logos ADD COLUMN source TEXT NOT NULL DEFAULT 'upload';
+  `,
 ];
 
 export class Db {

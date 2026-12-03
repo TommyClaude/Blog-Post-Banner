@@ -1,5 +1,15 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const ADMIN: Record<string, string> = {
+  'Tìm và thêm vào thư viện': 'Find and add to the library',
+  'Đã tìm {done}/{total}…': 'Looked up {done}/{total}…',
+  'Tìm thấy {found}/{total} thương hiệu.': 'Found {found} of {total} brands.',
+  'Không tìm thấy: {names}. Hãy tải logo của các thương hiệu này lên.': 'Not found: {names}. Upload logos for these brands.',
+  'Icon của plugin trên WordPress.org (đã lưu vào thư viện)': 'The plugin’s icon from WordPress.org (saved to the library)',
+  'Nhập hàng loạt': 'Bulk import',
+  'Mỗi dòng một tên thương hiệu hoặc plugin. Công cụ tìm như AI: thư viện, Simple Icons, rồi WordPress.org; icon plugin tìm được trên WordPress.org được lưu vào thư viện.':
+    'One brand or plugin name per line. Each is looked up the way the AI does: the library, Simple Icons, then WordPress.org; plugin icons found on WordPress.org are saved to the library.',
+  'Khi bài viết nói về một thương hiệu hay plugin, AI đặt logo của nó lên banner. Thứ tự tìm: thư viện này, bộ Simple Icons, rồi thư mục plugin WordPress.org (icon tìm được tự lưu vào đây).':
+    'When an article is about a brand or a plugin, the AI puts its logo on the banner. It looks in this library, then Simple Icons, then the WordPress.org plugin directory (icons found there are saved here).',
   'Logo thương hiệu': 'Brand logos',
   'Khi bài viết nhắc tới một thương hiệu, AI đặt logo của thương hiệu đó lên banner. AI dùng logo trong thư viện này trước; nếu chưa có, AI dùng biểu tượng tự tạo từ Simple Icons.':
     'When an article is about a brand, the AI puts that brand’s logo on the banner. It uses the logos in this library first; when a brand is not here, it uses an icon made from Simple Icons.',

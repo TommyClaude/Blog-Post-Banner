@@ -89,7 +89,7 @@ describe('auto mode', () => {
     // The colours are decided before the drawing, so they come first in the answer.
     expect(Object.keys(schema.properties).indexOf('background')).toBeLessThan(Object.keys(schema.properties).indexOf('svg'));
     expect(schema.properties.category.enum).toEqual(['TOP PICKS', 'TUTORIALS', 'REVIEWS']);
-    expect(schema.properties.marks.items.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white']);
+    expect(schema.properties.marks.items.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white', 'other_brand']);
     expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern)"/);
     expect(body.system).toHaveLength(1);
     expect(body.system[0].cache_control).toEqual({ type: 'ephemeral' });

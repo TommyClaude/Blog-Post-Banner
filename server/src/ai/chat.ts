@@ -8,7 +8,7 @@ import type { Deps } from '../app';
 import type { SseStream } from '../http';
 import { renderDocToPng, serverMeasurer } from '../render';
 import { rasterizeSvg } from '../svg';
-import { findBrandLogo } from '../brands';
+import { findBrandLogo, resolveBrandLogo } from '../brands';
 import { addChatMessage, getBannerRow, getStyle, getVariant, listChat, logGeneration, readArticle, saveVariantDoc } from '../store';
 import {
   addUsage, noUsage, AiError, describeAiError, finalMessageOrRetry,
@@ -195,6 +195,10 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
         let content: AiToolResultBlockParam['content'];
         let failed = false;
         try {
+          // A brand looked up for the first time may have to be fetched from WordPress.org, which the tool itself cannot wait for.
+          if (use.name === 'find_brand_logo' && typeof (use.input as { brand?: unknown })?.brand === 'string') {
+            await resolveBrandLogo(db, deps.files, (use.input as { brand: string }).brand);
+          }
           const outcome = runTool(use.name, use.input, doc, ctx);
           if ('invalid' in outcome) {
             failed = true;

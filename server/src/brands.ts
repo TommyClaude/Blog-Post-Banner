@@ -3,7 +3,10 @@
 // Two sources, in this order:
 //  1. the brand logo library an administrator fills with official, full-colour logos;
 //  2. Simple Icons (CC0 data, about 3,400 brands), drawn by the tool as an app-icon
-//     tile: the brand's glyph on a rounded square of the brand colour.
+//     tile: the brand's glyph on a rounded square of the brand colour;
+//  3. the WordPress.org plugin directory, for WordPress plugins (YayMail, FileBird…):
+//     the plugin's own icon, fetched once and kept in the library.
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as simpleIcons from 'simple-icons';
 import type { BrandLogoDto } from '../../shared/api';
 import { fileUrl, type StyleAsset, type StyleConfig } from '../../shared/schema';
@@ -45,6 +48,7 @@ interface LogoRow {
   file_id: string;
   width: number;
   height: number;
+  source: 'upload' | 'wordpress.org';
   created_at: string;
 }
 
@@ -55,20 +59,21 @@ const toDto = (row: LogoRow): BrandLogoDto => ({
   url: fileUrl(row.file_id),
   width: row.width,
   height: row.height,
+  source: row.source,
   createdAt: row.created_at,
 });
 
-const LOGO_SELECT = 'SELECT l.id, l.name, l.aliases, l.file_id, f.width, f.height, l.created_at FROM brand_logos l JOIN files f ON f.id = l.file_id';
+const LOGO_SELECT = 'SELECT l.id, l.name, l.aliases, l.file_id, f.width, f.height, l.source, l.created_at FROM brand_logos l JOIN files f ON f.id = l.file_id';
 
 export function listBrandLogos(db: Db): BrandLogoDto[] {
   return db.all<LogoRow>(`${LOGO_SELECT} ORDER BY l.name COLLATE NOCASE`).map(toDto);
 }
 
-export function addBrandLogo(db: Db, input: { name: string; aliases: string[]; fileId: string }): BrandLogoDto {
+export function addBrandLogo(db: Db, input: { name: string; aliases: string[]; fileId: string; source?: 'upload' | 'wordpress.org' }): BrandLogoDto {
   const taken = new Set(listBrandLogos(db).flatMap((l) => [l.name, ...l.aliases].map(brandKey)));
   const clash = [input.name, ...input.aliases].find((n) => taken.has(brandKey(n)));
   if (clash) throw badRequest(`Thư viện đã có logo cho "${clash}"`, 'logo_taken');
-  const { id } = db.run('INSERT INTO brand_logos (name, aliases, file_id, created_at) VALUES (?, ?, ?, ?)', input.name, JSON.stringify(input.aliases), input.fileId, now());
+  const { id } = db.run('INSERT INTO brand_logos (name, aliases, file_id, source, created_at) VALUES (?, ?, ?, ?, ?)', input.name, JSON.stringify(input.aliases), input.fileId, input.source ?? 'upload', now());
   return toDto(db.get<LogoRow>(`${LOGO_SELECT} WHERE l.id = ?`, id)!);
 }
 
@@ -87,7 +92,7 @@ export function deleteBrandLogo(db: Db, files: FileStore, id: number): void {
 export interface BrandLogo {
   /** The brand's name as the source spells it. */
   name: string;
-  source: 'library' | 'simple-icons';
+  source: 'library' | 'simple-icons' | 'wordpress.org';
   asset: StyleAsset;
 }
 
@@ -120,8 +125,19 @@ export function findBrandLogo(db: Db, files: FileStore, name: string): BrandLogo
     const fileId = own.url.slice('/api/files/'.length);
     return {
       name: own.name,
-      source: 'library',
-      asset: { key: `brand-${brandKey(own.name)}`.slice(0, 40), name: `${own.name} logo`, kind: 'mark', fileId, width: own.width, height: own.height, description: `The official ${own.name} logo, from the brand logo library.` },
+      source: own.source === 'wordpress.org' ? 'wordpress.org' : 'library',
+      asset: {
+        key: `brand-${brandKey(own.name)}`.slice(0, 40),
+        name: `${own.name} logo`,
+        kind: 'mark',
+        fileId,
+        width: own.width,
+        height: own.height,
+        description:
+          own.source === 'wordpress.org'
+            ? `The ${own.name} plugin icon from WordPress.org: a square icon with its own background.`
+            : `The official ${own.name} logo, from the brand logo library.`,
+      },
     };
   }
   const icon = icons().get(key);
@@ -185,4 +201,114 @@ export function brandsCoveredBy(config: StyleConfig): Set<string> {
     out.add(brandKey(a.name));
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// WordPress.org
+
+const wpApi = () => (process.env.WPORG_API_BASE || 'https://api.wordpress.org').replace(/\/+$/, '');
+/** Hosts icons may be downloaded from: WordPress.org's asset hosts (and the API host, for tests). */
+const iconHosts = () => new Set(['ps.w.org', 's.w.org', new URL(wpApi()).host]);
+const MISS_TTL_MS = 24 * 60 * 60_000;
+const misses = new Map<string, number>();
+
+interface WpPlugin {
+  name: string;
+  slug: string;
+  active_installs?: number;
+  icons?: Record<string, string>;
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+/** The product name of a plugin: "FileBird – WordPress Media Library Folders" is FileBird. */
+const productName = (pluginName: string) => decodeEntities(pluginName).split(/\s[–—:|-]\s/)[0].trim();
+
+async function getJson(url: string): Promise<unknown> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000), headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`WordPress.org answered ${res.status}`);
+  return res.json();
+}
+
+/** A plugin whose product name is exactly the brand, the most installed one first. */
+async function findPlugin(name: string): Promise<WpPlugin | null> {
+  const q = new URLSearchParams({ action: 'query_plugins', 'request[search]': name, 'request[per_page]': '8', 'request[fields][icons]': '1' });
+  for (const f of ['description', 'short_description', 'sections', 'tags', 'ratings', 'banners', 'versions', 'contributors']) q.set(`request[fields][${f}]`, '0');
+  const data = (await getJson(`${wpApi()}/plugins/info/1.2/?${q}`)) as { plugins?: WpPlugin[] };
+  const key = brandKey(name);
+  const exact = (data.plugins ?? []).filter((p) => brandKey(productName(p.name)) === key || p.slug === key || brandKey(p.slug) === key);
+  return exact.sort((a, b) => (b.active_installs ?? 0) - (a.active_installs ?? 0))[0] ?? null;
+}
+
+/** Download a plugin icon, the largest there is, as PNG (an animated GIF gives its first frame) or as SVG. */
+async function downloadIcon(icons: Record<string, string>): Promise<Buffer | null> {
+  for (const size of ['svg', '2x', '1x', 'default']) {
+    const url = icons[size];
+    if (!url) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    if (!iconHosts().has(parsed.host)) continue;
+    const res = await fetch(parsed, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) continue;
+    const data = Buffer.from(await res.arrayBuffer());
+    if (data.length > 4 * 1024 * 1024) continue;
+    if (size === 'svg' || data.subarray(0, 512).toString('utf8').includes('<svg')) return data;
+    try {
+      const image = await loadImage(data);
+      const canvas = createCanvas(image.width, image.height);
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      return canvas.toBuffer('image/png');
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/**
+ * Look a WordPress plugin's icon up on WordPress.org and keep it in the library, so the next
+ * lookup is local. Misses are remembered for a day.
+ */
+export async function fetchPluginLogo(db: Db, files: FileStore, name: string): Promise<BrandLogo | null> {
+  const key = brandKey(name);
+  const missed = misses.get(key);
+  if (!key || (missed && Date.now() - missed < MISS_TTL_MS)) return null;
+  try {
+    const plugin = await findPlugin(name);
+    const icon = plugin?.icons ? await downloadIcon(plugin.icons) : null;
+    if (!plugin || !icon) {
+      misses.set(key, Date.now());
+      return null;
+    }
+    const product = productName(plugin.name);
+    const file = files.create({ data: icon, name: `${product} icon (WordPress.org)`, ownerId: null, purpose: 'style' });
+    const aliases = [...new Set([plugin.slug, name].filter((a) => brandKey(a) !== brandKey(product)))];
+    try {
+      addBrandLogo(db, { name: product, aliases, fileId: file.id, source: 'wordpress.org' });
+    } catch {
+      // Added in the meantime by another request; the library has it either way.
+      files.delete(file.id);
+    }
+    return findBrandLogo(db, files, product);
+  } catch {
+    // WordPress.org unreachable or answering oddly: no logo this time, try again later.
+    return null;
+  }
+}
+
+/** The logo of a brand from any source: the library, Simple Icons, then WordPress.org. */
+export async function resolveBrandLogo(db: Db, files: FileStore, name: string): Promise<BrandLogo | null> {
+  return findBrandLogo(db, files, name) ?? (await fetchPluginLogo(db, files, name));
 }

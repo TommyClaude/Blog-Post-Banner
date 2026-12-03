@@ -80,7 +80,7 @@ describe('auto mode', () => {
     const text = request.messages[0].content.at(-1).text as string;
     expect(text).toContain('<brand_logos>');
     expect(text).toContain('brand-shopify (120×120): Shopify logo');
-    expect(request.output_config.format.schema.properties.marks.items.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white', 'brand-shopify']);
+    expect(request.output_config.format.schema.properties.marks.items.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white', 'brand-shopify', 'other_brand']);
     const marks = event.variant.doc.elements.filter((e) => e.role === 'mark');
     expect(marks.map((m) => m.type === 'image' && m.assetKey)).toEqual(['woo-1', 'brand-shopify']);
     // The prompt cache keeps working: the style part of the request is the same as without brands.
@@ -141,5 +141,86 @@ describe('the brand logo library', () => {
     const user = new Session(app.url);
     await user.login('brand-user@example.com', 'password-123');
     expect((await user.json('GET', '/api/admin/logos')).status).toBe(403);
+  });
+});
+
+describe('WordPress.org', () => {
+  // A stand-in for the plugin directory: one plugin, with its icon served by the same server.
+  let wp: import('node:http').Server;
+  let calls: string[] = [];
+  beforeAll(async () => {
+    const http = await import('node:http');
+    const icon = createCanvas(256, 256);
+    const ic = icon.getContext('2d');
+    ic.fillStyle = '#f5c542';
+    ic.fillRect(0, 0, 256, 256);
+    const png = icon.toBuffer('image/png');
+    wp = http.createServer((req, res) => {
+      calls.push(req.url ?? '');
+      const base = `http://127.0.0.1:${(wp.address() as import('node:net').AddressInfo).port}`;
+      if (req.url?.startsWith('/plugins/info/1.2/')) {
+        const search = new URL(req.url, base).searchParams.get('request[search]') ?? '';
+        const plugins = /yaysmtp/i.test(search)
+          ? [
+              { name: 'SMTP for Amazon SES &#8211; YaySMTP', slug: 'smtp-amazon-ses', active_installs: 3000, icons: { '1x': `${base}/icons/ses.png` } },
+              { name: 'YaySMTP &#8211; WP Mail SMTP with Email Logs', slug: 'yaysmtp', active_installs: 10000, icons: { '2x': `${base}/icons/yaysmtp.png`, '1x': 'https://evil.example/x.png' } },
+            ]
+          : [];
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ plugins }));
+        return;
+      }
+      if (req.url?.startsWith('/icons/')) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(png);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((r) => wp.listen(0, '127.0.0.1', r));
+    process.env.WPORG_API_BASE = `http://127.0.0.1:${(wp.address() as import('node:net').AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    delete process.env.WPORG_API_BASE;
+    await new Promise((r) => wp.close(r));
+  });
+  beforeEach(() => {
+    calls = [];
+  });
+
+  it('fetches a plugin’s icon once, keeps it in the library and remembers misses', async () => {
+    const { db, files } = app.deps;
+    const { resolveBrandLogo } = await import('../server/src/brands');
+    const found = await resolveBrandLogo(db, files, 'YaySMTP');
+    // The plugin whose product name is the brand, not the other add-on that mentions it.
+    expect(found).toMatchObject({ name: 'YaySMTP', source: 'wordpress.org', asset: { key: 'brand-yaysmtp', width: 256, height: 256 } });
+    expect(calls.filter((c) => c.startsWith('/icons/'))).toEqual(['/icons/yaysmtp.png']);
+    calls = [];
+    expect((await resolveBrandLogo(db, files, 'yaysmtp'))?.asset.fileId).toBe(found!.asset.fileId);
+    expect(calls).toEqual([]);
+    expect(await resolveBrandLogo(db, files, 'Unknown Plugin XYZ')).toBeNull();
+    expect(await resolveBrandLogo(db, files, 'Unknown Plugin XYZ')).toBeNull();
+    expect(calls.filter((c) => c.startsWith('/plugins/'))).toHaveLength(1);
+  });
+
+  it('puts a plugin logo the model asks for by name on the banner', async () => {
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer({ marks: [{ asset: 'other_brand', brand: 'YaySMTP', x: 20, y: 20, width: 90 }, { asset: 'other_brand', brand: 'Nope Plugin', x: 300, y: 20, width: 90 }] })] });
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: `Fix WordPress email delivery\n\n${'Configure SMTP so emails arrive. '.repeat(20)}` });
+    const event = events.find((e) => e.type === 'variant');
+    if (event?.type !== 'variant') throw new Error(JSON.stringify(events.at(-1)));
+    const schema = mock.requests[0].body.output_config.format.schema.properties.marks.items;
+    expect(schema.required).toContain('brand');
+    expect(schema.properties.asset.enum).toContain('other_brand');
+    // The logo that was found is placed, the one that was not is left out.
+    expect(event.variant.doc.elements.filter((e) => e.role === 'mark').map((e) => e.type === 'image' && e.assetKey)).toEqual(['brand-yaysmtp']);
+  });
+
+  it('imports many names at once', async () => {
+    const res = await admin.json<{ results: Array<{ name: string; found: { source: string } | null }> }>('POST', '/api/admin/logos/import', { names: ['YaySMTP', 'Stripe', 'Not A Brand 999', ' '] });
+    expect(res.status).toBe(200);
+    expect(res.data.results.map((r) => [r.name, r.found?.source ?? null])).toEqual([['YaySMTP', 'wordpress.org'], ['Stripe', 'simple-icons'], ['Not A Brand 999', null]]);
+    expect((await admin.json('POST', '/api/admin/logos/import', { names: Array.from({ length: 21 }, (_, i) => `n${i}`) })).status).toBe(400);
   });
 });

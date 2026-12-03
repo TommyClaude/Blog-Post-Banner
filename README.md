@@ -118,6 +118,9 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 1. Logo trong mục **Logo thương hiệu**: quản trị viên tải lên logo chính thức (SVG hoặc PNG nền trong suốt) kèm các tên gọi khác. Đây là nguồn đẹp và chính xác nhất.
 2. Nếu thư viện chưa có: biểu tượng tự tạo từ bộ Simple Icons (khoảng 3.400 thương hiệu, dữ liệu CC0), vẽ thành ô vuông bo góc màu thương hiệu như icon ứng dụng. Một số thương hiệu (Amazon, Canva, Magento…) không có trong bộ này và cần thêm vào thư viện.
+3. Nếu vẫn chưa có: icon của plugin trên thư mục WordPress.org (YayMail, FileBird, Yoast SEO…). AI chỉ cần nêu tên sản phẩm; công cụ tìm plugin có đúng tên đó, tải icon về và lưu vào thư viện để lần sau dùng ngay. Không cần khai báo trước. Ô **Nhập hàng loạt** trên trang thư viện nạp sẵn nhiều tên một lúc nếu muốn xem trước.
+
+Với icon dạng ảnh động (GIF) trên WordPress.org, công cụ lấy khung hình đầu tiên; nếu khung đó không phải logo, hãy tải logo chính thức lên thư viện để thay.
 
 Ô "AI sẽ dùng logo nào?" cho biết trước logo AI sẽ lấy cho một tên thương hiệu. Ở tab "Chat với AI", có thể nhờ "thêm logo Stripe" và AI tự tìm logo. Logo thương hiệu thuộc về chủ sở hữu của nó; hãy dùng theo hướng dẫn thương hiệu của họ.
 

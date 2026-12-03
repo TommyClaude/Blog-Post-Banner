@@ -22,7 +22,7 @@ import { generatePicture, placePicture } from './artworks';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
 import type { ProviderId, StyleDto } from '../../../shared/api';
-import { brandsCoveredBy, detectBrands, findBrandLogo } from '../brands';
+import { brandsCoveredBy, detectBrands, findBrandLogo, resolveBrandLogo } from '../brands';
 import { PROVIDERS } from '../settings';
 
 export const GenerateBody = z.strictObject({
@@ -52,7 +52,7 @@ const AutoOutput = z.object({
   content_colours: z.array(z.object({ hex: z.string(), name: z.string() })).optional(),
   background: z.string().optional(),
   concept: z.string(),
-  marks: z.array(z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() })).optional(),
+  marks: z.array(z.object({ asset: z.string(), brand: z.string().optional(), x: z.number(), y: z.number(), width: z.number() })).optional(),
   /** The single mark of earlier answers. */
   mark: z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() }).optional(),
   svg: z.string().min(20),
@@ -120,7 +120,7 @@ function contentColours(output: AutoOutput, titleColor: string): ContentColorDto
 export async function askDesigner<T>(
   deps: Deps,
   input: { style: StyleDto; request: AutoRequest; signal?: AbortSignal; usage: UsageTotals; onStatus(message: string): void; model?: string },
-  build: (output: AutoOutput) => T,
+  build: (output: AutoOutput) => T | Promise<T>,
 ): Promise<T> {
   const { ai } = deps;
   const pack = await stylePack(input.style, deps.files, serverMeasurer, deps.config.ai.maxReferences);
@@ -163,7 +163,7 @@ export async function askDesigner<T>(
         throw new InvalidOutput('The answer is not the expected JSON');
       }
       try {
-        return build(output);
+        return await build(output);
       } catch (err) {
         if (err instanceof SvgError || err instanceof z.ZodError) throw new InvalidOutput(err.message);
         throw err;
@@ -234,7 +234,20 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
       previousConcepts: previousConcepts(db, bannerId),
       fixedText: keepText && title?.type === 'text' ? { titleLines: title.text.split('\n'), category: badge?.type === 'badge' ? badge.text : null } : null,
     };
-    const build = (output: AutoOutput) => {
+    const build = async (output: AutoOutput) => {
+      // Logos the model asked for by name are looked up now; one that is not found is left out.
+      const marks = [];
+      const asked: Array<{ asset: string; brand?: string; x: number; y: number; width: number }> = output.marks ?? (output.mark ? [output.mark] : []);
+      for (const mark of asked) {
+        if (mark.asset !== 'other_brand') {
+          marks.push(mark);
+          continue;
+        }
+        const found = mark.brand?.trim() ? await resolveBrandLogo(db, deps.files, mark.brand) : null;
+        if (!found) continue;
+        if (!markConfig.assets.some((a) => a.key === found.asset.key)) markConfig.assets.push(found.asset);
+        marks.push({ ...mark, asset: found.asset.key });
+      }
       let base = current.doc;
       if (!fixedBackground) {
         const chosen = normalizeHex(output.background ?? '')?.slice(0, 7);
@@ -249,7 +262,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
         markConfig,
         {
           ...(keepText ? {} : { titleLines: output.title_lines, category: output.category.trim().slice(0, 120) || undefined }),
-          art: { svg: output.svg, concept: output.concept, marks: output.marks ?? (output.mark ? [output.mark] : []) },
+          art: { svg: output.svg, concept: output.concept, marks },
         },
         serverMeasurer,
       );
