@@ -65,7 +65,7 @@ function streamReply(res: http.ServerResponse, reply: MockReply, model: string, 
         sse(res, 'content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: piece } });
       }
     } else {
-      sse(res, 'content_block_start', { type: 'content_block_start', index, content_block: { type: 'fallback', from: { model: block.from }, to: { model: block.to } } });
+      sse(res, 'content_block_start', { type: 'content_block_start', index, content_block: { type: 'fallback', from: { model: block.from }, to: { model: block.to }, trigger: { type: 'refusal', category: null } } });
     }
     sse(res, 'content_block_stop', { type: 'content_block_stop', index });
   });

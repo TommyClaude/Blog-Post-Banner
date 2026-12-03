@@ -45,7 +45,9 @@ export class AiService {
 
   /** Whether this machine has credentials for the API (an API key, a token, or an `ant auth login` profile). */
   async configured(): Promise<boolean> {
-    if (this.clientOptions?.apiKey || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return true;
+    // Explicit client options decide on their own, whatever this machine has configured.
+    if (this.clientOptions) return Boolean(this.clientOptions.apiKey || this.clientOptions.authToken);
+    if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return true;
     try {
       return (await loadAnthropicProfile()) !== null;
     } catch {
