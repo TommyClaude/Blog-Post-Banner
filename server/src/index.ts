@@ -31,7 +31,7 @@ const server = app.listen(config.port, config.host, () => {
   if (hasBuiltClient(config)) console.log(`Blog Post Banner đang chạy tại http://${host}:${config.port}`);
   else console.log(`Blog Post Banner: mở giao diện tại http://${host}:${DEV_CLIENT_PORT} (cổng ${config.port} chỉ phục vụ API)`);
   void ai.configured().then((ok) => {
-    if (!ok) console.log('Chưa có khóa API của Anthropic: các tính năng AI đang tắt. Quản trị viên nhập khóa trong mục "Cài đặt AI" của ứng dụng (hoặc đặt ANTHROPIC_API_KEY).');
+    if (!ok) console.log('Chưa có API key của Anthropic: các tính năng AI đang tắt. Quản trị viên nhập API key trong mục "Cài đặt AI" của ứng dụng (hoặc đặt ANTHROPIC_API_KEY).');
   });
 });
 

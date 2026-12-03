@@ -69,7 +69,7 @@ export class AiService {
 
   async requireConfigured(): Promise<void> {
     if (!(await this.configured())) {
-      throw new HttpError(503, 'Tính năng AI chưa được cấu hình. Quản trị viên cần nhập khóa API của Anthropic trong mục "Cài đặt AI".', 'ai_not_configured');
+      throw new HttpError(503, 'Tính năng AI chưa được cấu hình. Quản trị viên cần nhập API key của Anthropic trong mục "Cài đặt AI".', 'ai_not_configured');
     }
   }
 
@@ -157,7 +157,7 @@ export function describeAiError(err: unknown, model: string): { message: string;
   if (err instanceof HttpError) return { message: err.message, status: err.code ?? 'error' };
   if (err instanceof Anthropic.APIUserAbortError) return { message: 'Đã hủy yêu cầu.', status: 'aborted' };
   if (err instanceof Anthropic.AuthenticationError) {
-    return { message: 'Khóa API của Anthropic không hợp lệ hoặc đã hết hạn. Quản trị viên cần kiểm tra khóa trong mục "Cài đặt AI".', status: 'auth' };
+    return { message: 'API key của Anthropic không hợp lệ hoặc đã hết hạn. Quản trị viên cần kiểm tra API key trong mục "Cài đặt AI".', status: 'auth' };
   }
   if (err instanceof Anthropic.PermissionDeniedError) {
     return { message: `Tài khoản API không có quyền dùng model "${model}".`, status: 'permission' };

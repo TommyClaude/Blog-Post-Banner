@@ -53,7 +53,7 @@ function activeAdminCount(db: Db, exceptId: number): number {
 
 const Price = z.number().min(0).max(100_000).nullable();
 const UpdateProvider = z.strictObject({
-  apiKey: z.string().trim().min(8, 'Khóa API quá ngắn').max(500).nullable().optional(),
+  apiKey: z.string().trim().min(8, 'API key quá ngắn').max(500).nullable().optional(),
   model: z.string().trim().max(100).nullable().optional(),
   priceIn: Price.optional(),
   priceOut: Price.optional(),
@@ -212,19 +212,19 @@ export function adminRoutes(deps: Deps): Router {
     const label = PROVIDERS[provider].label;
     if (provider !== 'anthropic') {
       const key = deps.settings.apiKey(provider);
-      res.json(key ? await testImageKey(provider, key) : { ok: false, message: `Chưa có khóa API của ${label}.` });
+      res.json(key ? await testImageKey(provider, key) : { ok: false, message: `Chưa có API key của ${label}.` });
       return;
     }
     if (!(await deps.ai.configured())) {
-      res.json({ ok: false, message: `Chưa có khóa API của ${label}.` });
+      res.json({ ok: false, message: `Chưa có API key của ${label}.` });
       return;
     }
     try {
       await deps.ai.sdk().models.list({ limit: 1 });
-      res.json({ ok: true, message: `Khóa của ${label} hoạt động.` });
+      res.json({ ok: true, message: `API key của ${label} hoạt động.` });
     } catch (err) {
       const status = (err as { status?: number }).status;
-      res.json({ ok: false, message: status === 401 || status === 403 ? `${label} không chấp nhận khóa này (mã ${status}).` : `Chưa xác nhận được khóa của ${label}; không kết nối được hoặc dịch vụ đang lỗi.` });
+      res.json({ ok: false, message: status === 401 || status === 403 ? `${label} không chấp nhận API key này (mã ${status}).` : `Chưa xác nhận được API key của ${label}; không kết nối được hoặc dịch vụ đang lỗi.` });
     }
   });
 

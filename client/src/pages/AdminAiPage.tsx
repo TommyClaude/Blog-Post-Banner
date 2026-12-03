@@ -13,8 +13,8 @@ const usd = (value: number) => {
 const count = (value: number) => value.toLocaleString('vi-VN');
 
 const KEY_SOURCES: Record<NonNullable<ProviderSettingsDto['keySource']>, string> = {
-  saved: 'Đã lưu khóa trong ứng dụng',
-  env: 'Dùng khóa từ biến môi trường của máy chủ',
+  saved: 'Đã lưu API key trong ứng dụng',
+  env: 'Dùng API key từ biến môi trường của máy chủ',
   profile: 'Dùng phiên đăng nhập "ant auth login" trên máy chủ',
 };
 
@@ -78,12 +78,12 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   };
 
   const removeKey = async () => {
-    const ok = await confirmDialog({ title: 'Xóa khóa API?', message: `Khóa của ${provider.label} đã lưu trong ứng dụng sẽ bị xóa.`, confirmLabel: 'Xóa khóa', danger: true });
+    const ok = await confirmDialog({ title: 'Xóa API key?', message: `API key của ${provider.label} đã lưu trong ứng dụng sẽ bị xóa.`, confirmLabel: 'Xóa API key', danger: true });
     if (!ok) return;
     try {
       onChange(await api.put<AiSettingsDto>(`/api/admin/ai/${provider.id}`, { apiKey: null }));
       setTest(null);
-      toast('Đã xóa khóa.');
+      toast('Đã xóa API key.');
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -110,20 +110,17 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         </div>
         <span className={cx('tag', provider.keySource ? 'tag-ok' : 'tag-danger')}>
           {provider.keySource ? <CheckCircle2 size={12} /> : <CircleAlert size={12} />}
-          {provider.keySource ? `${KEY_SOURCES[provider.keySource]}${provider.keyHint ? ` (••••${provider.keyHint})` : ''}` : 'Chưa có khóa API'}
+          {provider.keySource ? `${KEY_SOURCES[provider.keySource]}${provider.keyHint ? ` (••••${provider.keyHint})` : ''}` : 'Chưa có API key'}
         </span>
       </header>
 
       <form className="provider-form" onSubmit={(e) => void save(e)}>
         <Field
-          label="Khóa API"
+          label="API key"
           hint={
-            <>
-              {provider.keySource === 'saved' ? 'Để trống nếu không đổi. ' : ''}Được mã hóa khi lưu, không hiển thị lại.{' '}
-              <a className="key-link" href={provider.keyUrl} target="_blank" rel="noreferrer noopener">
-                Tạo khóa API <ExternalLink size={12} />
-              </a>
-            </>
+            <a className="key-link" href={provider.keyUrl} target="_blank" rel="noreferrer noopener">
+              Tạo API key <ExternalLink size={12} />
+            </a>
           }
           className="span-2"
         >
@@ -134,7 +131,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
               type="password"
               autoComplete="off"
               spellCheck={false}
-              placeholder={provider.keySource === 'saved' ? `••••••••${provider.keyHint ?? ''}` : 'Dán khóa API vào đây'}
+              placeholder={provider.keySource === 'saved' ? `••••••••${provider.keyHint ?? ''}` : 'Dán API key vào đây'}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
@@ -185,11 +182,11 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
             Lưu
           </Button>
           <Button busy={testing} disabled={!provider.keySource} onClick={() => void runTest()}>
-            Kiểm tra khóa
+            Kiểm tra API key
           </Button>
           {provider.keySource === 'saved' && (
             <Button icon={<Trash2 size={14} />} onClick={() => void removeKey()}>
-              Xóa khóa
+              Xóa API key
             </Button>
           )}
           {test && (
@@ -262,7 +259,7 @@ export function AdminAiPage() {
       <div className="page-head">
         <div>
           <h1>Cài đặt AI</h1>
-          <p>Khóa API, model và chi phí của từng nhà cung cấp AI.</p>
+          <p>API key, model và chi phí của từng nhà cung cấp AI.</p>
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -303,11 +300,11 @@ export function AdminAiPage() {
                 className={cx('provider-tab', provider.id === active && 'is-active')}
                 onClick={() => setActive(provider.id)}
               >
-                <span className={cx('provider-dot', provider.keySource ? 'is-on' : 'is-off')} title={provider.keySource ? 'Đã có khóa API' : 'Chưa có khóa API'} />
+                <span className={cx('provider-dot', provider.keySource ? 'is-on' : 'is-off')} title={provider.keySource ? 'Đã có API key' : 'Chưa có API key'} />
                 <span className="provider-tab-text">
                   <strong>{provider.label}</strong>
                   <small>
-                    {provider.keySource ? `${usd(provider.month.costUsd)} / ${usd(provider.budgetUsd)} tháng này` : 'Chưa có khóa API'}
+                    {provider.keySource ? `${usd(provider.month.costUsd)} / ${usd(provider.budgetUsd)} tháng này` : 'Chưa có API key'}
                   </small>
                 </span>
               </button>

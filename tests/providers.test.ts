@@ -298,7 +298,7 @@ describe('variants with pictures from image models', () => {
     mock.reply({ blocks: [answer()] });
     const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['gemini'] });
     expect(variants(events)).toHaveLength(1);
-    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('Chưa có khóa API của Gemini') });
+    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('Chưa có API key của Gemini') });
     expect((await admin.json('POST', `/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['anthropic'] })).status).toBe(400);
     await admin.json('PUT', '/api/admin/ai/gemini', { apiKey: 'AIza-gemini-key-22bb' });
   });

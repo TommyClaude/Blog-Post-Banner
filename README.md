@@ -11,7 +11,7 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 - **Mẫu từ nhiều model**: ngoài mẫu Claude vẽ, mỗi lần tạo có thể thêm một mẫu với hình của ChatGPT (OpenAI) và một mẫu với hình của Gemini; mỗi mẫu có màu nền riêng hợp với nội dung, và bạn chọn mẫu ưng nhất ở dải "Các mẫu".
 - **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
 - **Giao diện sáng và tối**: nút mặt trăng / mặt trời ở góc trên bên phải chuyển giữa hai chế độ; lựa chọn được nhớ trên trình duyệt, lần đầu theo cài đặt của hệ điều hành.
-- **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập khóa API của các nhà cung cấp AI và xem chi phí đã dùng.
+- **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập API key của các nhà cung cấp AI và xem chi phí đã dùng.
 
 ## Chạy trên máy của bạn
 
@@ -21,7 +21,7 @@ Cần Node.js 22.13 trở lên.
 npm install
 ```
 
-Các tính năng AI cần khóa API (API key). Cách đơn giản nhất: chạy ứng dụng, đăng nhập bằng tài khoản quản trị rồi dán khóa vào mục **Cài đặt AI**, không cần sửa file nào. Trên máy cá nhân cũng có thể đăng nhập Anthropic một lần bằng trình duyệt:
+Các tính năng AI cần API key. Cách đơn giản nhất: chạy ứng dụng, đăng nhập bằng tài khoản quản trị rồi dán API key vào mục **Cài đặt AI**, không cần sửa file nào. Trên máy cá nhân cũng có thể đăng nhập Anthropic một lần bằng trình duyệt:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY
@@ -43,7 +43,7 @@ Lần chạy đầu tiên, server tạo tài khoản quản trị với email `a
 cp .env.example .env
 ```
 
-Điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` (khóa API nhập sau trong mục "Cài đặt AI" của ứng dụng), rồi:
+Điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` (API key nhập sau trong mục "Cài đặt AI" của ứng dụng), rồi:
 
 ```bash
 docker compose up -d --build
@@ -79,8 +79,8 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | (trống) | Khóa API của Anthropic, dùng khi chưa nhập khóa trong mục "Cài đặt AI". Không có khóa nào thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
-| `OPENAI_API_KEY`, `GEMINI_API_KEY` | (trống) | Khóa của OpenAI và Gemini, dùng khi chưa nhập trong mục "Cài đặt AI". |
+| `ANTHROPIC_API_KEY` | (trống) | API key của Anthropic, dùng khi chưa nhập API key trong mục "Cài đặt AI". Không có API key nào thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
+| `OPENAI_API_KEY`, `GEMINI_API_KEY` | (trống) | API key của OpenAI và Gemini, dùng khi chưa nhập trong mục "Cài đặt AI". |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model đọc bài, viết tiêu đề và vẽ hình, dùng khi chưa đổi trong mục "Cài đặt AI". |
 | `AI_EFFORT` | `medium` | Mức suy luận: `low`, `medium`, `high`, `xhigh`, `max`; `none` để không gửi tham số này. |
 | `AI_FALLBACKS` | `on` | Khi bộ lọc an toàn từ chối một yêu cầu, API tự thử lại bằng model do Anthropic đề xuất. Đặt `off` để nhận thông báo từ chối thay vì thử lại. |
@@ -103,7 +103,7 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Chế độ tự động.** Ở tab "Tự động", dán link bài viết rồi bấm **Tạo banner**. Mỗi lần bấm **Tạo mẫu khác** sinh thêm một mẫu với ý tưởng và màu khác; có thể chọn giữ tiêu đề hiện tại. Màu nền luôn do AI chọn theo nội dung bài viết; đổi lại bằng bảng màu ở cột "Thuộc tính" nếu muốn.
 
-**Mẫu từ nhiều model.** Khi quản trị viên đã nhập khóa của OpenAI hoặc Gemini, tab "Tự động" có thêm các ô chọn "Tạo thêm mẫu với hình của…". Claude luôn tạo một mẫu với hình vector (đổi màu được từng mảng). Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề và category, hình do model đó vẽ (đã tách nền) và một màu nền khác lấy từ các màu hợp nội dung. Mọi mẫu nằm ở dải "Các mẫu" bên dưới banner; bấm vào mẫu để chọn.
+**Mẫu từ nhiều model.** Khi quản trị viên đã nhập API key của OpenAI hoặc Gemini, tab "Tự động" có thêm các ô chọn "Tạo thêm mẫu với hình của…". Claude luôn tạo một mẫu với hình vector (đổi màu được từng mảng). Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề và category, hình do model đó vẽ (đã tách nền) và một màu nền khác lấy từ các màu hợp nội dung. Mọi mẫu nằm ở dải "Các mẫu" bên dưới banner; bấm vào mẫu để chọn.
 
 **Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở.
 
@@ -111,10 +111,10 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Quản trị người dùng.** Mục "Người dùng": thêm, sửa, khóa, xóa tài khoản; cột số liệu cho biết mỗi người có bao nhiêu banner, bao nhiêu ảnh, bao nhiêu lượt dùng AI; **Xem ảnh** mở toàn bộ ảnh của người đó. Xóa người dùng sẽ xóa cả banner của họ; nếu chỉ muốn chặn đăng nhập thì khóa tài khoản.
 
-**Cài đặt AI (quản trị).** Mục "Cài đặt AI" có ba tab, mỗi tab một nhà cung cấp: Claude (Anthropic), ChatGPT (OpenAI) và Gemini (Google). Trên tab có chấm báo đã có khóa hay chưa và số tiền đã dùng trong tháng. Với mỗi nhà cung cấp: dán khóa API (có link mở trang tạo khóa của nhà cung cấp), bấm **Kiểm tra khóa** (không tốn phí), chọn model trong danh sách, đặt hạn mức tháng (mặc định $200 cho Claude, $100 cho OpenAI và Gemini). Khi chi phí ước tính của tháng chạm hạn mức, công cụ ngừng gọi nhà cung cấp đó cho đến đầu tháng sau hoặc đến khi quản trị viên nâng hạn mức. Bảng bên dưới cho biết số lượt gọi, số token, số ảnh và chi phí ước tính của tháng này và từ trước đến nay, cùng số banner hoặc số ảnh hạn mức còn trả được. Lưu ý:
+**Cài đặt AI (quản trị).** Mục "Cài đặt AI" có ba tab, mỗi tab một nhà cung cấp: Claude (Anthropic), ChatGPT (OpenAI) và Gemini (Google). Trên tab có chấm báo đã có API key hay chưa và số tiền đã dùng trong tháng. Với mỗi nhà cung cấp: dán API key (có link mở trang tạo API key của nhà cung cấp), bấm **Kiểm tra API key** (không tốn phí), chọn model trong danh sách, đặt hạn mức tháng (mặc định $200 cho Claude, $100 cho OpenAI và Gemini). Khi chi phí ước tính của tháng chạm hạn mức, công cụ ngừng gọi nhà cung cấp đó cho đến đầu tháng sau hoặc đến khi quản trị viên nâng hạn mức. Bảng bên dưới cho biết số lượt gọi, số token, số ảnh và chi phí ước tính của tháng này và từ trước đến nay, cùng số banner hoặc số ảnh hạn mức còn trả được. Lưu ý:
 
-- Chi phí là số ước tính (số token của từng lần gọi nhân với giá mỗi triệu token; sửa được giá nếu nhà cung cấp đổi giá). Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên số dư thật phải xem ở trang thanh toán của họ (có link trong từng thẻ).
-- Khóa được mã hóa trước khi lưu vào cơ sở dữ liệu, bằng khóa bí mật trong file `secret.key` của `DATA_DIR`, và không bao giờ hiển thị lại. Khi sao lưu hoặc chuyển máy chủ phải mang theo cả file này, nếu không sẽ phải nhập lại khóa.
+- Chi phí là số ước tính (số token của từng lần gọi nhân với giá mỗi triệu token; sửa được giá nếu nhà cung cấp đổi giá). Các nhà cung cấp không cho xem số dư tài khoản qua API key, nên số dư thật phải xem ở trang thanh toán của họ (có link trong từng thẻ).
+- API key được mã hóa trước khi lưu vào cơ sở dữ liệu, bằng mã bí mật trong file `secret.key` của `DATA_DIR`, và không bao giờ hiển thị lại. Khi sao lưu hoặc chuyển máy chủ phải mang theo cả file này, nếu không sẽ phải nhập lại API key.
 
 **Quản trị style.** Mục "Style" → **Tạo style mới** (trống hoặc sao chép từ style có sẵn). Trang chỉnh style có ba tab:
 
@@ -140,7 +140,7 @@ Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố c�
 
 ## Dữ liệu và sao lưu
 
-Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy), thư mục `files/` chứa ảnh tải lên và file `secret.key` dùng để giải mã các khóa API đã lưu. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
+Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy), thư mục `files/` chứa ảnh tải lên và file `secret.key` dùng để giải mã các API key đã lưu. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
 
 ## Kiểm thử
 

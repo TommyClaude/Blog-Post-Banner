@@ -66,7 +66,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
 function failure(label: string, model: string, f: ApiFailure): AiError {
   if (f.code === 'moderation_blocked' || /safety|blocked/i.test(f.code)) return new AiError(`${label} từ chối tạo ảnh cho nội dung này.`, 'refusal');
   if (f.status === 401 || (f.status === 403 && /key/i.test(f.message)) || /API key not valid/i.test(f.message)) {
-    return new AiError(`Khóa API của ${label} không hợp lệ. Quản trị viên cần kiểm tra trong mục "Cài đặt AI".`, 'auth');
+    return new AiError(`API key của ${label} không hợp lệ. Quản trị viên cần kiểm tra trong mục "Cài đặt AI".`, 'auth');
   }
   if (f.status === 403) return new AiError(`Tài khoản ${label} chưa được phép dùng model "${model}" (${f.message}).`, 'permission');
   if (f.status === 404) return new AiError(`${label} không có model "${model}". Quản trị viên cần kiểm tra tên model trong mục "Cài đặt AI".`, 'model_not_found');
@@ -122,9 +122,9 @@ export async function testImageKey(id: ImageProviderId, apiKey: string): Promise
       id === 'openai'
         ? await fetch(`${openAiBase()}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20_000) })
         : await fetch(`${geminiBase()}/models?pageSize=1`, { headers: { 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(20_000) });
-    if (res.ok) return { ok: true, message: `Khóa của ${label} hoạt động.` };
-    if (res.status === 400 || res.status === 401 || res.status === 403) return { ok: false, message: `${label} không chấp nhận khóa này (mã ${res.status}).` };
-    return { ok: false, message: `${label} trả về lỗi ${res.status}; chưa xác nhận được khóa.` };
+    if (res.ok) return { ok: true, message: `API key của ${label} hoạt động.` };
+    if (res.status === 400 || res.status === 401 || res.status === 403) return { ok: false, message: `${label} không chấp nhận API key này (mã ${res.status}).` };
+    return { ok: false, message: `${label} trả về lỗi ${res.status}; chưa xác nhận được API key.` };
   } catch {
     return { ok: false, message: `Không kết nối được tới ${label}.` };
   }

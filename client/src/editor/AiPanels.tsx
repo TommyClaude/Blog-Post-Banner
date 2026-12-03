@@ -19,7 +19,7 @@ export function AiUnavailable() {
   return (
     <div className="note note-warn">
       <strong>Tính năng AI chưa được bật.</strong>
-      <span>Quản trị viên cần nhập khóa API của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.</span>
+      <span>Quản trị viên cần nhập API key của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.</span>
     </div>
   );
 }

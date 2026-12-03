@@ -41,7 +41,7 @@ export async function generatePicture(deps: Deps, user: UserRow, bannerId: numbe
   const label = PROVIDERS[provider].label;
   const model = settings.model(provider);
   const apiKey = settings.apiKey(provider);
-  if (!apiKey) throw new AiError(`Chưa có khóa API của ${label}. Quản trị viên nhập khóa trong mục "Cài đặt AI".`, 'ai_not_configured');
+  if (!apiKey) throw new AiError(`Chưa có API key của ${label}. Quản trị viên nhập API key trong mục "Cài đặt AI".`, 'ai_not_configured');
   const over = settings.overBudget(provider);
   if (over) throw new AiError(over, 'budget_exceeded');
 
