@@ -8,14 +8,21 @@ import { AiError } from './client';
 
 export type ImageProviderId = Exclude<ProviderId, 'anthropic'>;
 
-/** The providers that can draw, for the editor's choice list. */
-export function artProviders(settings: Settings, anthropicConfigured: boolean): ArtProviderDto[] {
-  return PROVIDER_IDS.map((id) => ({
-    id,
-    label: PROVIDERS[id].label,
-    kind: id === 'anthropic' ? 'svg' : 'image',
-    configured: id === 'anthropic' ? anthropicConfigured : settings.apiKey(id) !== null,
-  }));
+/**
+ * What can draw, for the editor's choice list: each provider with its main model and, when an
+ * administrator set one, its second model for comparison.
+ */
+export function artProviders(settings: Settings, anthropicConfigured: boolean, anthropicModel: string): ArtProviderDto[] {
+  const out: ArtProviderDto[] = [];
+  for (const id of PROVIDER_IDS) {
+    const kind = id === 'anthropic' ? 'svg' : 'image';
+    const configured = id === 'anthropic' ? anthropicConfigured : settings.apiKey(id) !== null;
+    const main = id === 'anthropic' ? anthropicModel : settings.model(id);
+    out.push({ id, label: PROVIDERS[id].label, model: main, compare: false, kind, configured });
+    const compare = settings.compareModel(id, main);
+    if (compare) out.push({ id, label: PROVIDERS[id].label, model: compare, compare: true, kind, configured });
+  }
+  return out;
 }
 
 export interface GeneratedImage {

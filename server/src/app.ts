@@ -84,7 +84,7 @@ export function createApp(deps: Deps): Express {
   api.get('/info', async (req, res) => {
     requireUser(req);
     const aiConfigured = await deps.ai.configured();
-    const info: AppInfoDto = { aiConfigured, model: deps.ai.model, artProviders: artProviders(deps.settings, aiConfigured) };
+    const info: AppInfoDto = { aiConfigured, model: deps.ai.model, artProviders: artProviders(deps.settings, aiConfigured, deps.ai.model) };
     res.json(info);
   });
   api.use('/auth', authRoutes(deps));

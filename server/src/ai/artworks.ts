@@ -36,10 +36,11 @@ export interface PictureBrief {
  * Ask an image model for an illustration and store it, cut out of its
  * background. The request is logged with its cost whether it succeeds or not.
  */
-export async function generatePicture(deps: Deps, user: UserRow, bannerId: number, provider: ImageProviderId, brief: PictureBrief, signal?: AbortSignal): Promise<Picture> {
+export async function generatePicture(
+  deps: Deps, user: UserRow, bannerId: number, provider: ImageProviderId, brief: PictureBrief, signal?: AbortSignal, model = deps.settings.model(provider),
+): Promise<Picture> {
   const { settings } = deps;
   const label = PROVIDERS[provider].label;
-  const model = settings.model(provider);
   const apiKey = settings.apiKey(provider);
   if (!apiKey) throw new AiError(`Chưa có API key của ${label}. Quản trị viên nhập API key trong mục "Cài đặt AI".`, 'ai_not_configured');
   const over = settings.overBudget(provider);

@@ -88,9 +88,9 @@ export class AiService {
    * Start a streaming request. The model, the effort level and the refusal
    * fallback come from the configuration; callers supply the prompt.
    */
-  stream(params: Omit<StreamParams, 'model' | 'betas' | 'fallbacks'>, signal?: AbortSignal): AiStream {
+  stream(params: Omit<StreamParams, 'model' | 'betas' | 'fallbacks'>, signal?: AbortSignal, modelOverride?: string): AiStream {
     const { effort, fallbacks } = this.config;
-    const model = this.model;
+    const model = modelOverride ?? this.model;
     const outputConfig = { ...(params.output_config ?? {}), ...(effort ? { effort } : {}) };
     return this.sdk().beta.messages.stream(
       {

@@ -112,6 +112,10 @@ export interface FileDto {
 export interface ArtProviderDto {
   id: ProviderId;
   label: string;
+  /** The model this option draws with. */
+  model: string;
+  /** A provider's second model, offered to compare with its main one. */
+  compare: boolean;
   /** What the provider returns: vector artwork or a picture. */
   kind: 'svg' | 'image';
   configured: boolean;
@@ -144,6 +148,8 @@ export interface ProviderSettingsDto {
   /** Last characters of the saved key. */
   keyHint: string | null;
   model: string;
+  /** Second model whose result is made next to the main one's, to compare them; null for none. */
+  compareModel: string | null;
   defaultModel: string;
   /** Models to choose from; the one in use is always among them. */
   models: Array<{ id: string; label: string }>;

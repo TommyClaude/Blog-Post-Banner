@@ -281,6 +281,46 @@ describe('variants with pictures from image models', () => {
     expect(provider(s, 'gemini').unitCostUsd).toBeCloseTo((90 * 1.5 + 1120 * 30) / 1e6, 9);
   });
 
+  it('makes extra variants with the comparison models an administrator set up', async () => {
+    await admin.json('PUT', '/api/admin/ai/anthropic', { compareModel: 'claude-fable-5-2' });
+    await admin.json('PUT', '/api/admin/ai/openai', { compareModel: 'gpt-image-2.6-sunburst' });
+    const s = await settings();
+    expect(provider(s, 'anthropic').compareModel).toBe('claude-fable-5-2');
+    const info = (await admin.json<AppInfoDto>('GET', '/api/info')).data;
+    expect(info.artProviders.map((p) => `${p.id}:${p.model}:${p.compare}`)).toEqual([
+      'anthropic:claude-opus-5-5:false', 'anthropic:claude-fable-5-2:true', 'openai:gpt-image-2.6-flare:false', 'openai:gpt-image-2.6-sunburst:true', 'gemini:gemini-nano-banana-2.1:false',
+    ]);
+
+    const banner = await newBanner();
+    mock.requests.length = 0;
+    images.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    mock.reply({ blocks: [answer({ concept: 'Thiết kế của model thứ hai', background: '#1f3a8a' })] });
+    const pictures = [{ provider: 'anthropic', model: 'claude-fable-5-2' }, { provider: 'openai', model: 'gpt-image-2.6-flare' }, { provider: 'openai', model: 'gpt-image-2.6-sunburst' }];
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures });
+    expect(events.filter((e) => e.type === 'notice')).toEqual([]);
+    const made = events.filter((e) => e.type === 'variant').map((e) => (e.type === 'variant' ? e.variant : null)!);
+    expect(made.map((v) => `${v.provider}:${v.model}`).sort()).toEqual(['anthropic:claude-fable-5-2', 'anthropic:claude-opus-5-5', 'openai:gpt-image-2.6-flare', 'openai:gpt-image-2.6-sunburst']);
+    // Claude's second model made a design of its own from the same request.
+    expect(mock.requests.map((r) => r.body.model).sort()).toEqual(['claude-fable-5-2', 'claude-opus-5-5']);
+    expect(mock.requests[1].body.messages).toEqual(mock.requests[0].body.messages);
+    expect(made.find((v) => v.model === 'claude-fable-5-2')).toMatchObject({ concept: 'Thiết kế của model thứ hai', doc: { background: '#1f3a8a' } });
+    expect(images.requests.filter((r) => r.path === '/openai/images/generations').map((r) => r.body.model).sort()).toEqual(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']);
+    // Each run is logged and priced with its own model: Fable costs $8 and $40 per million tokens.
+    const fable = app.deps.db.get<{ cost_usd: number }>(`SELECT cost_usd FROM generations WHERE banner_id = ? AND model = 'claude-fable-5-2'`, banner.id)!;
+    expect(fable.cost_usd).toBeCloseTo((100 * 8 + 50 * 40) / 1e6, 9);
+
+    // Only models set up in the settings can be asked for.
+    mock.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    const other = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { pictures: [{ provider: 'anthropic', model: 'claude-haiku-5-5' }] });
+    expect(other.events.filter((e) => e.type === 'variant')).toHaveLength(1);
+    expect(mock.requests).toHaveLength(1);
+    await admin.json('PUT', '/api/admin/ai/anthropic', { compareModel: null });
+    await admin.json('PUT', '/api/admin/ai/openai', { compareModel: null });
+    expect((await admin.json<AppInfoDto>('GET', '/api/info')).data.artProviders.some((p) => p.compare)).toBe(false);
+  });
+
   it('reports an image model that fails and still returns the other variants', async () => {
     const banner = await newBanner();
     mock.reply({ blocks: [answer()] });

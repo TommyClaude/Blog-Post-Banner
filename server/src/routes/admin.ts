@@ -55,6 +55,7 @@ const Price = z.number().min(0).max(100_000).nullable();
 const UpdateProvider = z.strictObject({
   apiKey: z.string().trim().min(8, 'API key quá ngắn').max(500).nullable().optional(),
   model: z.string().trim().max(100).nullable().optional(),
+  compareModel: z.string().trim().max(100).nullable().optional(),
   priceIn: Price.optional(),
   priceOut: Price.optional(),
   budgetUsd: z.number().min(0).max(10_000_000).nullable().optional(),
@@ -110,6 +111,7 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
       keySource,
       keyHint: keySource === 'saved' ? saved.keyHint : null,
       model,
+      compareModel: settings.compareModel(id, model),
       defaultModel: info.defaultModel,
       // A model set outside the list (through ANTHROPIC_MODEL, for instance) stays selectable.
       models: info.models.some((m) => m.id === model) ? info.models : [...info.models, { id: model, label: `${model} — đang dùng` }],

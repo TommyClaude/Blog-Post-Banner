@@ -105,17 +105,20 @@ export interface ProviderSettings {
   key: string | null;
   keyHint: string | null;
   model: string | null;
+  /** A second model whose result is made next to the first one's, to compare them; null for none. */
+  compareModel: string | null;
   priceIn: number | null;
   priceOut: number | null;
   budgetUsd: number | null;
 }
 
-const EMPTY: ProviderSettings = { key: null, keyHint: null, model: null, priceIn: null, priceOut: null, budgetUsd: null };
+const EMPTY: ProviderSettings = { key: null, keyHint: null, model: null, compareModel: null, priceIn: null, priceOut: null, budgetUsd: null };
 
 export interface ProviderPatch {
   /** A new key; null removes the saved one. */
   apiKey?: string | null;
   model?: string | null;
+  compareModel?: string | null;
   priceIn?: number | null;
   priceOut?: number | null;
   budgetUsd?: number | null;
@@ -207,6 +210,7 @@ export class Settings {
       next.keyHint = key ? key.slice(-4) : null;
     }
     if (patch.model !== undefined) next.model = patch.model?.trim() || null;
+    if (patch.compareModel !== undefined) next.compareModel = patch.compareModel?.trim() || null;
     if (patch.priceIn !== undefined) next.priceIn = patch.priceIn;
     if (patch.priceOut !== undefined) next.priceOut = patch.priceOut;
     if (patch.budgetUsd !== undefined) next.budgetUsd = patch.budgetUsd;
@@ -228,6 +232,12 @@ export class Settings {
 
   model(id: ProviderId, fallback = PROVIDERS[id].defaultModel): string {
     return this.provider(id).model ?? fallback;
+  }
+
+  /** The comparison model, unless it is unset or the same as the main one. */
+  compareModel(id: ProviderId, main = this.model(id)): string | null {
+    const compare = this.provider(id).compareModel;
+    return compare && compare !== main ? compare : null;
   }
 
   /** The monthly spending limit in USD: the administrator's, else the provider's default. */
