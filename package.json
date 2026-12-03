@@ -1,0 +1,54 @@
+{
+  "name": "blog-post-banner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Banner design tool for blog posts: reusable styles, a canvas editor, and AI generation from an article link or a chat.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "tsx watch --env-file-if-exists=.env server/src/index.ts",
+    "dev:client": "vite",
+    "build": "npm run typecheck && vite build && node scripts/build-server.mjs",
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning dist/server/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@expo-google-fonts/be-vietnam-pro": "^0.4.1",
+    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/montserrat": "^0.4.2",
+    "@expo-google-fonts/playfair-display": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
+    "@mozilla/readability": "^0.6.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "image-size": "^2.3.0",
+    "linkedom": "^0.18.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  }
+}

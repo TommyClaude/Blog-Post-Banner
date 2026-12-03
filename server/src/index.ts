@@ -1,0 +1,34 @@
+// Server entry point.
+import path from 'node:path';
+import { AiService } from './ai/client';
+import { createApp } from './app';
+import { loadConfig } from './config';
+import { openDb } from './db';
+import { FileStore } from './files';
+import { seedAdmin, seedStyles } from './seed';
+
+const config = loadConfig();
+const db = openDb(path.join(config.dataDir, 'app.db'));
+const files = new FileStore(db, path.join(config.dataDir, 'files'));
+await seedAdmin(db, config);
+seedStyles(db, files, config);
+
+const ai = new AiService(config.ai);
+const app = createApp({ db, files, config, ai });
+const server = app.listen(config.port, config.host, () => {
+  console.log(`Blog Post Banner đang chạy tại http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
+  void ai.configured().then((ok) => {
+    if (!ok) console.log('Chưa có thông tin đăng nhập Anthropic (ANTHROPIC_API_KEY): các tính năng AI đang tắt.');
+  });
+});
+
+function shutdown(): void {
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  // Open event streams keep the server from closing; do not wait for them forever.
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

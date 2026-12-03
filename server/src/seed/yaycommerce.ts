@@ -1,0 +1,141 @@
+// The built-in "YayCommerce" style. Positions and typography were measured on
+// the twelve sample banners in server/seed/yaycommerce/references.
+import { fileUrl, type BannerDoc, type StyleConfig } from '../../../shared/schema';
+
+export interface SeedFile {
+  /** Stable file id, also used as the asset key suffix. */
+  id: string;
+  /** Path relative to server/seed/yaycommerce. */
+  path: string;
+  name: string;
+}
+
+interface SeedAsset extends SeedFile {
+  key: string;
+  kind: 'logo' | 'mark' | 'image';
+  width: number;
+  height: number;
+  description: string;
+  /** Placement measured on the sample banners, for assets used as the logo. */
+  box?: { x: number; y: number; w: number; h: number };
+}
+
+/** The white disc logo is 101.5 px wide, centred on (132, 123.5). */
+const CIRCLE_LOGO_BOX = { x: 81.25, y: 72.75, w: 101.5, h: 101.5 };
+/** Size and position of the full "Yay!Commerce" logo in the samples that use it. */
+const FULL_LOGO_BOX = { x: 81.5, y: 108, w: 285, h: 51.18 };
+
+export const YAY_ASSETS: SeedAsset[] = [
+  {
+    id: 'yc-yay-circle', key: 'yay-circle', path: 'assets/yay-circle.png', name: 'Logo YayCommerce (tròn)', kind: 'logo', width: 255, height: 255,
+    description: 'Yellow YayCommerce mark on a white disc. The default logo, top-left corner.',
+    box: CIRCLE_LOGO_BOX,
+  },
+  {
+    id: 'yc-yay-logo-white', key: 'yay-logo-white', path: 'assets/yay-logo-white.png', name: 'Logo YayCommerce đầy đủ (chữ trắng)', kind: 'logo', width: 980, height: 176,
+    description: 'Full "Yay!Commerce" logo with a yellow mark and white lettering, for coloured backgrounds.',
+    box: FULL_LOGO_BOX,
+  },
+  {
+    id: 'yc-yay-logo-color', key: 'yay-logo-color', path: 'assets/yay-logo-color.png', name: 'Logo YayCommerce đầy đủ (chữ xám)', kind: 'logo', width: 980, height: 176,
+    description: 'Full "Yay!Commerce" logo with grey lettering, for white or very light backgrounds.',
+    box: FULL_LOGO_BOX,
+  },
+  {
+    id: 'yc-yay-mark', key: 'yay-mark', path: 'assets/yay-mark.png', name: 'Biểu tượng YayCommerce', kind: 'logo', width: 171, height: 171,
+    description: 'The yellow YayCommerce mark on its own.',
+  },
+  {
+    id: 'yc-woo-1', key: 'woo-1', path: 'assets/woo-1.png', name: 'Woo style 1 (icon vuông)', kind: 'mark', width: 450, height: 450,
+    description: 'Woo app icon: purple rounded square with a white "woo" wordmark. Reads well on any background.',
+  },
+  {
+    id: 'yc-woo-2', key: 'woo-2', path: 'assets/woo-2.png', name: 'Woo style 2 (icon tròn)', kind: 'mark', width: 512, height: 512,
+    description: 'Purple disc with a white "W". Reads well on any background; good as a small floating badge.',
+  },
+  {
+    id: 'yc-woo-3', key: 'woo-3', path: 'assets/woo-3.png', name: 'Woo style 3 (chữ tím)', kind: 'mark', width: 720, height: 187,
+    description: 'Purple "woo" wordmark without a background. Only legible on white or very light surfaces, so place it over a white card of the artwork.',
+  },
+  {
+    id: 'yc-woo-3-white', key: 'woo-3-white', path: 'assets/woo-3-white.png', name: 'Woo style 3 (chữ trắng)', kind: 'mark', width: 720, height: 187,
+    description: 'White "woo" wordmark without a background, for placing directly on a saturated banner background.',
+  },
+];
+
+export const YAY_REFERENCES: SeedFile[] = Array.from({ length: 12 }, (_, i) => {
+  const n = String(i + 1).padStart(2, '0');
+  return { id: `yc-ref-${n}`, path: `references/ref-${n}.png`, name: `Banner mẫu ${i + 1}` };
+});
+
+/** Background → badge fill pairs sampled from the reference banners. The badge text takes the background colour. */
+const PALETTE_PAIRS: Array<[string, string]> = [
+  ['#02c5d3', '#e1fff7'],
+  ['#fd915c', '#fff5ef'],
+  ['#407ffe', '#f8f9ff'],
+  ['#ffb5c9', '#fff1f5'],
+  ['#3cd3d3', '#e3fdfd'],
+  ['#0769fc', '#ebeeff'],
+  ['#873eff', '#f7efff'],
+  ['#02a1c7', '#f5f9ff'],
+  ['#0064f5', '#d7e7ff'],
+  ['#5c44ff', '#f2f0ff'],
+  ['#ff75a8', '#fff5ff'],
+  ['#8381fd', '#dedfff'],
+];
+
+export const YAY_BRIEF = `Bạn là một chuyên gia thiết kế banner cho blog của YayCommerce (các plugin cho WooCommerce). Phong cách đơn giản, hiện đại, giống các banner mẫu đính kèm.
+
+Bố cục: nền một màu phẳng; logo YayCommerce ở góc trên bên trái; tiêu đề bài viết màu trắng, canh trái, dài 2–3 dòng; category badge (TOP PICKS, TUTORIALS, REVIEWS…) ở góc dưới bên trái; hình minh họa nằm ở nửa bên phải.
+
+Hình minh họa: vector phẳng theo kiểu minh họa SaaS / thương mại điện tử. Thường có một khối chính lớn (thẻ giao diện màu trắng bo góc, cửa hàng, màn hình, bảng điều khiển…) và 2–4 chi tiết nhỏ nổi xung quanh, hơi chồng lên nhau: biểu đồ, giỏ hàng, hộp hàng, phiếu giảm giá, đồng xu, khiên bảo mật, phong thư, nút bấm… Các thẻ có bóng đổ mềm, nhạt. Màu sắc: trắng làm chủ đạo, xám nhạt cho các dòng chữ giả, điểm nhấn vàng/cam, xanh ngọc, tím, hồng, kèm các sắc đậm hoặc nhạt của chính màu nền. Không dùng viền đen, không dùng gradient gắt.
+
+Logo Woo: các bài viết liên quan đến WooCommerce cần hiển thị logo Woo (style 1, 2 hoặc 3) như một nhãn nổi cạnh hình minh họa, thường ở phía trên bên trái của hình. Bài không liên quan đến WooCommerce thì không cần logo Woo.`;
+
+export function yayCommerceTemplate(): BannerDoc {
+  return {
+    version: 1,
+    width: 1200,
+    height: 628,
+    background: PALETTE_PAIRS[0][0],
+    elements: [
+      { id: 'logo', type: 'image', role: 'logo', name: 'Logo', ...CIRCLE_LOGO_BOX, src: fileUrl('yc-yay-circle'), assetKey: 'yay-circle' },
+      // Poppins SemiBold 53/63.6; the first baseline sits at y = 331.
+      {
+        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 78, y: 280.65, w: 580,
+        text: 'Your Blog Post\nTitle Goes Here', fontFamily: 'Poppins', fontWeight: 600, fontSize: 53, lineHeight: 1.2, letterSpacing: 0,
+        color: '#ffffff', align: 'left',
+      },
+      // Category badge: 52.25 px tall, label baseline at y = 563.5.
+      {
+        id: 'badge', type: 'badge', role: 'badge', name: 'Category badge', x: 81, y: 529,
+        text: 'TUTORIALS', fontFamily: 'Poppins', fontWeight: 600, fontSize: 27, letterSpacing: -0.75, uppercase: true,
+        color: PALETTE_PAIRS[0][0], fill: PALETTE_PAIRS[0][1], radius: 6, paddingX: 22, paddingTop: 8.85, paddingBottom: 11,
+      },
+    ],
+  };
+}
+
+export function yayCommerceConfig(): StyleConfig {
+  return {
+    brief: YAY_BRIEF,
+    width: 1200,
+    height: 628,
+    padding: { top: 108, right: 80, bottom: 53, left: 80 },
+    fontFamily: 'Poppins',
+    palettes: PALETTE_PAIRS.map(([background, badgeFill]) => ({ background, title: '#ffffff', badgeFill, badgeText: background })),
+    categories: [
+      { label: 'TOP PICKS', hint: 'Roundups and curated lists: "best ...", "top ...", collections of plugins or tools.' },
+      { label: 'TUTORIALS', hint: 'How-to guides and step-by-step instructions.' },
+      { label: 'REVIEWS', hint: 'Reviews and comparisons of specific plugins, themes or products.' },
+    ],
+    assets: YAY_ASSETS.map((a) => ({
+      key: a.key, name: a.name, kind: a.kind, fileId: a.id, width: a.width, height: a.height, description: a.description,
+      ...(a.box ? { box: a.box } : {}),
+    })),
+    references: YAY_REFERENCES.map((r) => ({ fileId: r.id })),
+    template: yayCommerceTemplate(),
+    illustration: { x: 620, y: 81, w: 500, h: 466 },
+    title: { maxWidth: 580, maxLines: 3 },
+  };
+}
