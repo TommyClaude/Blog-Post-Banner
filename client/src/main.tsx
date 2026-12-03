@@ -16,6 +16,7 @@ import { LoginPage } from './pages/LoginPage';
 import './styles.css';
 // Sets the theme on <html> as soon as the module loads, before anything is painted.
 import './theme';
+import { useLang } from './i18n';
 
 // The interface is set in Be Vietnam Pro, from the same font files the banners use (served by the API server).
 for (const weight of [400, 500, 600, 700]) void loadFont('Be Vietnam Pro', weight);
@@ -31,6 +32,8 @@ function Guard({ admin, children }: { admin?: boolean; children: ReactNode }) {
 
 function App() {
   const ready = useAuth((s) => s.ready);
+  // Every page reads the language while it renders; a change re-renders the whole tree.
+  useLang((s) => s.lang);
   useEffect(() => {
     void useAuth.getState().load();
   }, []);

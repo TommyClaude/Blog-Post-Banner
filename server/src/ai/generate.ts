@@ -165,7 +165,7 @@ export async function askDesigner<T>(
   }
 }
 
-export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, body: GenerateBody, sse: SseStream<GenerateEvent>): Promise<void> {
+export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, body: GenerateBody, sse: SseStream<GenerateEvent>, language: 'vi' | 'en' = 'vi'): Promise<void> {
   const { db, ai } = deps;
   const started = Date.now();
   const usage = noUsage();
@@ -200,6 +200,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
           article,
           fixedBackground,
           usedBackgrounds: used,
+          language,
           titleColor,
           badgeFill: badge?.type === 'badge' ? badge.fill : null,
           badgeText: badge?.type === 'badge' ? badge.color : null,

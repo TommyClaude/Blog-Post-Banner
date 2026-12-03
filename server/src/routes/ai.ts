@@ -5,6 +5,7 @@ import { GenerateBody, runGenerate } from '../ai/generate';
 import { RateLimiter, requireUser } from '../auth';
 import type { Deps } from '../app';
 import { HttpError, idParam, openSse, parse } from '../http';
+import { langOf } from '../i18n';
 import { getBannerRow } from '../store';
 
 /** The AI endpoints of a banner. Both answer with a stream of server-sent events. */
@@ -33,7 +34,7 @@ export function aiRoutes(deps: Deps): Router {
     await admit(user.id, bannerId);
     busy.add(bannerId);
     try {
-      await runGenerate(deps, user, bannerId, body, openSse<GenerateEvent>(req, res));
+      await runGenerate(deps, user, bannerId, body, openSse<GenerateEvent>(req, res), langOf(req));
     } finally {
       busy.delete(bannerId);
     }

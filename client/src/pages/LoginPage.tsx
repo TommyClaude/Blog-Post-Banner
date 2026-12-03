@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
-import { Button, ErrorNote, Field, ThemeToggle } from '../components/ui';
+import { Button, ErrorNote, Field, LangToggle, ThemeToggle } from '../components/ui';
 
 export function LoginPage() {
   const user = useAuth((s) => s.user);
@@ -32,7 +32,8 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <ThemeToggle />
+      <LangToggle />
+        <ThemeToggle />
       <form className="login-card" onSubmit={(e) => void submit(e)}>
         <div className="brand">
           <img src="/favicon.svg" alt="" width={32} height={32} />

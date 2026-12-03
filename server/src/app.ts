@@ -11,6 +11,7 @@ import type { Db } from './db';
 import type { FileStore } from './files';
 import { fontFileForRoute } from './fonts';
 import { HttpError } from './http';
+import { languageMiddleware } from './i18n';
 import type { Settings } from './settings';
 import { artProviders } from './ai/images';
 import { adminRoutes } from './routes/admin';
@@ -73,6 +74,7 @@ export function createApp(deps: Deps): Express {
     res.set('Cache-Control', 'no-store');
     next();
   });
+  api.use(languageMiddleware);
   api.use(express.json({ limit: '3mb' }));
   api.use(sessionMiddleware(db));
   api.use(originGuard);

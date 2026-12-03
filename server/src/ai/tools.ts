@@ -198,7 +198,7 @@ function updateElement(doc: BannerDoc, input: z.infer<typeof UpdateElement>, ctx
 }
 
 const DrawIllustration = z.strictObject({
-  concept: z.string().max(600).describe('One sentence in Vietnamese describing what the illustration shows.'),
+  concept: z.string().max(600).describe('One sentence, in the language the user writes in, describing what the illustration shows.'),
   svg: z.string().min(20).describe('The complete illustration: one <svg> element drawn on the art board, attribute values in single quotes.'),
   keep_position: z
     .boolean()

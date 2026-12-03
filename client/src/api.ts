@@ -1,5 +1,6 @@
 // Thin client for the JSON API and its event streams.
 import type { ApiErrorBody, FileDto } from '../../shared/api';
+import { currentLang, t } from './i18n';
 
 export class ApiError extends Error {
   constructor(
@@ -42,7 +43,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { 'X-Lang': currentLang(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -66,7 +67,7 @@ export const api = {
       res = await fetch(`/api/files?purpose=${purpose}&name=${encodeURIComponent(file.name)}`, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/octet-stream' },
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Lang': currentLang() },
         body: file,
       });
     } catch {
@@ -83,7 +84,7 @@ export const api = {
       res = await fetch(path, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lang': currentLang() },
         body: JSON.stringify(body),
         signal,
       });

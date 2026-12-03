@@ -2116,3 +2116,8 @@ textarea.brief {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
+
+/* ---- Language switch ---- */
+.lang-toggle { flex: none; height: 30px; min-width: 34px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: transparent; color: var(--muted-strong); font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; }
+.lang-toggle:hover { background: var(--hover); color: var(--text); }
+.login .lang-toggle { position: absolute; top: 16px; right: 56px; }

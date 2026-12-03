@@ -3,6 +3,7 @@ import { Info, LoaderCircle, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { normalizeHex } from '../../../shared/doc';
+import { locale, t, useLang } from '../i18n';
 import { useTheme } from '../theme';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -71,6 +72,18 @@ export function Tip({ text }: { text: string }) {
         </span>
       )}
     </span>
+  );
+}
+
+/** Switches the interface between Vietnamese and English. */
+export function LangToggle() {
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.setLang);
+  const next = lang === 'vi' ? 'en' : 'vi';
+  return (
+    <button type="button" className="lang-toggle" onClick={() => setLang(next)} title={next === 'en' ? 'Switch to English' : 'Chuyển sang tiếng Việt'} aria-label={next === 'en' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>
+      {next === 'en' ? 'EN' : 'VI'}
+    </button>
   );
 }
 
@@ -329,11 +342,10 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** "03/12/2026 15:40" for an ISO timestamp, or a dash when there is none. */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : DATE_FORMAT.format(d);
+  return Number.isNaN(d.getTime()) ? '—' : new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
 }

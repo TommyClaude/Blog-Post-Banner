@@ -50,7 +50,7 @@ const WORDING_RULES = `## Title and category
 - title_lines: the banner title already broken into lines, one string per line. Keep the language of the article. Rewrite the headline into a short, specific title of about three to seven words: drop counts, years and filler ("10 Best WooCommerce Lottery Plugins in 2025 (Free & Paid)" becomes "Best WooCommerce" / "Lottery Plugins"). Use Title Case for English and no closing punctuation.
 - Use two or three lines, never more than the style allows, each within the character budget given in the style section. Break at natural phrase boundaries, keep the lines visually balanced, and give the brand or the key noun a line of its own where that reads well. The tool measures the real widths and re-wraps a line that turns out too wide.
 - category: the label of the category badge. Pick the one from the style's list that matches the kind of article.
-- concept: one sentence in Vietnamese that says what the illustration shows. The user sees it as the caption of this variant.
+- concept: one sentence, in the interface language the request names, that says what the illustration shows. The user sees it as the caption of this variant.
 
 ## Colours
 
@@ -218,6 +218,8 @@ export interface AutoRequest {
   usedBackgrounds: string[];
   /** What the user asks of the illustration, in their words. */
   note?: string;
+  /** Language of the user's interface; the concept is written in it. */
+  language?: 'vi' | 'en';
   titleColor: string | null;
   badgeFill: string | null;
   badgeText: string | null;
@@ -255,6 +257,7 @@ export function autoRequestText(req: AutoRequest): string {
   if (req.fixedBackground && req.badgeFill && req.badgeText) colours.push(`category badge: fill ${req.badgeFill}, label ${req.badgeText}`);
   if (!req.fixedBackground) colours.push("category badge: the tool derives its colours from the background, the way the style's palettes pair them.");
   parts.push(`<banner_colours>\n${colours.join('\n')}\n</banner_colours>`);
+  parts.push(`<interface_language>${req.language === 'en' ? 'English' : 'Vietnamese'}</interface_language>`);
   if (req.note?.trim()) parts.push(`<designer_note>\nThe user asks this of the illustration: ${req.note.trim()}\n</designer_note>`);
   if (req.fixedText) {
     parts.push(
@@ -295,7 +298,7 @@ export function autoOutputSchema(config: StyleConfig): Record<string, unknown> {
         },
       },
       background: { type: 'string', description: 'The background colour of the banner, #rrggbb.' },
-      concept: { type: 'string', description: 'One sentence in Vietnamese describing what the illustration shows.' },
+      concept: { type: 'string', description: 'One sentence, in the interface language of the request, describing what the illustration shows.' },
       mark: {
         type: 'object',
         additionalProperties: false,

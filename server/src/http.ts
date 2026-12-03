@@ -1,4 +1,5 @@
 // Small HTTP helpers: typed errors, body validation and server-sent events.
+import { langOf, translateBody } from './i18n';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
@@ -62,10 +63,10 @@ export function openSse<E>(req: Request, res: Response): SseStream<E> {
     }
     clearInterval(heartbeat);
   });
-  void req;
+  const lang = langOf(req);
   return {
     send(event) {
-      if (!closed) res.write(`data: ${JSON.stringify(event)}\n\n`);
+      if (!closed) res.write(`data: ${JSON.stringify(translateBody(lang, event))}\n\n`);
     },
     get closed() {
       return closed;
