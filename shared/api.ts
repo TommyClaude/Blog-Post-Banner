@@ -78,6 +78,8 @@ export interface ChatMessageDto {
   content: string;
   /** Short labels for what the assistant changed in that turn. */
   actions: string[];
+  /** URLs of the reference images the user attached to the message. */
+  images: string[];
   createdAt: string;
 }
 

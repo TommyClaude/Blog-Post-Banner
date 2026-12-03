@@ -1,4 +1,5 @@
 // The two AI flows, run against a local stand-in for the Anthropic API.
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BannerDetailDto, ChatEvent, GenerateEvent } from '../shared/api';
 import type { BannerDoc, SvgElement, TextElement } from '../shared/schema';
@@ -361,6 +362,48 @@ describe('manual mode', () => {
     expect((await user.json('POST', `/api/banners/${banner.id}/chat`, { message: '   ' })).status).toBe(400);
     expect((await user.json('POST', '/api/banners/999999/chat', { message: 'hi' })).status).toBe(404);
     expect(mock.requests).toHaveLength(0);
+  });
+});
+
+describe('reference images in chat', () => {
+  it('sends the attached images to the model and keeps them with the message', async () => {
+    const banner = await newBanner();
+    const png = createCanvas(2400, 1200);
+    const ctx = png.getContext('2d');
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(0, 0, 2400, 1200);
+    const upload = await user.json<{ file: { id: string; url: string } }>('POST', '/api/files?purpose=upload&name=ref.png', new Uint8Array(png.toBuffer('image/png')));
+    expect(upload.status).toBe(201);
+    mock.reply({ blocks: [{ type: 'text', text: 'Tôi đã xem hình tham khảo.' }] });
+    const { events } = await user.events<ChatEvent>(`/api/banners/${banner.id}/chat`, { message: 'Làm giống hình này', images: [upload.data.file.id] });
+    const stored = events.find((e) => e.type === 'message');
+    if (stored?.type !== 'message') throw new Error('no message');
+    expect(stored.userMessage).toMatchObject({ content: 'Làm giống hình này', images: [upload.data.file.url] });
+
+    const last = mock.requests[0].body.messages.at(-1).content as any[];
+    const images = last.filter((b) => b.type === 'image');
+    // The banner preview, then the attachment, scaled so its longest side is 1568 px.
+    expect(images).toHaveLength(2);
+    const attached = await loadImage(Buffer.from(images[1].source.data, 'base64'));
+    expect([attached.width, attached.height]).toEqual([1568, 784]);
+    expect(last.some((b) => b.type === 'text' && b.text.includes('reference image'))).toBe(true);
+    expect(last.at(-1)).toEqual({ type: 'text', text: 'Làm giống hình này' });
+
+    // A message with only an image is allowed; the next turn only mentions the earlier attachment.
+    mock.reply({ blocks: [{ type: 'text', text: 'OK' }] });
+    await user.events<ChatEvent>(`/api/banners/${banner.id}/chat`, { images: [upload.data.file.id] });
+    const second = mock.requests[1].body.messages;
+    expect(second.filter((m: any) => typeof m.content === 'string' && m.content.includes('[1 reference image(s) were attached to this message]'))).toHaveLength(1);
+    expect((await reload(banner.id)).chat.filter((m) => m.images.length)).toHaveLength(2);
+  });
+
+  it('refuses images that are not the user\'s own uploads, and empty messages', async () => {
+    const banner = await newBanner();
+    // A style file belongs to no user.
+    const { events } = await user.events<ChatEvent>(`/api/banners/${banner.id}/chat`, { message: 'xem', images: ['yc-ref-01'] });
+    expect(events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('hình đính kèm') });
+    expect((await user.json('POST', `/api/banners/${banner.id}/chat`, { message: '  ' })).status).toBe(400);
+    expect((await user.json('POST', `/api/banners/${banner.id}/chat`, { message: 'x', images: ['a', 'b', 'c', 'd', 'e'] })).status).toBe(400);
   });
 });
 

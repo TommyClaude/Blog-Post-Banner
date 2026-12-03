@@ -1,4 +1,5 @@
 // Manual mode: a conversation in which the model edits the banner with tools.
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { z } from 'zod';
 import type { ChatEvent } from '../../../shared/api';
 import type { BannerDoc } from '../../../shared/schema';
@@ -6,6 +7,7 @@ import type { UserRow } from '../auth';
 import type { Deps } from '../app';
 import type { SseStream } from '../http';
 import { renderDocToPng, serverMeasurer } from '../render';
+import { rasterizeSvg } from '../svg';
 import { addChatMessage, getBannerRow, getStyle, getVariant, listChat, logGeneration, readArticle, saveVariantDoc } from '../store';
 import {
   addUsage, noUsage, AiError, describeAiError, finalMessageOrRetry,
@@ -14,7 +16,16 @@ import {
 import { CHAT_SYSTEM, chatStateText, stylePack } from './prompts';
 import { runTool, toolDefinitions, ToolError, toolStatus, type ToolContext } from './tools';
 
-export const ChatBody = z.strictObject({ message: z.string().trim().min(1, 'Hãy nhập nội dung').max(4000) });
+/** Reference images one chat message can carry. */
+const MAX_ATTACHMENTS = 4;
+
+export const ChatBody = z
+  .strictObject({
+    message: z.string().trim().max(4000).default(''),
+    /** Ids of images the user uploaded for the AI to look at. */
+    images: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(MAX_ATTACHMENTS, `Đính kèm tối đa ${MAX_ATTACHMENTS} hình`).default([]),
+  })
+  .refine((b) => b.message.length > 0 || b.images.length > 0, { message: 'Hãy nhập nội dung', path: ['message'] });
 export type ChatBody = z.infer<typeof ChatBody>;
 
 /** Model turns allowed for one user message (each round of tool calls is a turn). */
@@ -25,6 +36,21 @@ const HISTORY_LIMIT = 30;
 const PREVIEW_SCALE = 2 / 3;
 
 const TOOL_DEFINITIONS = toolDefinitions();
+/** Longest side of an attached image as the model sees it; larger images are scaled down. */
+const ATTACHMENT_SIDE = 1568;
+
+/** An image the user attached, as the model receives it. Only the user's own uploads can be attached. */
+async function attachmentBlock(deps: Deps, user: UserRow, fileId: string): Promise<AiImageBlockParam> {
+  const row = deps.files.row(fileId);
+  const file = row && row.purpose === 'upload' && row.owner_id === user.id ? deps.files.read(fileId) : null;
+  if (!file) throw new AiError('Không tìm thấy hình đính kèm. Hãy tải hình lên lại.', 'attachment');
+  const source = file.mime === 'image/svg+xml' ? rasterizeSvg(file.data.toString('utf8'), ATTACHMENT_SIDE).png() : file.data;
+  const image = await loadImage(source);
+  const scale = Math.min(1, ATTACHMENT_SIDE / Math.max(image.width, image.height));
+  const canvas = createCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { type: 'image', source: { type: 'base64', media_type: 'image/png', data: canvas.toBuffer('image/png').toString('base64') } };
+}
 
 async function previewImage(doc: BannerDoc, deps: Deps): Promise<AiImageBlockParam> {
   const png = await renderDocToPng(doc, deps.files, PREVIEW_SCALE);
@@ -69,7 +95,7 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
   const persist = (fallbackText: string) => {
     if (saved) return;
     saved = true;
-    const userMessage = addChatMessage(db, bannerId, 'user', body.message);
+    const userMessage = addChatMessage(db, bannerId, 'user', body.message, [], body.images);
     const message = addChatMessage(db, bannerId, 'assistant', reply.trim() || fallbackText, [...new Set(actions)]);
     sse.send({ type: 'message', message, userMessage });
   };
@@ -82,15 +108,33 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
     const ctx: ToolContext = { config: style.config, m: serverMeasurer };
     let doc = variant.doc;
 
+    const attachments = await Promise.all(body.images.map((id) => attachmentBlock(deps, user, id)));
     sse.send({ type: 'status', message: 'AI đang xem banner…' });
     const pack = await stylePack(style, deps.files, serverMeasurer, deps.config.ai.maxReferences);
     const history = listChat(db, bannerId).slice(-HISTORY_LIMIT);
     const messages: AiMessageParam[] = [
       { role: 'user', content: pack },
-      ...history.map((m): AiMessageParam => ({ role: m.role, content: m.content.slice(0, 4000) || '…' })),
+      // Images attached to earlier messages are not sent again; a note says they were there.
+      ...history.map((m): AiMessageParam => ({
+        role: m.role,
+        content: `${m.content.slice(0, 4000)}${m.images.length ? `\n[${m.images.length} reference image(s) were attached to this message]` : ''}`.trim() || '…',
+      })),
       {
         role: 'user',
-        content: [{ type: 'text', text: chatStateText(doc, serverMeasurer, readArticle(banner)) }, await previewImage(doc, deps), { type: 'text', text: body.message }],
+        content: [
+          { type: 'text', text: chatStateText(doc, serverMeasurer, readArticle(banner)) },
+          await previewImage(doc, deps),
+          ...(attachments.length
+            ? [
+                {
+                  type: 'text' as const,
+                  text: `The user attached ${attachments.length} reference image(s) below. They are references to follow (a layout, an illustration, colours, a style), not part of the banner; the tool has no way to place them on the banner.`,
+                },
+                ...attachments,
+              ]
+            : []),
+          { type: 'text', text: body.message || 'Use the attached image(s) as a reference for this banner.' },
+        ],
       },
     ];
 

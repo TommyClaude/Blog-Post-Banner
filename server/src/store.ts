@@ -1,6 +1,6 @@
 // Queries for styles, banners, their variants and chat history.
 import type { ArticleDto, BannerDetailDto, ContentColorDto, ProviderId, BannerSummaryDto, ChatMessageDto, StyleDto, VariantDto, VariantMetaDto, VariantOrigin } from '../../shared/api';
-import { BannerDoc, StyleConfig } from '../../shared/schema';
+import { BannerDoc, fileUrl, StyleConfig } from '../../shared/schema';
 import { now, type Db } from './db';
 import { notFound } from './http';
 import type { Settings } from './settings';
@@ -191,14 +191,14 @@ export function getVariant(db: Db, id: number): (VariantDto & { paletteIndex: nu
 
 export function listChat(db: Db, bannerId: number): ChatMessageDto[] {
   return db
-    .all<{ id: number; role: 'user' | 'assistant'; content: string; actions: string; created_at: string }>('SELECT * FROM chat_messages WHERE banner_id = ? ORDER BY id', bannerId)
-    .map((r) => ({ id: r.id, role: r.role, content: r.content, actions: JSON.parse(r.actions) as string[], createdAt: r.created_at }));
+    .all<{ id: number; role: 'user' | 'assistant'; content: string; actions: string; images: string; created_at: string }>('SELECT * FROM chat_messages WHERE banner_id = ? ORDER BY id', bannerId)
+    .map((r) => ({ id: r.id, role: r.role, content: r.content, actions: JSON.parse(r.actions) as string[], images: (JSON.parse(r.images) as string[]).map(fileUrl), createdAt: r.created_at }));
 }
 
-export function addChatMessage(db: Db, bannerId: number, role: 'user' | 'assistant', content: string, actions: string[] = []): ChatMessageDto {
+export function addChatMessage(db: Db, bannerId: number, role: 'user' | 'assistant', content: string, actions: string[] = [], images: string[] = []): ChatMessageDto {
   const t = now();
-  const { id } = db.run('INSERT INTO chat_messages (banner_id, role, content, actions, created_at) VALUES (?, ?, ?, ?, ?)', bannerId, role, content, JSON.stringify(actions), t);
-  return { id, role, content, actions, createdAt: t };
+  const { id } = db.run('INSERT INTO chat_messages (banner_id, role, content, actions, images, created_at) VALUES (?, ?, ?, ?, ?, ?)', bannerId, role, content, JSON.stringify(actions), JSON.stringify(images), t);
+  return { id, role, content, actions, images: images.map(fileUrl), createdAt: t };
 }
 
 export function getBannerDetail(db: Db, id: number, userId: number | null): BannerDetailDto {

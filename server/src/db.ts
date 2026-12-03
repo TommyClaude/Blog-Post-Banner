@@ -142,6 +142,10 @@ export const MIGRATIONS: string[] = [
       ELSE 'anthropic' END
     WHERE origin = 'auto';
   `,
+  // Reference images a user attached to a chat message (file ids, as JSON).
+  `
+  ALTER TABLE chat_messages ADD COLUMN images TEXT NOT NULL DEFAULT '[]';
+  `,
 ];
 
 export class Db {
