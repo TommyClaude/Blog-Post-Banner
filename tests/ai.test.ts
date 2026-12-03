@@ -219,6 +219,8 @@ describe('manual mode', () => {
     const stored = await reload(banner.id);
     expect(stored.variantCount).toBe(1);
     expect(stored.variants[0].doc).toEqual(last);
+    // Each change carries the variant's new save time, which the editor uses to refresh thumbnails.
+    expect(docs[1].type === 'doc' ? docs[1].updatedAt : null).toBe(stored.variants[0].updatedAt);
     expect(stored.chat.map((m) => m.role)).toEqual(['user', 'assistant']);
 
     // First request: style pack, then the banner state with a picture, then the user's words.

@@ -153,8 +153,8 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
             doc = outcome.doc;
             actions.push(outcome.action);
             const illustration = doc.elements.find((e) => e.type === 'svg' && e.role === 'illustration');
-            saveVariantDoc(db, bannerId, variant.id, doc, illustration?.type === 'svg' ? (illustration.concept ?? null) : null);
-            sse.send({ type: 'doc', doc, action: outcome.action });
+            const updatedAt = saveVariantDoc(db, bannerId, variant.id, doc, illustration?.type === 'svg' ? (illustration.concept ?? null) : null);
+            sse.send({ type: 'doc', doc, action: outcome.action, updatedAt });
             content = outcome.preview ? [{ type: 'text', text: outcome.report }, await previewImage(doc, deps)] : outcome.report;
           }
         } catch (err) {

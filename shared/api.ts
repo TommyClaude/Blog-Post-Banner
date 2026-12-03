@@ -121,7 +121,8 @@ export type ChatEvent =
   | { type: 'text'; delta: string }
   /** The reply streamed so far must be replaced by `text` (a request had to be issued again). */
   | { type: 'replace'; text: string }
-  | { type: 'doc'; doc: BannerDoc; action: string }
+  /** The banner after one change; `updatedAt` is the variant's new save time. */
+  | { type: 'doc'; doc: BannerDoc; action: string; updatedAt: string }
   | { type: 'message'; message: ChatMessageDto; userMessage: ChatMessageDto }
   | { type: 'error'; message: string }
   | { type: 'done' };

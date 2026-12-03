@@ -12,6 +12,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The client imports the shared banner model from ../shared.
+    fs: { allow: ['..'] },
     // The API server also serves the font files, so both prefixes go to it.
     proxy: {
       '/api': { target: apiTarget, changeOrigin: false },

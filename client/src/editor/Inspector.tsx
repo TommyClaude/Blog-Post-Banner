@@ -1,0 +1,442 @@
+// Properties of the selected element, or of the banner when nothing is selected.
+import { ArrowDown, ArrowUp, BringToFront, Copy, Eye, EyeOff, Lock, LockOpen, SendToBack, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Upload } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { applyPalette, matchPalette, replaceSvgColor, svgColors } from '../../../shared/doc';
+import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
+import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
+import { api, errorMessage } from '../api';
+import { Button, ColorInput, cx, Field, IconButton, NumberInput, Segmented, toast } from '../components/ui';
+import { loadFamily } from '../lib/assets';
+import { elementLabel, useEditor, useEditorStore } from './store';
+
+const ROLE_LABELS: Record<Role, string> = {
+  logo: 'Logo',
+  title: 'Tiêu đề',
+  badge: 'Category badge',
+  illustration: 'Hình minh họa',
+  mark: 'Logo phụ (Woo…)',
+};
+
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="insp-section">
+      {title && <h4>{title}</h4>}
+      {children}
+    </section>
+  );
+}
+
+export function Grid({ children }: { children: ReactNode }) {
+  return <div className="insp-grid">{children}</div>;
+}
+
+/** Colours that are likely to be wanted next: the banner's own, plus white and near-black. */
+function useSwatches(): string[] {
+  const doc = useEditor((s) => s.doc);
+  const colors = [doc.background];
+  for (const el of doc.elements) {
+    if (el.type === 'text') colors.push(el.color);
+    if (el.type === 'badge') colors.push(el.fill, el.color);
+  }
+  colors.push('#ffffff', '#111827');
+  return [...new Set(colors.map((c) => c.toLowerCase()))].slice(0, 8);
+}
+
+function AssetPicker({ assets, current, onPick }: { assets: StyleAsset[]; current?: string; onPick(asset: StyleAsset): void }) {
+  if (assets.length === 0) return null;
+  return (
+    <div className="asset-grid">
+      {assets.map((asset) => (
+        <button key={asset.key} type="button" className={cx('asset-tile', asset.key === current && 'is-active')} title={asset.name} onClick={() => onPick(asset)}>
+          <img src={fileUrl(asset.fileId)} alt={asset.name} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function FontFields({ el }: { el: TextElement | BadgeElement }) {
+  const patch = useEditorStore().getState().patch;
+  return (
+    <>
+      <Field label="Font">
+        <select
+          className="input"
+          value={el.fontFamily}
+          onChange={(e) => {
+            void loadFamily(e.target.value);
+            patch(el.id, { fontFamily: e.target.value });
+          }}
+        >
+          {FONT_FAMILIES.map((f) => (
+            <option key={f.family} value={f.family}>
+              {f.family}
+              {f.vietnamese ? '' : ' (không có dấu tiếng Việt)'}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Độ đậm">
+        <select className="input" value={el.fontWeight} onChange={(e) => patch(el.id, { fontWeight: Number(e.target.value) })}>
+          {FONT_WEIGHTS.map((w) => (
+            <option key={w} value={w}>
+              {WEIGHT_LABELS[w]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Grid>
+        <Field label="Cỡ chữ">
+          <NumberInput value={el.fontSize} min={6} max={400} onChange={(v) => patch(el.id, { fontSize: v }, `size:${el.id}`)} />
+        </Field>
+        <Field label="Giãn chữ">
+          <NumberInput value={el.letterSpacing} min={-10} max={50} step={0.25} onChange={(v) => patch(el.id, { letterSpacing: v }, `ls:${el.id}`)} />
+        </Field>
+      </Grid>
+    </>
+  );
+}
+
+function TextFields({ el }: { el: TextElement }) {
+  const patch = useEditorStore().getState().patch;
+  const swatches = useSwatches();
+  return (
+    <>
+      <Section title="Nội dung">
+        <textarea className="input" rows={3} value={el.text} onChange={(e) => patch(el.id, { text: e.target.value }, `text:${el.id}`)} />
+        <span className="field-hint">Mỗi lần xuống dòng là một dòng trên banner. Nhấp đúp vào chữ trên banner để sửa trực tiếp.</span>
+      </Section>
+      <Section title="Kiểu chữ">
+        <FontFields el={el} />
+        <Grid>
+          <Field label="Giãn dòng">
+            <NumberInput value={el.lineHeight} min={0.7} max={3} step={0.05} onChange={(v) => patch(el.id, { lineHeight: v }, `lh:${el.id}`)} />
+          </Field>
+          <Field label="Canh lề">
+            <Segmented
+              value={el.align}
+              onChange={(align) => patch(el.id, { align })}
+              options={[
+                { value: 'left', label: <TextAlignStart size={15} />, title: 'Canh trái' },
+                { value: 'center', label: <TextAlignCenter size={15} />, title: 'Canh giữa' },
+                { value: 'right', label: <TextAlignEnd size={15} />, title: 'Canh phải' },
+              ]}
+            />
+          </Field>
+        </Grid>
+        <label className="check">
+          <input type="checkbox" checked={Boolean(el.uppercase)} onChange={(e) => patch(el.id, { uppercase: e.target.checked })} />
+          <span>Viết hoa toàn bộ</span>
+        </label>
+        <Field label="Màu chữ">
+          <ColorInput value={el.color} swatches={swatches} onChange={(color) => patch(el.id, { color }, `color:${el.id}`)} />
+        </Field>
+      </Section>
+    </>
+  );
+}
+
+function BadgeFields({ el }: { el: BadgeElement }) {
+  const patch = useEditorStore().getState().patch;
+  const styleCategories = useEditor((s) => s.style.categories);
+  // The style editor can hold a category row that is still being typed; it has no label to offer yet.
+  const categories = styleCategories.filter((c) => c.label.trim());
+  const swatches = useSwatches();
+  return (
+    <>
+      <Section title="Nội dung">
+        <input className="input" value={el.text} maxLength={120} onChange={(e) => patch(el.id, { text: e.target.value }, `text:${el.id}`)} />
+        {categories.length > 0 && (
+          <div className="chips">
+            {categories.map((c, index) => (
+              <button key={index} type="button" className={cx('chip', c.label === el.text && 'is-active')} title={c.hint} onClick={() => patch(el.id, { text: c.label })}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </Section>
+      <Section title="Kiểu chữ">
+        <FontFields el={el} />
+        <label className="check">
+          <input type="checkbox" checked={Boolean(el.uppercase)} onChange={(e) => patch(el.id, { uppercase: e.target.checked })} />
+          <span>Viết hoa toàn bộ</span>
+        </label>
+        <Field label="Màu chữ">
+          <ColorInput value={el.color} swatches={swatches} onChange={(color) => patch(el.id, { color }, `color:${el.id}`)} />
+        </Field>
+      </Section>
+      <Section title="Khung badge">
+        <Field label="Màu nền badge">
+          <ColorInput value={el.fill} swatches={swatches} onChange={(fill) => patch(el.id, { fill }, `fill:${el.id}`)} />
+        </Field>
+        <Grid>
+          <Field label="Bo góc">
+            <NumberInput value={el.radius} min={0} max={500} onChange={(v) => patch(el.id, { radius: v }, `radius:${el.id}`)} />
+          </Field>
+          <Field label="Đệm ngang">
+            <NumberInput value={el.paddingX} min={0} max={400} onChange={(v) => patch(el.id, { paddingX: v }, `px:${el.id}`)} />
+          </Field>
+          <Field label="Đệm trên">
+            <NumberInput value={el.paddingTop} min={0} max={400} step={0.5} onChange={(v) => patch(el.id, { paddingTop: v }, `pt:${el.id}`)} />
+          </Field>
+          <Field label="Đệm dưới">
+            <NumberInput value={el.paddingBottom} min={0} max={400} step={0.5} onChange={(v) => patch(el.id, { paddingBottom: v }, `pb:${el.id}`)} />
+          </Field>
+        </Grid>
+      </Section>
+    </>
+  );
+}
+
+function ImageFields({ el }: { el: ImageElement }) {
+  const store = useEditorStore();
+  const assets = useEditor((s) => s.style.assets);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  // A logo is swapped for another logo, a mark for another mark; other pictures can become anything.
+  const kind = el.role === 'logo' ? 'logo' : el.role === 'mark' ? 'mark' : null;
+  const choices = assets.filter((a) => (kind ? a.kind === kind : true));
+
+  const pickAsset = (asset: StyleAsset) => {
+    // A logo variant goes to its own place; any other picture keeps its position and width.
+    const box = el.role === 'logo' && asset.box ? asset.box : { x: el.x, y: el.y, w: el.w, h: Math.round(((el.w * asset.height) / asset.width) * 100) / 100 };
+    store.getState().patch(el.id, { ...box, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
+  };
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    try {
+      // Pictures of a style's template are style files: they outlive the administrator who uploaded them.
+      const uploaded = await api.upload(file, store.getState().templateMode ? 'style' : 'upload');
+      const h = Math.round(((el.w * uploaded.height) / uploaded.width) * 100) / 100;
+      store.getState().patch(el.id, { src: uploaded.url, h, assetKey: undefined, name: uploaded.name.slice(0, 80) });
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <Section title={kind === 'logo' ? 'Đổi logo' : kind === 'mark' ? 'Đổi logo phụ' : 'Ảnh'}>
+      <AssetPicker assets={choices} current={el.assetKey} onPick={pickAsset} />
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void upload(file);
+        }}
+      />
+      <Button size="sm" icon={<Upload size={14} />} busy={uploading} onClick={() => fileInput.current?.click()}>
+        Tải ảnh khác lên
+      </Button>
+    </Section>
+  );
+}
+
+function SvgFields({ el }: { el: SvgElement }) {
+  const patch = useEditorStore().getState().patch;
+  const colors = svgColors(el.svg).slice(0, 14);
+  return (
+    <>
+      {el.concept && (
+        <Section title="Ý tưởng">
+          <p className="insp-text">{el.concept}</p>
+        </Section>
+      )}
+      <Section title="Màu trong hình">
+        {colors.length === 0 && <p className="insp-text">Hình này không có màu nào chỉnh được.</p>}
+        <div className="svg-colors">
+          {colors.map((color, i) => (
+            // The position is the key: the row stays in place while its colour is being changed.
+            <ColorInput key={i} value={color} onChange={(next) => next.length === 7 && next !== color && patch(el.id, { svg: replaceSvgColor(el.svg, color, next) }, `svg:${el.id}:${i}`)} />
+          ))}
+        </div>
+        <span className="field-hint">Muốn đổi nội dung hình, hãy nhờ AI vẽ lại trong tab “Chat với AI”.</span>
+      </Section>
+    </>
+  );
+}
+
+function ShapeFields({ el }: { el: ShapeElement }) {
+  const patch = useEditorStore().getState().patch;
+  const swatches = useSwatches();
+  return (
+    <Section title="Hình khối">
+      <Field label="Kiểu">
+        <Segmented
+          value={el.shape}
+          onChange={(shape) => patch(el.id, { shape })}
+          options={[
+            { value: 'rect', label: 'Chữ nhật' },
+            { value: 'ellipse', label: 'Elip' },
+          ]}
+        />
+      </Field>
+      <Field label="Màu">
+        <ColorInput value={el.fill} swatches={swatches} onChange={(fill) => patch(el.id, { fill }, `fill:${el.id}`)} />
+      </Field>
+      {el.shape === 'rect' && (
+        <Field label="Bo góc">
+          <NumberInput value={el.radius ?? 0} min={0} max={2000} onChange={(v) => patch(el.id, { radius: v }, `radius:${el.id}`)} />
+        </Field>
+      )}
+    </Section>
+  );
+}
+
+function Geometry({ el }: { el: BannerElement }) {
+  const patch = useEditorStore().getState().patch;
+  const keepsRatio = el.type === 'image' || el.type === 'svg';
+  const setSize = (side: 'w' | 'h', value: number) => {
+    if (el.type === 'text' || el.type === 'badge') return;
+    if (!keepsRatio || el.w <= 0 || el.h <= 0) return patch(el.id, { [side]: value }, `${side}:${el.id}`);
+    const ratio = el.w / el.h;
+    const size = side === 'w' ? { w: value, h: Math.round((value / ratio) * 100) / 100 } : { h: value, w: Math.round(value * ratio * 100) / 100 };
+    patch(el.id, size, `size:${el.id}`);
+  };
+  return (
+    <Section title="Vị trí và kích thước">
+      <Grid>
+        <Field label="X">
+          <NumberInput value={el.x} onChange={(v) => patch(el.id, { x: v }, `x:${el.id}`)} />
+        </Field>
+        <Field label="Y">
+          <NumberInput value={el.y} onChange={(v) => patch(el.id, { y: v }, `y:${el.id}`)} />
+        </Field>
+        {el.type === 'text' && (
+          <Field label="Rộng tối đa">
+            <NumberInput value={el.w} min={40} max={8000} onChange={(v) => patch(el.id, { w: v }, `w:${el.id}`)} />
+          </Field>
+        )}
+        {el.type !== 'text' && el.type !== 'badge' && (
+          <>
+            <Field label="Rộng">
+              <NumberInput value={el.w} min={1} max={8000} onChange={(v) => setSize('w', v)} />
+            </Field>
+            <Field label="Cao">
+              <NumberInput value={el.h} min={1} max={8000} onChange={(v) => setSize('h', v)} />
+            </Field>
+          </>
+        )}
+        <Field label="Độ đậm nhạt (%)">
+          <NumberInput value={Math.round((el.opacity ?? 1) * 100)} min={0} max={100} step={5} digits={0} onChange={(v) => patch(el.id, { opacity: v >= 100 ? undefined : v / 100 }, `op:${el.id}`)} />
+        </Field>
+      </Grid>
+    </Section>
+  );
+}
+
+function ElementInspector({ el }: { el: BannerElement }) {
+  const store = useEditorStore();
+  const templateMode = useEditor((s) => s.templateMode);
+  const actions = store.getState();
+  return (
+    <div className="inspector">
+      <div className="insp-head">
+        <strong title={elementLabel(el)}>{elementLabel(el)}</strong>
+        <div className="insp-actions">
+          <IconButton label="Nhân đôi (Ctrl+D)" onClick={() => actions.duplicate(el.id)}>
+            <Copy size={15} />
+          </IconButton>
+          <IconButton label="Đưa lên trên cùng" onClick={() => actions.reorder(el.id, 'front')}>
+            <BringToFront size={15} />
+          </IconButton>
+          <IconButton label="Lên một lớp" onClick={() => actions.reorder(el.id, 'forward')}>
+            <ArrowUp size={15} />
+          </IconButton>
+          <IconButton label="Xuống một lớp" onClick={() => actions.reorder(el.id, 'backward')}>
+            <ArrowDown size={15} />
+          </IconButton>
+          <IconButton label="Đưa xuống dưới cùng" onClick={() => actions.reorder(el.id, 'back')}>
+            <SendToBack size={15} />
+          </IconButton>
+          <IconButton label={el.locked ? 'Mở khóa' : 'Khóa vị trí'} active={Boolean(el.locked)} onClick={() => actions.patch(el.id, { locked: el.locked ? undefined : true })}>
+            {el.locked ? <Lock size={15} /> : <LockOpen size={15} />}
+          </IconButton>
+          <IconButton label={el.hidden ? 'Hiện' : 'Ẩn'} active={Boolean(el.hidden)} onClick={() => actions.patch(el.id, { hidden: el.hidden ? undefined : true })}>
+            {el.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+          </IconButton>
+          <IconButton label="Xóa (Delete)" className="is-danger" onClick={() => actions.remove(el.id)}>
+            <Trash2 size={15} />
+          </IconButton>
+        </div>
+      </div>
+      {el.type === 'text' && <TextFields el={el} />}
+      {el.type === 'badge' && <BadgeFields el={el} />}
+      {el.type === 'image' && <ImageFields el={el} />}
+      {el.type === 'svg' && <SvgFields el={el} />}
+      {el.type === 'shape' && <ShapeFields el={el} />}
+      <Geometry el={el} />
+      {templateMode && (
+        <Section title="Vai trò trong style">
+          <select className="input" value={el.role ?? ''} onChange={(e) => actions.patch(el.id, { role: e.target.value || undefined })}>
+            <option value="">Không có</option>
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {ROLE_LABELS[role]}
+              </option>
+            ))}
+          </select>
+          <span className="field-hint">AI và bảng màu dựa vào vai trò để biết đâu là tiêu đề, badge, logo.</span>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function BannerInspector() {
+  const store = useEditorStore();
+  const doc = useEditor((s) => s.doc);
+  const palettes = useEditor((s) => s.style.palettes);
+  const showGuides = useEditor((s) => s.showGuides);
+  const current = matchPalette(doc, palettes);
+  return (
+    <div className="inspector">
+      <div className="insp-head">
+        <strong>Banner</strong>
+        <span className="insp-meta">
+          {doc.width} × {doc.height}px
+        </span>
+      </div>
+      <Section title="Bảng màu của style">
+        <div className="palette-grid">
+          {palettes.map((p, i) => (
+            <button
+              key={i}
+              type="button"
+              className={cx('palette-chip', i === current && 'is-active')}
+              style={{ background: p.background }}
+              title={p.name ?? p.background}
+              aria-label={`Bảng màu ${i + 1}`}
+              onClick={() => store.getState().change((d) => applyPalette(d, p))}
+            >
+              <span style={{ background: p.badgeFill }} />
+            </button>
+          ))}
+        </div>
+        <span className="field-hint">Đổi một lần cả màu nền, tiêu đề và badge.</span>
+      </Section>
+      <Section title="Màu nền">
+        <ColorInput value={doc.background} onChange={(background) => store.getState().change((d) => ({ ...d, background }), 'background')} />
+      </Section>
+      <Section>
+        <label className="check">
+          <input type="checkbox" checked={showGuides} onChange={(e) => store.getState().setShowGuides(e.target.checked)} />
+          <span>Luôn hiện khung căn lề và vùng hình minh họa</span>
+        </label>
+        <p className="insp-text">Nhấp vào một phần tử trên banner để chỉnh, nhấp đúp vào chữ để sửa trực tiếp. Khi kéo, khung căn lề hiện ra và phần tử bắt dính vào các cạnh; giữ Alt để tắt bắt dính.</p>
+      </Section>
+    </div>
+  );
+}
+
+export function Inspector() {
+  const selected = useEditor((s) => s.doc.elements.find((e) => e.id === s.selectedId) ?? null);
+  return selected ? <ElementInspector key={selected.id} el={selected} /> : <BannerInspector />;
+}
