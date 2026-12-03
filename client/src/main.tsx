@@ -14,6 +14,8 @@ import { EditorPage } from './pages/EditorPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
 import './styles.css';
+// Sets the theme on <html> as soon as the module loads, before anything is painted.
+import './theme';
 
 // The interface is set in Be Vietnam Pro, from the same font files the banners use (served by the API server).
 for (const weight of [400, 500, 600, 700]) void loadFont('Be Vietnam Pro', weight);

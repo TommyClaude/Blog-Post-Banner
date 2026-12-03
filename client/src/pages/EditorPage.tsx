@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
-import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, toast } from '../components/ui';
+import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, ThemeToggle, toast } from '../components/ui';
 import { AutoPanel, ChatPanel, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
 import { Autosaver, type SaveState } from '../editor/autosave';
 import { Inspector } from '../editor/Inspector';
@@ -369,6 +369,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
           <Redo2 size={17} />
         </IconButton>
         <SaveBadge state={saveState} onRetry={() => void saver.flush()} />
+        <ThemeToggle />
         <div className="menu-anchor">
           <Button variant="primary" icon={<Download size={16} />} busy={exporting} onClick={() => setExportOpen(!exportOpen)}>
             Xuất ảnh <ChevronDown size={14} />

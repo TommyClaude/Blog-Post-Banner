@@ -1,8 +1,9 @@
 // Small building blocks used across the pages: buttons, form fields, dialogs, toasts.
-import { LoaderCircle, X } from 'lucide-react';
+import { LoaderCircle, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { normalizeHex } from '../../../shared/doc';
+import { useTheme } from '../theme';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
@@ -39,6 +40,17 @@ export function IconButton({ label, active, className, children, type, ...rest }
     <button type={type ?? 'button'} className={cx('icon-btn', active && 'is-active', className)} title={label} aria-label={label} {...rest}>
       {children}
     </button>
+  );
+}
+
+/** Switches between the light and the dark theme. */
+export function ThemeToggle() {
+  const theme = useTheme((s) => s.theme);
+  const toggle = useTheme((s) => s.toggle);
+  return (
+    <IconButton label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'} className="theme-toggle" onClick={toggle}>
+      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+    </IconButton>
   );
 }
 

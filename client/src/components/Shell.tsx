@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
-import { Button, ErrorNote, Field, Modal, toast } from './ui';
+import { Button, ErrorNote, Field, Modal, ThemeToggle, toast } from './ui';
 
 function PasswordDialog({ onClose }: { onClose(): void }) {
   const [current, setCurrent] = useState('');
@@ -100,6 +100,7 @@ export function Shell() {
             </>
           )}
         </nav>
+        <ThemeToggle />
         <div className="menu-anchor" ref={menuRef}>
           <button type="button" className="account" onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen}>
             <span className="avatar">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>

@@ -10,6 +10,7 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 - **Màu nền theo nội dung**: ở chế độ tự động, AI nhận ra màu thương hiệu của chủ đề bài viết (ví dụ tím WooCommerce và xanh lá Shopify cho bài "Migrate from Shopify to WooCommerce") rồi lấy làm màu nền; các màu còn lại hiện ở cột "Thuộc tính" để đổi bằng một cú nhấp.
 - **Mẫu từ nhiều model**: ngoài mẫu Claude vẽ, mỗi lần tạo có thể thêm một mẫu với hình của ChatGPT (OpenAI) và một mẫu với hình của Gemini; mỗi mẫu có màu nền riêng hợp với nội dung, và bạn chọn mẫu ưng nhất ở dải "Các mẫu".
 - **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
+- **Giao diện sáng và tối**: nút mặt trăng / mặt trời ở góc trên bên phải chuyển giữa hai chế độ; lựa chọn được nhớ trên trình duyệt, lần đầu theo cài đặt của hệ điều hành.
 - **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập khóa API của các nhà cung cấp AI và xem chi phí đã dùng.
 
 ## Chạy trên máy của bạn
