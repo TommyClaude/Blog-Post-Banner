@@ -1,5 +1,5 @@
 // Frame of the pages outside the editor: the top navigation and the account menu.
-import { ChevronDown, Images, KeyRound, LogOut, Palette, Sparkles, Users } from 'lucide-react';
+import { BadgeCheck, ChevronDown, Images, KeyRound, LogOut, Palette, Sparkles, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api, errorMessage } from '../api';
@@ -94,6 +94,9 @@ export function Shell() {
               </NavLink>
               <NavLink to="/admin/styles">
                 <Palette size={16} /> {t('Style')}
+              </NavLink>
+              <NavLink to="/admin/logos">
+                <BadgeCheck size={16} /> {t('Logo thương hiệu')}
               </NavLink>
               <NavLink to="/admin/ai">
                 <Sparkles size={16} /> {t('Cài đặt AI')}

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AdminBannerDto, AdminUserDto, AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import type { AdminBannerDto, AdminUserDto, AiSettingsDto, BrandLookupDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { testImageKey } from '../ai/images';
 import { monthStart, PROVIDER_IDS, PROVIDERS } from '../settings';
+import { addBrandLogo, deleteBrandLogo, findBrandLogo, listBrandLogos } from '../brands';
+import { fileUrl } from '../../../shared/schema';
 import { destroyUserSessions, hashPassword, requireAdmin, toUserDto, type UserRow } from '../auth';
 import type { Deps } from '../app';
 import { now, type Db } from '../db';
@@ -62,6 +64,12 @@ const UpdateProvider = z.strictObject({
 });
 
 const ProviderParam = z.enum(['anthropic', 'openai', 'gemini']);
+
+const NewLogo = z.strictObject({
+  name: z.string().trim().min(1, 'Tên không được để trống').max(60),
+  aliases: z.array(z.string().max(60)).max(10).default([]),
+  fileId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+});
 
 interface UsageRow {
   provider: ProviderId;
@@ -194,6 +202,32 @@ export function adminRoutes(deps: Deps): Router {
     const user = getUser(db, id);
     const banners: AdminBannerDto[] = listBanners(db, id).map((b) => ({ ...b, variants: listVariantMeta(db, b.id) }));
     res.json({ user: toAdminUser(user), banners });
+  });
+
+  // -- Brand logos the AI places on banners
+
+  router.get('/logos', (_req, res) => {
+    res.json({ logos: listBrandLogos(db) });
+  });
+
+  router.post('/logos', (req, res) => {
+    const body = parse(NewLogo, req.body);
+    const file = files.row(body.fileId);
+    if (!file || file.purpose !== 'style') throw badRequest('Hãy tải file logo lên trước');
+    res.status(201).json({ logo: addBrandLogo(db, { name: body.name, aliases: [...new Set(body.aliases.map((a) => a.trim()).filter(Boolean))], fileId: body.fileId }) });
+  });
+
+  router.delete('/logos/:id', (req, res) => {
+    deleteBrandLogo(db, files, idParam(req));
+    res.json({ ok: true });
+  });
+
+  // What the AI would find for a brand name, so an administrator can check before adding a logo.
+  router.get('/logos/lookup', (req, res) => {
+    const name = typeof req.query.name === 'string' ? req.query.name.slice(0, 80) : '';
+    const found = findBrandLogo(db, files, name);
+    const result: BrandLookupDto | null = found ? { name: found.name, source: found.source, url: fileUrl(found.asset.fileId) } : null;
+    res.json({ result });
   });
 
   // -- AI providers: keys, models, prices, budgets and what has been spent

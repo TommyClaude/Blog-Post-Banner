@@ -1,5 +1,27 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const ADMIN: Record<string, string> = {
+  'Logo thương hiệu': 'Brand logos',
+  'Khi bài viết nhắc tới một thương hiệu, AI đặt logo của thương hiệu đó lên banner. AI dùng logo trong thư viện này trước; nếu chưa có, AI dùng biểu tượng tự tạo từ Simple Icons.':
+    'When an article is about a brand, the AI puts that brand’s logo on the banner. It uses the logos in this library first; when a brand is not here, it uses an icon made from Simple Icons.',
+  'Thêm logo chính thức': 'Add an official logo',
+  'AI sẽ dùng logo nào?': 'Which logo will the AI use?',
+  'Hãy chọn file logo.': 'Choose a logo file.',
+  'Hãy nhập tên thương hiệu.': 'Enter the brand name.',
+  'Đã thêm logo {name}.': 'Added the {name} logo.',
+  'Chọn file logo (SVG hoặc PNG nền trong suốt)': 'Choose a logo file (SVG, or PNG with a transparent background)',
+  'Tên thương hiệu': 'Brand name',
+  'Tên khác': 'Other names',
+  'Các cách gọi khác của thương hiệu trong bài viết, cách nhau bằng dấu phẩy. Ví dụ: Shopify Plus, Shopify POS.': 'Other names articles use for the brand, separated by commas. For example: Shopify Plus, Shopify POS.',
+  'Thêm logo': 'Add logo',
+  'Thử tìm một thương hiệu, ví dụ Stripe': 'Try a brand, e.g. Stripe',
+  'Tìm': 'Look up',
+  'Logo trong thư viện': 'Logo from the library',
+  'Biểu tượng tự tạo từ Simple Icons (chưa có trong thư viện)': 'Icon made from Simple Icons (not in the library yet)',
+  'Không tìm thấy logo cho thương hiệu này. Hãy thêm vào thư viện.': 'No logo found for this brand. Add it to the library.',
+  'Xóa logo?': 'Delete this logo?',
+  'Logo {name} sẽ bị xóa khỏi thư viện. Banner đã dùng logo này không bị ảnh hưởng.': 'The {name} logo will be removed from the library. Banners that already use it are not affected.',
+  'Xóa logo': 'Delete logo',
+  'Thư viện chưa có logo nào.': 'The library has no logos yet.',
   'Model thứ 2 để so sánh': 'Second model to compare',
   'Khi chọn, tab “Tự động” có thêm lựa chọn tạo một mẫu bằng model này bên cạnh model chính, để so sánh kết quả. Mỗi mẫu tính chi phí riêng.':
     'When set, the Auto tab offers to make a variant with this model next to the main one, so you can compare the results. Each variant is billed on its own.',

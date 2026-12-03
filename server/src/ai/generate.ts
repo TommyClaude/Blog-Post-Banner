@@ -22,6 +22,7 @@ import { generatePicture, placePicture } from './artworks';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
 import type { ProviderId, StyleDto } from '../../../shared/api';
+import { brandsCoveredBy, detectBrands, findBrandLogo } from '../brands';
 import { PROVIDERS } from '../settings';
 
 export const GenerateBody = z.strictObject({
@@ -51,7 +52,9 @@ const AutoOutput = z.object({
   content_colours: z.array(z.object({ hex: z.string(), name: z.string() })).optional(),
   background: z.string().optional(),
   concept: z.string(),
-  mark: z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() }),
+  marks: z.array(z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() })).optional(),
+  /** The single mark of earlier answers. */
+  mark: z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() }).optional(),
   svg: z.string().min(20),
 });
 
@@ -128,7 +131,7 @@ export async function askDesigner<T>(
         max_tokens: 32000,
         system: [{ type: 'text', text: AUTO_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: [...pack, { type: 'text', text: request }] }],
-        output_config: { format: { type: 'json_schema', schema: autoOutputSchema(input.style.config) } },
+        output_config: { format: { type: 'json_schema', schema: autoOutputSchema(input.style.config, (input.request.brandLogos ?? []).map((b) => b.key)) } },
       },
       input.signal,
       input.model,
@@ -214,6 +217,11 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     const fixedBackground = body.keepPalette ? current.doc.background : null;
     const used = usedBackgrounds(db, bannerId);
 
+    // The logos of the brands the article names, so the model can show the real ones next to the artwork.
+    const brands = detectBrands(db, article, brandsCoveredBy(config))
+      .map((name) => findBrandLogo(db, deps.files, name))
+      .filter((b): b is NonNullable<typeof b> => b !== null);
+    const markConfig = { ...config, assets: [...config.assets, ...brands.map((b) => b.asset)] };
     const request: AutoRequest = {
       article,
       fixedBackground,
@@ -222,6 +230,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
       titleColor,
       badgeFill: badge?.type === 'badge' ? badge.fill : null,
       badgeText: badge?.type === 'badge' ? badge.color : null,
+      brandLogos: brands.map((b) => ({ key: b.asset.key, description: b.asset.description, width: b.asset.width, height: b.asset.height })),
       previousConcepts: previousConcepts(db, bannerId),
       fixedText: keepText && title?.type === 'text' ? { titleLines: title.text.split('\n'), category: badge?.type === 'badge' ? badge.text : null } : null,
     };
@@ -237,10 +246,10 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
       }
       const doc = composeVariant(
         base,
-        config,
+        markConfig,
         {
           ...(keepText ? {} : { titleLines: output.title_lines, category: output.category.trim().slice(0, 120) || undefined }),
-          art: { svg: output.svg, concept: output.concept, mark: output.mark },
+          art: { svg: output.svg, concept: output.concept, marks: output.marks ?? (output.mark ? [output.mark] : []) },
         },
         serverMeasurer,
       );

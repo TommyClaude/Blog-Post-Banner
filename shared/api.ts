@@ -111,6 +111,25 @@ export interface FileDto {
   height: number;
 }
 
+/** An official brand logo in the library the AI draws on. */
+export interface BrandLogoDto {
+  id: number;
+  name: string;
+  /** Other names the brand goes by in articles. */
+  aliases: string[];
+  url: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+/** What a lookup of a brand finds: the library's logo, a tile drawn from Simple Icons, or nothing. */
+export interface BrandLookupDto {
+  name: string;
+  source: 'library' | 'simple-icons';
+  url: string;
+}
+
 export interface ArtProviderDto {
   id: ProviderId;
   label: string;

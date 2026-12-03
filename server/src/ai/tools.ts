@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { newElementId } from '../../../shared/doc';
 import { FONT_WEIGHTS, nearestWeight } from '../../../shared/fonts';
-import { BannerDoc, fileUrl, type BannerElement, type StyleConfig } from '../../../shared/schema';
+import { BannerDoc, fileUrl, type BannerElement, type StyleAsset, type StyleConfig } from '../../../shared/schema';
 import { elementBox, layoutText, type TextMeasurer } from '../../../shared/text';
 import { SvgError } from '../svg';
 import type { AiTool } from './client';
@@ -14,8 +14,11 @@ import { placeArtwork } from './compose';
 export class ToolError extends Error {}
 
 export interface ToolContext {
+  /** The style; brand logos the model looks up are added to its assets for the rest of the turn. */
   config: StyleConfig;
   m: TextMeasurer;
+  /** Finds the logo of a brand by name, as an asset; null when there is none. */
+  findBrand?: (name: string) => StyleAsset | null;
 }
 
 export interface ToolOutcome {
@@ -203,36 +206,39 @@ const DrawIllustration = z.strictObject({
   keep_position: z
     .boolean()
     .describe('true when revising the current illustration, so it stays exactly where it is on the banner; false for a new composition, which the tool fits into the illustration area again.'),
-  mark: z
-    .strictObject({
-      asset: z.string().describe('Key of a mark from the style, or "none" to remove the mark.'),
-      x: z.number(),
-      y: z.number(),
-      width: z.number(),
-    })
+  marks: z
+    .array(
+      z.strictObject({
+        asset: z.string().describe('Key of a style mark or of a brand logo found with find_brand_logo.'),
+        x: z.number(),
+        y: z.number(),
+        width: z.number(),
+      }),
+    )
+    .max(3)
     .optional()
-    .describe('Where the secondary logo goes, in art-board units. Give it with every new composition. Omit it to leave the current mark element untouched.'),
+    .describe('The secondary logos painted over the artwork, in art-board units; they replace the current marks (an empty list removes them). Give them with every new composition. Omit to leave the current marks untouched.'),
 });
 
 function drawIllustration(doc: BannerDoc, input: z.infer<typeof DrawIllustration>, ctx: ToolContext): ToolOutcome {
   if (!input.svg.trimEnd().endsWith('</svg>')) throw new ToolError('The svg must be one complete <svg>…</svg> element; this one is cut off or has text after it.');
-  if (input.mark && input.mark.asset !== 'none') requireAsset(ctx.config, input.mark.asset);
+  for (const mark of input.marks ?? []) requireAsset(ctx.config, mark.asset);
   let next: BannerDoc;
   try {
-    next = placeArtwork(doc, ctx.config, { svg: input.svg, concept: input.concept, mark: input.mark }, ctx.m, { keepFrame: input.keep_position });
+    next = placeArtwork(doc, ctx.config, { svg: input.svg, concept: input.concept, marks: input.marks }, ctx.m, { keepFrame: input.keep_position });
   } catch (err) {
     if (err instanceof SvgError) throw new ToolError(`The SVG could not be used: ${err.message}`);
     throw err;
   }
   const art = next.elements.find((e) => e.role === 'illustration');
-  const mark = next.elements.find((e) => e.role === 'mark');
+  const marks = next.elements.filter((e) => e.role === 'mark');
   return {
     doc: next,
     action: input.keep_position ? 'Chỉnh hình minh họa' : 'Vẽ hình minh họa mới',
     preview: true,
     report:
       `Illustration placed: ${art ? boxReport(art, ctx.m) : 'n/a'}.` +
-      (mark ? ` Mark "${mark.type === 'image' ? mark.assetKey : mark.id}": ${boxReport(mark, ctx.m)}.` : ' No mark on the banner.') +
+      (marks.length ? marks.map((mark) => ` Mark "${mark.type === 'image' ? mark.assetKey : mark.id}": ${boxReport(mark, ctx.m)}.`).join('') : ' No mark on the banner.') +
       ' The image shows the banner as it looks now.',
   };
 }
@@ -290,6 +296,21 @@ function addImage(doc: BannerDoc, input: z.infer<typeof AddImage>, ctx: ToolCont
     assetKey: asset.key,
   };
   return { doc: { ...doc, elements: [...doc.elements, el] }, action: `Thêm ${asset.name}`, report: `Added image element "${el.id}" (${asset.key}): ${boxReport(el, ctx.m)}.` };
+}
+
+const FindBrandLogo = z.strictObject({
+  brand: z.string().min(1).max(80).describe('Name of the brand, e.g. "Shopify", "Stripe", "Elementor".'),
+});
+
+function findBrandLogo(doc: BannerDoc, input: z.infer<typeof FindBrandLogo>, ctx: ToolContext): ToolOutcome {
+  const asset = ctx.findBrand?.(input.brand) ?? null;
+  if (!asset) throw new ToolError(`No logo was found for "${input.brand}". Tell the user; an administrator can add it to the brand logo library.`);
+  if (!ctx.config.assets.some((a) => a.key === asset.key)) ctx.config = { ...ctx.config, assets: [...ctx.config.assets, asset] };
+  return {
+    doc,
+    action: '',
+    report: `Found the ${input.brand} logo as asset "${asset.key}" (${asset.width}×${asset.height}): ${asset.description} Place it with add_image, or as a mark of draw_illustration.`,
+  };
 }
 
 const AddShape = z.strictObject({
@@ -381,6 +402,14 @@ export const TOOLS: Array<ToolSpec<z.ZodType>> = [
     status: 'Đang thêm hình…',
   }),
   spec({
+    name: 'find_brand_logo',
+    description:
+      "Look up the official logo of a brand (a product, platform or company the banner is about) and make it available as an asset for add_image and for the marks of draw_illustration. Use it whenever the banner needs a brand's logo; never draw a brand logo yourself.",
+    schema: FindBrandLogo,
+    run: findBrandLogo,
+    status: 'Đang tìm logo…',
+  }),
+  spec({
     name: 'add_shape',
     description: 'Add a plain rectangle or ellipse, for example a decorative background shape.',
     schema: AddShape,
@@ -424,6 +453,8 @@ export function runTool(name: string, rawInput: unknown, doc: BannerDoc, ctx: To
   const parsed = tool.schema.safeParse(rawInput);
   if (!parsed.success) return { invalid: parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ') };
   const outcome = tool.run(doc, parsed.data, ctx);
+  // A tool that only looks something up leaves the banner as it was.
+  if (outcome.doc === doc) return outcome;
   const checked = BannerDoc.safeParse(outcome.doc);
   if (!checked.success) {
     const issue = checked.error.issues[0];

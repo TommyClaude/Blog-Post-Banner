@@ -169,6 +169,6 @@ describe('NinjaTeam style in the app', () => {
     expect(text).toContain('Accent (shape, takes the colour of the badge label)');
     expect(text).toContain('badge fill #c7feff, badge text #006e75');
     expect((mock.requests[0].body.messages[0].content as any[]).filter((b) => b.type === 'image')).toHaveLength(5);
-    expect(mock.requests[0].body.output_config.format.schema.properties.mark.properties.asset.enum).toEqual(['woo-3', 'woo-1', 'woo-2', 'none']);
+    expect(mock.requests[0].body.output_config.format.schema.properties.marks.items.properties.asset.enum).toEqual(['woo-3', 'woo-1', 'woo-2']);
   });
 });

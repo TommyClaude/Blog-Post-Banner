@@ -146,6 +146,16 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE chat_messages ADD COLUMN images TEXT NOT NULL DEFAULT '[]';
   `,
+  // Official logos of the brands articles are about, kept by administrators for every style.
+  `
+  CREATE TABLE brand_logos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    aliases TEXT NOT NULL DEFAULT '[]',
+    file_id TEXT NOT NULL REFERENCES files(id),
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export class Db {

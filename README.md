@@ -114,6 +114,13 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Quản trị người dùng.** Mục "Người dùng": thêm, sửa, khóa, xóa tài khoản; cột số liệu cho biết mỗi người có bao nhiêu banner, bao nhiêu ảnh, bao nhiêu lượt dùng AI; **Xem ảnh** mở toàn bộ ảnh của người đó. Xóa người dùng sẽ xóa cả banner của họ; nếu chỉ muốn chặn đăng nhập thì khóa tài khoản.
 
+**Logo thương hiệu (quản trị).** Khi bài viết nói về một sản phẩm hay nền tảng (Shopify, Stripe, Elementor…), AI đặt logo thật của thương hiệu đó lên banner, cạnh hình minh họa, thay vì tự vẽ. Công cụ tìm các thương hiệu được nhắc trong tiêu đề, hoặc nhắc nhiều lần trong bài, rồi lấy logo theo thứ tự:
+
+1. Logo trong mục **Logo thương hiệu**: quản trị viên tải lên logo chính thức (SVG hoặc PNG nền trong suốt) kèm các tên gọi khác. Đây là nguồn đẹp và chính xác nhất.
+2. Nếu thư viện chưa có: biểu tượng tự tạo từ bộ Simple Icons (khoảng 3.400 thương hiệu, dữ liệu CC0), vẽ thành ô vuông bo góc màu thương hiệu như icon ứng dụng. Một số thương hiệu (Amazon, Canva, Magento…) không có trong bộ này và cần thêm vào thư viện.
+
+Ô "AI sẽ dùng logo nào?" cho biết trước logo AI sẽ lấy cho một tên thương hiệu. Ở tab "Chat với AI", có thể nhờ "thêm logo Stripe" và AI tự tìm logo. Logo thương hiệu thuộc về chủ sở hữu của nó; hãy dùng theo hướng dẫn thương hiệu của họ.
+
 **Cài đặt AI (quản trị).** Mục "Cài đặt AI" có ba tab, mỗi tab một nhà cung cấp: Claude (Anthropic), ChatGPT (OpenAI) và Gemini (Google). Trên tab có chấm báo đã có API key hay chưa và số tiền đã dùng trong tháng. Với mỗi nhà cung cấp: dán API key (có link mở trang tạo API key của nhà cung cấp), bấm **Kiểm tra API key** (không tốn phí), chọn model trong danh sách, đặt hạn mức tháng (mặc định $200 cho Claude, $100 cho OpenAI và Gemini). Khi chi phí ước tính của tháng chạm hạn mức, công cụ ngừng gọi nhà cung cấp đó cho đến đầu tháng sau hoặc đến khi quản trị viên nâng hạn mức. Bảng bên dưới cho biết số lượt gọi, số token, số ảnh và chi phí ước tính của tháng này và từ trước đến nay, cùng số banner hoặc số ảnh hạn mức còn trả được. Lưu ý:
 
 - Chi phí là số ước tính (số token của từng lần gọi nhân với giá mỗi triệu token; sửa được giá nếu nhà cung cấp đổi giá). Các nhà cung cấp không cho xem số dư tài khoản qua API key, nên số dư thật phải xem ở trang thanh toán của họ (có link trong từng thẻ).

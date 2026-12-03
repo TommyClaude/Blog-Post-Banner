@@ -2,7 +2,7 @@
 // into banner elements. The title is checked against the style's limits; the
 // artwork is sanitized, measured and fitted into the style's illustration area.
 import { cloneDoc, newElementId } from '../../../shared/doc';
-import { fileUrl, type BannerDoc, type Box, type ImageElement, type StyleConfig, type SvgElement, type TextElement } from '../../../shared/schema';
+import { fileUrl, type BannerDoc, type Box, type ImageElement, type StyleAsset, type StyleConfig, type SvgElement, type TextElement } from '../../../shared/schema';
 import { balanceText, elementBox, fontSpecOf, layoutText, type FontSpec, type TextMeasurer } from '../../../shared/text';
 import { measureInk, parseViewBox, sanitizeSvg, SvgError, withViewBox } from '../svg';
 
@@ -16,6 +16,8 @@ const TITLE_GAP = 28;
 const CROP_PAD = 1;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Secondary logos one banner carries at most. */
+export const MAX_MARKS = 3;
 
 /**
  * Set the title to the given lines. Lines that are too wide (or too many) for
@@ -133,8 +135,10 @@ export interface MarkPlacement {
 export interface Artwork {
   svg: string;
   concept: string;
-  /** Omit to leave the banner's current marks untouched. */
+  /** One secondary logo; omit (with `marks`) to leave the banner's current marks untouched. */
   mark?: MarkPlacement;
+  /** Several secondary logos (the style's marks, brand logos); takes the place of `mark`. An empty list removes the marks. */
+  marks?: MarkPlacement[];
 }
 
 /**
@@ -151,25 +155,23 @@ export function placeArtwork(doc: BannerDoc, config: StyleConfig, art: Artwork, 
   const previousIndex = doc.elements.findIndex((e) => e.role === 'illustration');
   const previous = previousIndex >= 0 ? doc.elements[previousIndex] : undefined;
 
-  const asset = art.mark && art.mark.asset !== 'none' ? config.assets.find((a) => a.key === art.mark!.asset) : undefined;
-  let markBox: Box | null = null;
-  if (art.mark && asset) {
-    const w = Math.max(24, Math.min(art.mark.width, board.w * 0.7));
+  const placements = art.marks ?? (art.mark ? [art.mark] : undefined);
+  const placed: Array<{ asset: StyleAsset; box: Box }> = [];
+  for (const p of placements ?? []) {
+    const asset = p.asset !== 'none' ? config.assets.find((a) => a.key === p.asset) : undefined;
+    if (!asset || placed.some((q) => q.asset.key === asset.key) || placed.length >= MAX_MARKS) continue;
+    const w = Math.max(24, Math.min(p.width, board.w * 0.7));
     const h = (w * asset.height) / asset.width;
     // A mark far outside the board would shrink the whole composition; keep most of it on the board.
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    markBox = {
-      x: clamp(art.mark.x, board.x - w * 0.25, board.x + board.w - w * 0.75),
-      y: clamp(art.mark.y, board.y - h * 0.25, board.y + board.h - h * 0.75),
-      w,
-      h,
-    };
+    placed.push({ asset, box: { x: clamp(p.x, board.x - w * 0.25, board.x + board.w - w * 0.75), y: clamp(p.y, board.y - h * 0.25, board.y + board.h - h * 0.75), w, h } });
   }
 
   let frame = options.keepFrame && previous?.type === 'svg' ? frameOf(previous) : null;
   if (!frame) {
     const right = titleInkRight(doc, m);
-    frame = fitFrame(markBox ? unionBox(ink.solid, markBox) : ink.solid, config.illustration, right === null ? config.illustration.x : right + TITLE_GAP);
+    const target = placed.reduce((box, p) => unionBox(box, p.box), ink.solid);
+    frame = fitFrame(target, config.illustration, right === null ? config.illustration.x : right + TITLE_GAP);
   }
   const s = frame.scale;
 
@@ -193,24 +195,24 @@ export function placeArtwork(doc: BannerDoc, config: StyleConfig, art: Artwork, 
   if (previousIndex >= 0) elements[previousIndex] = illustration;
   else elements.unshift(illustration);
 
-  if (art.mark) {
+  if (placements) {
     elements = elements.filter((e) => e.role !== 'mark');
-    if (asset && markBox) {
+    placed.forEach(({ asset, box }, i) => {
       const mark: ImageElement = {
         id: elements.some((e) => e.id === 'mark') ? newElementId({ ...doc, elements }, 'mark') : 'mark',
         type: 'image',
         role: 'mark',
         name: asset.name,
-        x: r2(frame.originX + markBox.x * s),
-        y: r2(frame.originY + markBox.y * s),
-        w: r2(markBox.w * s),
-        h: r2(markBox.h * s),
+        x: r2(frame.originX + box.x * s),
+        y: r2(frame.originY + box.y * s),
+        w: r2(box.w * s),
+        h: r2(box.h * s),
         src: fileUrl(asset.fileId),
         assetKey: asset.key,
       };
-      // Directly above the artwork, below the title and the badge.
-      elements.splice(elements.indexOf(illustration) + 1, 0, mark);
-    }
+      // Directly above the artwork, below the title and the badge, in the order they were given.
+      elements.splice(elements.indexOf(illustration) + 1 + i, 0, mark);
+    });
   }
   return { ...doc, elements };
 }
@@ -240,5 +242,5 @@ export function composeVariant(base: BannerDoc, config: StyleConfig, input: Vari
   };
   // New wording has its own number of lines, so the title finds its place between the logo and the badge again.
   if (input.titleLines) doc = centreTitle(doc, m);
-  return placeArtwork(doc, config, { ...input.art, mark: input.art.mark ?? { asset: 'none', x: 0, y: 0, width: 0 } }, m);
+  return placeArtwork(doc, config, { ...input.art, marks: input.art.marks ?? (input.art.mark ? [input.art.mark] : []) }, m);
 }

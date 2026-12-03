@@ -8,6 +8,7 @@ import type { Deps } from '../app';
 import type { SseStream } from '../http';
 import { renderDocToPng, serverMeasurer } from '../render';
 import { rasterizeSvg } from '../svg';
+import { findBrandLogo } from '../brands';
 import { addChatMessage, getBannerRow, getStyle, getVariant, listChat, logGeneration, readArticle, saveVariantDoc } from '../store';
 import {
   addUsage, noUsage, AiError, describeAiError, finalMessageOrRetry,
@@ -105,7 +106,12 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
     const style = getStyle(db, banner.style_id);
     const variant = getVariant(db, banner.current_variant_id);
     if (!variant) throw new AiError('Không tìm thấy mẫu hiện tại của banner.', 'no_variant');
-    const ctx: ToolContext = { config: style.config, m: serverMeasurer };
+    // Brand logos the model finds during the turn become assets of this context only, not of the style.
+    const ctx: ToolContext = {
+      config: { ...style.config, assets: [...style.config.assets] },
+      m: serverMeasurer,
+      findBrand: (name) => findBrandLogo(db, deps.files, name)?.asset ?? null,
+    };
     let doc = variant.doc;
 
     const attachments = await Promise.all(body.images.map((id) => attachmentBlock(deps, user, id)));
@@ -194,6 +200,12 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
             failed = true;
             content = JSON.stringify({ INVALID_JSON: JSON.stringify(abbreviate(use.input)), problems: outcome.invalid });
           } else {
+            // A lookup changes nothing on the banner: no save, no undo step.
+            if (outcome.doc === doc) {
+              content = outcome.report;
+              results.push({ type: 'tool_result', tool_use_id: use.id, content });
+              continue;
+            }
             doc = outcome.doc;
             actions.push(outcome.action);
             const illustration = doc.elements.find((e) => e.type === 'svg' && e.role === 'illustration');

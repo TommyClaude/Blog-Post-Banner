@@ -125,6 +125,8 @@ export const EN_EXACT: Record<string, string> = {
   'Đang vẽ hình minh họa…': 'Drawing the illustration…',
   'Đang thêm văn bản…': 'Adding text…',
   'Đang thêm hình…': 'Adding an image…',
+  'Đang tìm logo…': 'Looking up a logo…',
+  'Hãy tải file logo lên trước': 'Upload the logo file first',
   'Đang thêm hình khối…': 'Adding a shape…',
   'Đang xóa phần tử…': 'Removing the element…',
 
@@ -157,6 +159,7 @@ const literal = (s: string) => s.replace(/\$/g, '$$$$');
 const INVALID_DATA = '^Dữ liệu không hợp lệ \\(((?:.*?: )?)';
 
 export const EN_PATTERNS: Array<[RegExp, string]> = [
+  [/^Thư viện đã có logo cho "(.*)"$/, 'The library already has a logo for "$1"'],
   // -- parse() validation messages, custom zod message first, then any other (zod's own messages are English)
   ...Object.entries(ZOD_MESSAGES).map(([vi, en]): [RegExp, string] => [new RegExp(`${INVALID_DATA}${escapeRegExp(vi)}\\)$`), `Invalid data ($1${literal(en)})`]),
   [/^Dữ liệu không hợp lệ \(((?:.*?: )?)Trùng id phần tử: (.*)\)$/, 'Invalid data ($1Duplicate element ID: $2)'],

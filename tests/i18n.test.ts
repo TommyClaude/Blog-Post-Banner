@@ -15,6 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 /** One Vietnamese message for each pattern of EN_PATTERNS, with the English it must become. */
 const SAMPLES: Array<[string, string]> = [
+  ['Thư viện đã có logo cho "Shopify"', 'The library already has a logo for "Shopify"'],
   // parse(): custom zod messages, with and without a path, then any other issue
   ['Dữ liệu không hợp lệ (Màu phải có dạng #rrggbb)', 'Invalid data (Colors must be in #rrggbb format)'],
   ['Dữ liệu không hợp lệ (elements.0.src: Ảnh phải là file đã tải lên hệ thống)', 'Invalid data (elements.0.src: Images must be files uploaded to the app)'],

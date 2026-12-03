@@ -85,11 +85,11 @@ describe('auto mode', () => {
     expect(body.output_config.format.type).toBe('json_schema');
     const schema = body.output_config.format.schema;
     expect(schema.additionalProperties).toBe(false);
-    expect(schema.required.sort()).toEqual(['background', 'category', 'concept', 'content_colours', 'mark', 'svg', 'title_lines']);
+    expect(schema.required.sort()).toEqual(['background', 'category', 'concept', 'content_colours', 'marks', 'svg', 'title_lines']);
     // The colours are decided before the drawing, so they come first in the answer.
     expect(Object.keys(schema.properties).indexOf('background')).toBeLessThan(Object.keys(schema.properties).indexOf('svg'));
     expect(schema.properties.category.enum).toEqual(['TOP PICKS', 'TUTORIALS', 'REVIEWS']);
-    expect(schema.properties.mark.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white', 'none']);
+    expect(schema.properties.marks.items.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white']);
     expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern)"/);
     expect(body.system).toHaveLength(1);
     expect(body.system[0].cache_control).toEqual({ type: 'ephemeral' });
@@ -228,7 +228,7 @@ describe('manual mode', () => {
 
     // First request: style pack, then the banner state with a picture, then the user's words.
     const first = mock.requests[0].body;
-    expect(first.tools.map((t: any) => t.name)).toEqual(['set_colors', 'update_element', 'draw_illustration', 'add_text', 'add_image', 'add_shape', 'remove_element']);
+    expect(first.tools.map((t: any) => t.name)).toEqual(['set_colors', 'update_element', 'draw_illustration', 'add_text', 'add_image', 'find_brand_logo', 'add_shape', 'remove_element']);
     for (const tool of first.tools) {
       expect(tool.eager_input_streaming, tool.name).toBe(true);
       expect(tool.strict, tool.name).toBeUndefined();
@@ -291,7 +291,7 @@ describe('manual mode', () => {
   it('draws an illustration and shows the model the result', async () => {
     const banner = await newBanner();
     mock.reply({
-      blocks: [{ type: 'tool_use', id: 'toolu_d', name: 'draw_illustration', input: { concept: 'Thẻ thanh toán', svg: SAMPLE_SVG, keep_position: false, mark: { asset: 'woo-2', x: 30, y: 30, width: 70 } } }],
+      blocks: [{ type: 'tool_use', id: 'toolu_d', name: 'draw_illustration', input: { concept: 'Thẻ thanh toán', svg: SAMPLE_SVG, keep_position: false, marks: [{ asset: 'woo-2', x: 30, y: 30, width: 70 }] } }],
     });
     mock.reply({ blocks: [{ type: 'text', text: 'Tôi đã vẽ một thẻ thanh toán.' }] });
     const { events } = await user.events<ChatEvent>(`/api/banners/${banner.id}/chat`, { message: 'Vẽ giúp tôi một thẻ thanh toán' });

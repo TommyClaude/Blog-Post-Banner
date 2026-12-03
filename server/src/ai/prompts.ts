@@ -35,14 +35,14 @@ Look
 - Everything must read clearly on the banner's background colour: the one the request fixes, or the one you return as "background". Do not fill a large shape with the background colour or a near match: it would vanish. Large surfaces are white or very light; stronger accent colours go on smaller details.
 - For soft shadows define one filter in <defs> and reuse it, for example <filter id='shadow' x='-20%' y='-20%' width='140%' height='150%'><feDropShadow dx='0' dy='8' stdDeviation='10' flood-color='#0b2545' flood-opacity='0.16'/></filter>.
 - Text inside the artwork: at most three short labels (a number, a price, one or two words), and only where they carry the idea. Use the style's font with font-weight 500–700, and text-anchor for alignment. Show body copy as rounded grey bars, never as real sentences. Never repeat the banner title inside the artwork.
-- No photographs, no realistic faces, and no third-party logos drawn by hand: logos come from the style's ready-made marks (next section).
+- No photographs, no realistic faces, and no third-party logos drawn by hand: logos come from ready-made images (next section).
 
-## Secondary logo ("mark")
+## Secondary logos ("marks")
 
-A style can provide ready-made logo images that float next to the artwork, for example the logo of the platform an article is about. The style section lists them under "Marks". You do not draw a mark; you tell the tool where to paint one:
-- asset: the key of the mark, or "none" when the article has nothing to do with any of them or the style has no marks.
+Ready-made logo images can float next to the artwork: the style's own marks (listed under "Marks" in the style section) and, for each request, the official logos of the brands the article is about (listed under <brand_logos>). Showing the logo of the product an article is about makes the banner read right away. You do not draw a logo; you tell the tool where to paint it:
+- asset: the key of the mark or brand logo. Show the logos of the one to three brands the article is really about (for a comparison or a migration, both sides), and none when the article is not about a specific product. Never show two logos of the same brand; for WooCommerce use the style's own Woo mark.
 - x, y: its top-left corner on the art board. width: its width in art-board units; the height follows the image's proportions.
-- The mark is painted on top of your SVG. Keep that spot calm in the drawing. A mark whose description says it needs a light surface must sit on a white card, which you draw yourself.
+- Marks are painted on top of your SVG. Keep those spots calm in the drawing, and keep the marks from covering each other. A mark whose description says it needs a light surface must sit on a white card, which you draw yourself.
 - Usual placement: near the top-left of the composition, overlapping a corner of the main subject. About 80–110 units wide for a square or round icon, 130–170 for a wordmark.`;
 
 const WORDING_RULES = `## Title and category
@@ -220,6 +220,8 @@ export interface AutoRequest {
   note?: string;
   /** Language of the user's interface; the concept is written in it. */
   language?: 'vi' | 'en';
+  /** Logos of the brands the article is about, found for this request. */
+  brandLogos?: Array<{ key: string; description: string; width: number; height: number }>;
   titleColor: string | null;
   badgeFill: string | null;
   badgeText: string | null;
@@ -258,6 +260,11 @@ export function autoRequestText(req: AutoRequest): string {
   if (!req.fixedBackground) colours.push("category badge: the tool derives its colours from the background, the way the style's palettes pair them.");
   parts.push(`<banner_colours>\n${colours.join('\n')}\n</banner_colours>`);
   parts.push(`<interface_language>${req.language === 'en' ? 'English' : 'Vietnamese'}</interface_language>`);
+  parts.push(
+    req.brandLogos?.length
+      ? `<brand_logos>\nOfficial logos of brands this article names, usable as marks:\n${req.brandLogos.map((b) => `- ${b.key} (${b.width}×${b.height}): ${b.description}`).join('\n')}\n</brand_logos>`
+      : '<brand_logos>\nNo brand logos were found for this article; only the style\'s marks are available.\n</brand_logos>',
+  );
   if (req.note?.trim()) parts.push(`<designer_note>\nThe user asks this of the illustration: ${req.note.trim()}\n</designer_note>`);
   if (req.fixedText) {
     parts.push(
@@ -277,13 +284,13 @@ export function autoRequestText(req: AutoRequest): string {
 }
 
 /** JSON schema of the auto mode's answer. Category and mark keys are limited to what the style offers. */
-export function autoOutputSchema(config: StyleConfig): Record<string, unknown> {
-  const marks = config.assets.filter((a) => a.kind === 'mark').map((a) => a.key);
+export function autoOutputSchema(config: StyleConfig, brandKeys: string[] = []): Record<string, unknown> {
+  const marks = [...config.assets.filter((a) => a.kind === 'mark').map((a) => a.key), ...brandKeys];
   const categories = config.categories.map((c) => c.label);
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['title_lines', 'category', 'content_colours', 'background', 'concept', 'mark', 'svg'],
+    required: ['title_lines', 'category', 'content_colours', 'background', 'concept', 'marks', 'svg'],
     properties: {
       title_lines: { type: 'array', items: { type: 'string' }, description: 'The banner title, one string per line.' },
       category: categories.length ? { type: 'string', enum: categories } : { type: 'string', description: 'Short label for the category badge.' },
@@ -299,16 +306,19 @@ export function autoOutputSchema(config: StyleConfig): Record<string, unknown> {
       },
       background: { type: 'string', description: 'The background colour of the banner, #rrggbb.' },
       concept: { type: 'string', description: 'One sentence, in the interface language of the request, describing what the illustration shows.' },
-      mark: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['asset', 'x', 'y', 'width'],
-        description: 'Where the secondary logo goes, in art-board units. Use asset "none" (and zeros) for no mark.',
-        properties: {
-          asset: { type: 'string', enum: [...marks, 'none'] },
-          x: { type: 'number' },
-          y: { type: 'number' },
-          width: { type: 'number' },
+      marks: {
+        type: 'array',
+        description: 'The secondary logos to paint over the artwork, in art-board units: style marks and brand logos. An empty list for none.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['asset', 'x', 'y', 'width'],
+          properties: {
+            asset: { type: 'string', enum: marks.length ? marks : ['none'] },
+            x: { type: 'number' },
+            y: { type: 'number' },
+            width: { type: 'number' },
+          },
         },
       },
       svg: { type: 'string', description: 'The illustration: one complete <svg> element drawn on the art board.' },

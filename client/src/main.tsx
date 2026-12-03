@@ -6,6 +6,7 @@ import { Shell } from './components/Shell';
 import { FeedbackHost, Spinner } from './components/ui';
 import { loadFont } from './lib/assets';
 import { AdminAiPage } from './pages/AdminAiPage';
+import { AdminLogosPage } from './pages/AdminLogosPage';
 import { AdminStyleEditPage } from './pages/AdminStyleEditPage';
 import { AdminStylesPage } from './pages/AdminStylesPage';
 import { AdminUserBannersPage } from './pages/AdminUserBannersPage';
@@ -77,6 +78,7 @@ function App() {
           <Route path="/admin/users/:id" element={<AdminUserBannersPage />} />
           <Route path="/admin/styles" element={<AdminStylesPage />} />
           <Route path="/admin/ai" element={<AdminAiPage />} />
+          <Route path="/admin/logos" element={<AdminLogosPage />} />
         </Route>
         <Route
           path="/admin/styles/:id"
