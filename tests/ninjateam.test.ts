@@ -10,7 +10,7 @@ import { accentOf, applyPalette, cloneDoc, contrastRatio, paletteForBackground }
 import { StyleConfig } from '../shared/schema';
 import { renderDocToPng, type FileSource } from '../server/src/render';
 import { upgradeBuiltInStyles } from '../server/src/seed';
-import { NINJA_ASSETS, NINJA_REFERENCES, ninjaTeamConfig } from '../server/src/seed/ninjateam';
+import { NINJA_ASSETS, NINJA_REFERENCES, NINJA_SAMPLE_LAYOUT as AT, ninjaTeamConfig } from '../server/src/seed/ninjateam';
 import { Session, startTestApp, type TestApp } from './helpers/app';
 import { startMockAnthropic, type MockAnthropic } from './helpers/mock-anthropic';
 import { SAMPLE_SVG } from './helpers/style';
@@ -69,7 +69,13 @@ describe('NinjaTeam style', () => {
 
   it.each(SAMPLES)('reproduces the text layer of sample %i', async (n, title, label) => {
     let doc = applyPalette(cloneDoc(config.template), config.palettes[n - 1]);
-    doc = { ...doc, elements: doc.elements.map((e) => (e.type === 'text' && e.role === 'title' ? { ...e, text: title } : e.type === 'badge' && e.role === 'badge' ? { ...e, text: label } : e)) };
+    // The template lines everything up on the left padding; the samples indent the icon, so each element goes where its sample has it.
+    doc = {
+      ...doc,
+      elements: doc.elements.map((e) =>
+        e.type === 'text' && e.role === 'title' ? { ...e, ...AT.title, text: title } : e.type === 'badge' && e.role === 'badge' ? { ...e, ...AT.badge, text: label } : e.role === 'logo' ? { ...e, ...AT.logo } : e.role === 'accent' ? { ...e, ...AT.rule } : e,
+      ),
+    };
     const ours = await pixels(await renderDocToPng(doc, files, 1));
     const sample = await pixels(files.read(`nt-ref-0${n}`)!.data);
     // Left column, clear of the artwork: logo, title, rule and label.
@@ -77,6 +83,14 @@ describe('NinjaTeam style', () => {
     // The samples' glyphs are a pixel taller than ours at the same width, which shows on every edge.
     expect(mismatch(ours, sample, [60, 250, 560, 470]), 'title').toBeLessThan(0.06);
     expect(mismatch(ours, sample, [60, 500, 400, 570]), 'rule and label').toBeLessThan(0.04);
+  });
+
+  it('lines the template up on the padding box', () => {
+    const { padding, width, height, template, illustration } = config;
+    const at = (id: string) => template.elements.find((e) => e.id === id)!;
+    expect(at('logo')).toMatchObject({ x: padding.left, y: padding.top });
+    expect(at('rule').x).toBe(padding.left);
+    expect(illustration).toEqual({ x: 616, y: padding.top, w: width - padding.right - 616, h: height - padding.top - padding.bottom });
   });
 
   it('recolours the rule with the label and builds a palette for a new pastel', () => {

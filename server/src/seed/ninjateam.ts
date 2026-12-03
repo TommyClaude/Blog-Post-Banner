@@ -3,10 +3,22 @@
 import { fileUrl, type BannerDoc, type Palette, type StyleConfig } from '../../../shared/schema';
 import type { SeedAsset, SeedFile } from './yaycommerce';
 
-/** The round ninja icon is 90 px wide in every sample. */
-const ICON_BOX = { x: 95, y: 86, w: 90, h: 90 };
+/**
+ * Where the elements sit in the sample banners. Top and bottom follow the padding
+ * (86 and 72); on the left the icon is indented by 15 px and the text by 1 px.
+ */
+export const NINJA_SAMPLE_LAYOUT = {
+  logo: { x: 95, y: 86 },
+  title: { x: 78 },
+  rule: { x: 81 },
+  badge: { x: 81 },
+  illustration: { x: 616, y: 119, w: 504, h: 390 },
+};
+
+/** The round ninja icon is 90 px wide in every sample. The template puts it on the left padding, in line with the text. */
+const ICON_BOX = { x: 80, y: 86, w: 90, h: 90 };
 /** The full logo, set to the height of the icon. */
-const FULL_LOGO_BOX = { x: 81, y: 91, w: 291.7, h: 80 };
+const FULL_LOGO_BOX = { x: 80, y: 91, w: 291.7, h: 80 };
 
 export const NINJA_ASSETS: SeedAsset[] = [
   {
@@ -79,14 +91,14 @@ export function ninjaTeamTemplate(): BannerDoc {
       { id: 'logo', type: 'image', role: 'logo', name: 'Logo', ...ICON_BOX, src: fileUrl('nt-ninja-icon'), assetKey: 'ninja-icon' },
       // Poppins SemiBold 50/60, as in two of the samples; the others set the title a little larger or smaller.
       {
-        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 78, y: 262.5, w: 530,
+        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 262.5, w: 530,
         text: 'Your Blog Post\nTitle Goes Here', fontFamily: 'Poppins', fontWeight: 600, fontSize: 50, lineHeight: 1.2, letterSpacing: 0,
         color: title, align: 'left',
       },
-      { id: 'rule', type: 'shape', role: 'accent', name: 'Vạch nhấn', x: 81, y: 512, w: 73, h: 4, shape: 'rect', fill: accent, radius: 0 },
+      { id: 'rule', type: 'shape', role: 'accent', name: 'Vạch nhấn', x: 80, y: 512, w: 73, h: 4, shape: 'rect', fill: accent, radius: 0 },
       // The category label: a badge without a box, in the accent colour.
       {
-        id: 'badge', type: 'badge', role: 'badge', name: 'Nhãn category', x: 81, y: 529,
+        id: 'badge', type: 'badge', role: 'badge', name: 'Nhãn category', x: 80, y: 529,
         text: 'TOP PICKS', fontFamily: 'Poppins', fontWeight: 600, fontSize: 27, letterSpacing: 0.5, uppercase: true,
         color: accent, fill: background, radius: 0, paddingX: 0, paddingTop: 0, paddingBottom: 0,
       },
@@ -113,7 +125,8 @@ export function ninjaTeamConfig(): StyleConfig {
     ],
     references: NINJA_REFERENCES.map((r) => ({ fileId: r.id })),
     template: ninjaTeamTemplate(),
-    illustration: { x: 616, y: 119, w: 504, h: 390 },
+    // The right part of the padding box, top to bottom.
+    illustration: { x: 616, y: 86, w: 504, h: 470 },
     title: { maxWidth: 530, maxLines: 3 },
   };
 }

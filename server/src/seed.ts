@@ -7,8 +7,8 @@ import type { Config } from './config';
 import { now, type Db } from './db';
 import type { FileStore } from './files';
 import type { StyleConfig } from '../../shared/schema';
-import { NINJA_ASSETS, NINJA_REFERENCES, ninjaTeamConfig } from './seed/ninjateam';
-import { YAY_ASSETS, YAY_REFERENCES, yayCommerceConfig, yayPalettes } from './seed/yaycommerce';
+import { NINJA_ASSETS, NINJA_REFERENCES, NINJA_SAMPLE_LAYOUT, ninjaTeamConfig } from './seed/ninjateam';
+import { YAY_ASSETS, YAY_REFERENCES, YAY_SAMPLE_LAYOUT, yayCommerceConfig, yayPalettes } from './seed/yaycommerce';
 import type { Settings } from './settings';
 import { createStyle } from './store';
 
@@ -77,6 +77,33 @@ export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStor
       config: ninjaTeamConfig(),
     });
     settings.set('seed_ninjateam', '1');
+  }
+
+  // The first templates copied the samples' positions, which do not keep to the style's padding.
+  // Elements (and logo positions) still at those positions move onto the padding box; whatever an administrator moved stays.
+  if (settings.get('seed_margins') !== '1') {
+    for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
+      const style = JSON.parse(row.config) as StyleConfig;
+      const fresh = style.assets.some((a) => a.fileId === 'yc-yay-circle') ? yayCommerceConfig() : style.assets.some((a) => a.fileId === 'nt-ninja-icon') ? ninjaTeamConfig() : null;
+      if (!fresh) continue;
+      const old = fresh === null ? null : style.assets.some((a) => a.fileId === 'yc-yay-circle') ? YAY_SAMPLE_LAYOUT : NINJA_SAMPLE_LAYOUT;
+      const before = JSON.stringify(style);
+      const sample: Record<string, { x: number; y?: number } | undefined> = { logo: old!.logo, title: old!.title, badge: old!.badge, rule: (old as typeof NINJA_SAMPLE_LAYOUT).rule };
+      style.template.elements = style.template.elements.map((el) => {
+        const was = sample[el.id];
+        const now = fresh.template.elements.find((e) => e.id === el.id);
+        if (!was || !now || el.x !== was.x || (was.y !== undefined && el.y !== was.y)) return el;
+        return { ...el, x: now.x, y: was.y !== undefined ? now.y : el.y };
+      });
+      if (JSON.stringify(style.illustration) === JSON.stringify(old!.illustration)) style.illustration = fresh.illustration;
+      style.assets = style.assets.map((a) => {
+        const now = fresh.assets.find((f) => f.fileId === a.fileId);
+        const moved = a.box && now?.box && a.box.w === now.box.w && a.box.h === now.box.h && (a.box.x !== now.box.x || a.box.y !== now.box.y);
+        return moved ? { ...a, box: now!.box } : a;
+      });
+      if (JSON.stringify(style) !== before) db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
+    }
+    settings.set('seed_margins', '1');
   }
 }
 

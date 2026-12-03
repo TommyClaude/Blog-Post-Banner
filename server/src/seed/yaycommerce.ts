@@ -20,10 +20,23 @@ export interface SeedAsset extends SeedFile {
   box?: { x: number; y: number; w: number; h: number };
 }
 
-/** The white disc logo is 101.5 px wide, centred on (132, 123.5). */
-const CIRCLE_LOGO_BOX = { x: 81.25, y: 72.75, w: 101.5, h: 101.5 };
-/** Size and position of the full "Yay!Commerce" logo in the samples that use it. */
-const FULL_LOGO_BOX = { x: 81.5, y: 108, w: 285, h: 51.18 };
+/**
+ * Where the elements sit in the sample banners. The samples do not keep to the
+ * style's padding (108/80/53/80): the disc logo starts above it, the badge ends
+ * below it and everything is a pixel right of it.
+ */
+export const YAY_SAMPLE_LAYOUT = {
+  logo: { x: 81.25, y: 72.75 },
+  fullLogo: { x: 81.5, y: 108 },
+  title: { x: 78 },
+  badge: { x: 81, y: 529 },
+  illustration: { x: 620, y: 81, w: 500, h: 466 },
+};
+
+/** The white disc logo is 101.5 px wide. The template puts it, like everything else, on the padding box. */
+const CIRCLE_LOGO_BOX = { x: 80, y: 108, w: 101.5, h: 101.5 };
+/** The full "Yay!Commerce" logo at the size the samples use. */
+const FULL_LOGO_BOX = { x: 80, y: 108, w: 285, h: 51.18 };
 
 export const YAY_ASSETS: SeedAsset[] = [
   {
@@ -121,15 +134,15 @@ export function yayCommerceTemplate(): BannerDoc {
     background: PALETTE_PAIRS[0][0],
     elements: [
       { id: 'logo', type: 'image', role: 'logo', name: 'Logo', ...CIRCLE_LOGO_BOX, src: fileUrl('yc-yay-circle'), assetKey: 'yay-circle' },
-      // Poppins SemiBold 53/63.6; the first baseline sits at y = 331.
+      // Poppins SemiBold 53/63.6; the first baseline sits at y = 331. The text box starts on the left padding.
       {
-        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 78, y: 280.65, w: 580,
+        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 280.65, w: 580,
         text: 'Your Blog Post\nTitle Goes Here', fontFamily: 'Poppins', fontWeight: 600, fontSize: 53, lineHeight: 1.2, letterSpacing: 0,
         color: '#ffffff', align: 'left',
       },
-      // Category badge: 52.25 px tall, label baseline at y = 563.5.
+      // Category badge: 52.25 px tall, its bottom edge on the bottom padding (628 - 53).
       {
-        id: 'badge', type: 'badge', role: 'badge', name: 'Category badge', x: 81, y: 529,
+        id: 'badge', type: 'badge', role: 'badge', name: 'Category badge', x: 80, y: 522.75,
         text: 'TUTORIALS', fontFamily: 'Poppins', fontWeight: 600, fontSize: 27, letterSpacing: -0.75, uppercase: true,
         color: PALETTE_PAIRS[0][0], fill: PALETTE_PAIRS[0][1], radius: 6, paddingX: 22, paddingTop: 8.85, paddingBottom: 11,
       },
@@ -156,7 +169,8 @@ export function yayCommerceConfig(): StyleConfig {
     })),
     references: YAY_REFERENCES.map((r) => ({ fileId: r.id })),
     template: yayCommerceTemplate(),
-    illustration: { x: 620, y: 81, w: 500, h: 466 },
+    // The right part of the padding box, top to bottom.
+    illustration: { x: 620, y: 108, w: 500, h: 467 },
     title: { maxWidth: 580, maxLines: 3 },
   };
 }

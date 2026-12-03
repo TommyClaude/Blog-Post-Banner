@@ -6,7 +6,7 @@ import { serverMeasurer as m } from '../server/src/render';
 import { SvgError } from '../server/src/svg';
 import { SAMPLE_SVG, yayConfig } from './helpers/style';
 
-const zone = yayConfig.illustration; // x 620, y 81, w 500, h 466
+const zone = yayConfig.illustration; // x 620, y 108, w 500, h 467
 const base = applyPalette(yayConfig.template, yayConfig.palettes[5]);
 const art = (doc: BannerDoc) => doc.elements.find((e): e is SvgElement => e.type === 'svg' && e.role === 'illustration')!;
 
@@ -16,7 +16,7 @@ describe('fitFrame', () => {
     const f = fitFrame(target, zone, zone.x);
     expect(f.scale).toBeCloseTo(1.25, 5); // limited by the width: 500 / 400
     expect(f.originX + (target.x + target.w) * f.scale).toBeCloseTo(1120, 5);
-    expect(f.originY + (target.y + target.h / 2) * f.scale).toBeCloseTo(81 + 233, 5);
+    expect(f.originY + (target.y + target.h / 2) * f.scale).toBeCloseTo(zone.y + zone.h / 2, 5);
   });
 
   it('never enlarges small artwork by more than 35%', () => {
@@ -33,9 +33,9 @@ describe('fitFrame', () => {
   });
 
   it('is limited by the height for tall artwork', () => {
-    const f = fitFrame({ x: 0, y: 0, w: 300, h: 932 }, zone, zone.x);
+    const f = fitFrame({ x: 0, y: 0, w: 300, h: zone.h * 2 }, zone, zone.x);
     expect(f.scale).toBeCloseTo(0.5, 5);
-    expect(f.originY).toBeCloseTo(81, 5);
+    expect(f.originY).toBeCloseTo(zone.y, 5);
   });
 });
 
@@ -107,7 +107,7 @@ describe('composeVariant', () => {
     const title = doc.elements.find((e) => e.role === 'title')!;
     const badge = doc.elements.find((e) => e.role === 'badge')!;
     expect(title.type === 'text' && title.text).toBe('Add Custom Fees to\nWooCommerce\nPayment Gateways');
-    expect(title.type === 'text' && [title.x, title.y, title.fontSize]).toEqual([78, 280.65, 53]);
+    expect(title.type === 'text' && [title.x, title.y, title.fontSize]).toEqual([80, 280.65, 53]);
     expect(badge.type === 'badge' && badge.text).toBe('TUTORIALS');
     expect(doc.background).toBe('#0769fc');
     // No mark was asked for, so a generated variant has none.

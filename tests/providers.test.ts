@@ -12,6 +12,7 @@ import type { BannerDoc } from '../shared/schema';
 import { cleanImage } from '../server/src/ai/images';
 import { MIGRATIONS, openDb } from '../server/src/db';
 import { backfillCosts, upgradeBuiltInStyles } from '../server/src/seed';
+import { YAY_SAMPLE_LAYOUT } from '../server/src/seed/yaycommerce';
 import { getStyle, updateStyle } from '../server/src/store';
 import { Session, startTestApp, type TestApp } from './helpers/app';
 import { startMockAnthropic, type MockAnthropic, type MockBlock } from './helpers/mock-anthropic';
@@ -415,6 +416,34 @@ describe('upgrading an existing installation', () => {
     backfillCosts(db, s);
     expect(db.get<{ cost_usd: number }>('SELECT cost_usd FROM generations WHERE id = ?', id)!.cost_usd).toBe(0);
     db.run('DELETE FROM generations WHERE id = ?', id);
+  });
+
+  it('moves a template that still has the first layout onto the padding box, once', () => {
+    const { db, settings: s, files, config } = app.deps;
+    const style = getStyle(db, 1);
+    const at = (id: string) => getStyle(db, 1).config.template.elements.find((e) => e.id === id)!;
+    // The layout of the first release, except for a badge the administrator moved by hand.
+    const old = {
+      ...style.config,
+      illustration: YAY_SAMPLE_LAYOUT.illustration,
+      template: {
+        ...style.config.template,
+        elements: style.config.template.elements.map((e) => (e.id === 'logo' ? { ...e, ...YAY_SAMPLE_LAYOUT.logo } : e.id === 'title' ? { ...e, ...YAY_SAMPLE_LAYOUT.title } : e.id === 'badge' ? { ...e, x: 300, y: 400 } : e)),
+      },
+    };
+    updateStyle(db, 1, { name: style.name, description: style.description, config: old, archived: false });
+    db.run(`DELETE FROM settings WHERE key = 'seed_margins'`);
+    upgradeBuiltInStyles(db, s, files, config);
+    expect(at('logo')).toMatchObject({ x: 80, y: 108 });
+    expect(at('title').x).toBe(80);
+    expect(at('badge')).toMatchObject({ x: 300, y: 400 });
+    expect(getStyle(db, 1).config.illustration).toEqual({ x: 620, y: 108, w: 500, h: 467 });
+
+    // It does not run again.
+    updateStyle(db, 1, { name: style.name, description: style.description, config: old, archived: false });
+    upgradeBuiltInStyles(db, s, files, config);
+    expect(at('logo')).toMatchObject(YAY_SAMPLE_LAYOUT.logo);
+    updateStyle(db, 1, { name: style.name, description: style.description, config: style.config, archived: false });
   });
 
   it('migrates a database of the first version and keeps its usage records', () => {

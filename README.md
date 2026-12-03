@@ -126,11 +126,12 @@ Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố c�
 ## Ghi chú về style YayCommerce
 
 - Tiêu đề và badge dùng Poppins. **Poppins không có dấu tiếng Việt**: tiêu đề tiếng Việt nên dùng Be Vietnam Pro, Inter, Montserrat hoặc Playfair Display (chọn ở cột "Thuộc tính", hoặc đổi font của cả style).
-- Vị trí các phần tử được đo từ 12 banner mẫu. Vài chỗ trong mẫu lệch nhẹ so với padding đã nêu, và bố cục mẫu giữ theo mẫu: mép trái nội dung ở 81px (không phải 80), logo tròn bắt đầu ở 72,75px từ mép trên (logo đầy đủ mới nằm đúng 108px), đáy badge cách mép dưới 46,75px (không phải 53). Khung căn lề trên canvas vẫn vẽ đúng 108/80/53/80; sửa bố cục mẫu trong trang chỉnh style nếu muốn bám tuyệt đối theo padding.
+- Bố cục mẫu bám đúng padding 108/80/53/80: logo, tiêu đề và badge thẳng hàng ở mép trái 80px, logo bắt đầu ở 108px từ mép trên, đáy badge cách mép dưới 53px, vùng hình minh họa nằm trọn trong khung padding. Cỡ chữ và khoảng cách dòng đo từ 12 banner mẫu. Trong các banner mẫu, logo tròn nằm cao hơn padding (72,75px) và badge thấp hơn (cách mép dưới 46,75px); bố cục mẫu không theo hai chỗ lệch đó.
 - Ba kiểu logo Woo có mã `woo-1` (icon vuông), `woo-2` (icon tròn), `woo-3` (chữ tím) và thêm `woo-3-white` (chữ trắng, tạo từ kiểu 3 để đặt trên nền đậm).
 
 ## Ghi chú về style NinjaTeam
 
+- Bố cục mẫu bám padding 86/80/72/80, logo thẳng mép trái với tiêu đề (trong banner mẫu logo thụt vào 15px).
 - Logo mặc định là biểu tượng ninja tròn như trong các banner mẫu; logo đầy đủ có chữ "NINJA TEAM" màu xám đậm cũng có sẵn (chọn ở cột "Thuộc tính" khi nhấp vào logo). Các bản logo chữ trắng không được đưa vào vì không đọc được trên nền pastel.
 - Nhãn category không có khung nền: nó và vạch ngang phía trên dùng chung một màu nhấn, và đổi theo khi đổi bảng màu.
 - Các banner mẫu đặt tiêu đề ở ba cỡ chữ khác nhau (khoảng 48,5px, 50px và 54px); bố cục mẫu dùng 50px. Tiêu đề dài sẽ tự thu nhỏ.

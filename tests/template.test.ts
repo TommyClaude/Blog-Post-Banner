@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPalette, cloneDoc } from '../shared/doc';
 import { fileUrl, StyleConfig } from '../shared/schema';
 import { renderDocToPng } from '../server/src/render';
+import { YAY_SAMPLE_LAYOUT as AT } from '../server/src/seed/yaycommerce';
 import { SEED_DIR, yayConfig, yayFiles } from './helpers/style';
 
 /** Title, category badge and whether the sample uses the full "Yay!Commerce" logo. */
@@ -47,6 +48,26 @@ function mismatch(a: Uint8ClampedArray, b: Uint8ClampedArray, [x0, y0, x1, y1]: 
 }
 
 describe('YayCommerce style', () => {
+  it('keeps every element of the template on the padding box', async () => {
+    const { padding, width, height, template, illustration } = yayConfig;
+    const png = await pixels(await renderDocToPng(template, yayFiles, 1));
+    const bg = [png[0], png[1], png[2]];
+    // Bounding box of everything painted.
+    let [x0, y0, x1, y1] = [width, height, 0, 0];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if (Math.abs(png[i] - bg[0]) + Math.abs(png[i + 1] - bg[1]) + Math.abs(png[i + 2] - bg[2]) > 60) {
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+        }
+      }
+    }
+    expect(Math.abs(x0 - padding.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(y0 - padding.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(y1 - (height - padding.bottom))).toBeLessThanOrEqual(1);
+    expect(illustration).toEqual({ x: 620, y: padding.top, w: width - padding.right - 620, h: height - padding.top - padding.bottom });
+  });
+
   it('is a valid style definition', () => {
     expect(() => StyleConfig.parse(yayConfig)).not.toThrow();
     expect(yayConfig.palettes).toHaveLength(22);
@@ -61,9 +82,11 @@ describe('YayCommerce style', () => {
     doc = {
       ...doc,
       elements: doc.elements.map((el) => {
-        if (el.type === 'text' && el.role === 'title') return { ...el, text: title };
-        if (el.type === 'badge') return { ...el, text: badge };
-        if (el.type === 'image' && el.role === 'logo' && fullLogo) return { ...el, ...fullLogoAsset.box!, src: fileUrl(fullLogoAsset.fileId), assetKey: fullLogoAsset.key };
+        // The template keeps to the style's padding; the samples sit slightly off it, so each element goes where its sample has it.
+        if (el.type === 'text' && el.role === 'title') return { ...el, ...AT.title, text: title };
+        if (el.type === 'badge') return { ...el, ...AT.badge, text: badge };
+        if (el.type === 'image' && el.role === 'logo' && fullLogo) return { ...el, ...fullLogoAsset.box!, ...AT.fullLogo, src: fileUrl(fullLogoAsset.fileId), assetKey: fullLogoAsset.key };
+        if (el.type === 'image' && el.role === 'logo') return { ...el, ...AT.logo };
         return el;
       }),
     };

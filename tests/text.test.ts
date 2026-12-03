@@ -50,7 +50,9 @@ describe('text layout', () => {
     const badge = yayConfig.template.elements.find((e) => e.type === 'badge')!;
     const box = elementBox(badge, m);
     expect(box.h).toBeCloseTo(52.25, 2);
-    if (badge.type === 'badge') expect(badge.y + layoutBadge(badge, m).baseline).toBeCloseTo(563.5, 0);
+    // The badge ends on the bottom padding; in the samples it sits 6.25 px lower, with its label's baseline at y = 563.5.
+    expect(box.y + box.h).toBeCloseTo(628 - 53, 2);
+    if (badge.type === 'badge') expect(badge.y + 6.25 + layoutBadge(badge, m).baseline).toBeCloseTo(563.5, 0);
   });
 });
 
