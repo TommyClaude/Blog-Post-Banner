@@ -1577,6 +1577,20 @@ textarea.inline-edit {
   gap: 3px;
   width: 152px;
 }
+/* The first variant of another AI: a little more space and a thin divider set the groups apart. */
+.variant.is-group-start {
+  position: relative;
+  margin-left: 12px;
+}
+.variant.is-group-start::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -12px;
+  width: 1px;
+  background: var(--line-strong);
+}
 .variant-thumb {
   display: block;
   width: 100%;

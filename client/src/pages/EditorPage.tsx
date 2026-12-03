@@ -364,6 +364,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   };
 
   const current = variants.find((v) => v.id === banner.currentVariantId);
+  const shown = useMemo(() => groupByMaker(variants), [variants]);
   const concept = useEditor((s) => {
     const art = s.doc.elements.find((e) => e.type === 'svg' && e.role === 'illustration');
     return art?.type === 'svg' ? (art.concept ?? null) : null;
@@ -474,8 +475,11 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
           <div className="variants">
             <span className="variants-title">{t('Các mẫu ({count})', { count: variants.length })}</span>
             <div className="variants-list">
-              {variants.map((variant, index) => (
-                <div key={variant.id} className={cx('variant', variant.id === banner.currentVariantId && 'is-active')}>
+              {shown.map((variant, index) => (
+                <div
+                  key={variant.id}
+                  className={cx('variant', variant.id === banner.currentVariantId && 'is-active', index > 0 && makerOf(variant) !== makerOf(shown[index - 1]) && 'is-group-start')}
+                >
                   <button
                     type="button"
                     className="variant-thumb"
@@ -518,6 +522,26 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       </div>
     </div>
   );
+}
+
+/** The AI that made a variant; variants no AI made (the original, copies edited by hand) count as one maker. */
+const makerOf = (v: VariantDto) => v.provider ?? '';
+
+/**
+ * Variants grouped by the AI that made them, and within an AI by model (Claude Opus next to Claude Fable),
+ * each group where its first variant came; inside a group they keep the order they were made in.
+ */
+function groupByMaker(variants: VariantDto[]): VariantDto[] {
+  const first = new Map<string, number>();
+  variants.forEach((v, i) => {
+    if (!first.has(makerOf(v))) first.set(makerOf(v), i);
+    const model = `${makerOf(v)}|${v.model ?? ''}`;
+    if (!first.has(model)) first.set(model, i);
+  });
+  return variants
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => first.get(makerOf(a.v))! - first.get(makerOf(b.v))! || first.get(`${makerOf(a.v)}|${a.v.model ?? ''}`)! - first.get(`${makerOf(b.v)}|${b.v.model ?? ''}`)! || a.i - b.i)
+    .map(({ v }) => v);
 }
 
 /** Who made a variant; the model is named when the banner has variants by two models of the same AI. */
