@@ -82,6 +82,8 @@ function setColors(doc: BannerDoc, input: z.infer<typeof SetColors>): ToolOutcom
   const elements = doc.elements.map((el): BannerElement => {
     if (el.type === 'text' && el.role === 'title' && input.title) return { ...el, color: input.title };
     if (el.type === 'badge' && el.role === 'badge') return { ...el, fill: input.badge_fill ?? el.fill, color: input.badge_text ?? el.color };
+    // Accents (a rule next to the label, for instance) follow the label's colour.
+    if (el.type === 'shape' && el.role === 'accent' && input.badge_text) return { ...el, fill: input.badge_text };
     return el;
   });
   const next = { ...doc, background: input.background ?? doc.background, elements };

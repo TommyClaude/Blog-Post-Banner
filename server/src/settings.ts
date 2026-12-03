@@ -16,6 +16,8 @@ export interface ProviderInfo {
   /** Environment variable that can supply the key instead of the settings page. */
   envKey: string;
   defaultModel: string;
+  /** Models offered in the settings page, the recommended one first. */
+  models: Array<{ id: string; label: string }>;
   billingUrl: string;
 }
 
@@ -25,6 +27,12 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     purpose: 'Đọc bài, viết tiêu đề, chọn màu, vẽ hình minh họa vector và chat',
     envKey: 'ANTHROPIC_API_KEY',
     defaultModel: 'claude-opus-5-5',
+    models: [
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 — khuyên dùng: vẽ đẹp, giá vừa phải' },
+      { id: 'claude-fable-5-2', label: 'Claude Fable 5.2 — mạnh nhất, giá gấp đôi Opus' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 — nhanh hơn, giá bằng một nửa Opus' },
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 — rẻ nhất, hình đơn giản hơn' },
+    ],
     billingUrl: 'https://console.anthropic.com/settings/billing',
   },
   openai: {
@@ -32,6 +40,11 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     purpose: 'Tạo hình minh họa dạng ảnh',
     envKey: 'OPENAI_API_KEY',
     defaultModel: 'gpt-image-2.6-flare',
+    models: [
+      { id: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare — khuyên dùng: nhanh, hợp hình minh họa phẳng' },
+      { id: 'gpt-image-2.6-sunburst', label: 'GPT Image 2.6 Sunburst — chi tiết hơn, chậm hơn' },
+      { id: 'gpt-image-2', label: 'GPT Image 2 — đời trước' },
+    ],
     billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
   },
   gemini: {
@@ -39,6 +52,12 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     purpose: 'Tạo hình minh họa dạng ảnh',
     envKey: 'GEMINI_API_KEY',
     defaultModel: 'gemini-nano-banana-2.1',
+    models: [
+      { id: 'gemini-nano-banana-2.1', label: 'Nano Banana 2.1 — khuyên dùng: mới nhất, giá thấp' },
+      { id: 'gemini-3.1-flash-lite-image', label: 'Nano Banana 2 Lite — nhanh và rẻ nhất' },
+      { id: 'gemini-3.1-flash-image', label: 'Nano Banana 2 — giá gấp đôi' },
+      { id: 'gemini-3-pro-image', label: 'Nano Banana Pro — cao cấp, giá gấp bốn' },
+    ],
     billingUrl: 'https://aistudio.google.com/usage',
   },
 };

@@ -29,7 +29,7 @@ export async function startTestApp(options: { anthropicUrl?: string; /** Null st
   await seedAdmin(db, config, () => {});
   const settings = new Settings(db, dataDir);
   seedStyles(db, files, config);
-  upgradeBuiltInStyles(db, settings);
+  upgradeBuiltInStyles(db, settings, files, config);
   const ai = new AiService(config.ai, options.anthropicUrl
       ? { baseURL: options.anthropicUrl, apiKey: options.anthropicKey === undefined ? 'test-key' : options.anthropicKey, authToken: null, maxRetries: 0 }
       : { apiKey: null, authToken: null }, settings);

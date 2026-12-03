@@ -129,16 +129,22 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
             />
           </div>
         </Field>
-        <Field label="Model" hint={`Mặc định: ${provider.defaultModel}`}>
-          <input className="input" value={model} maxLength={100} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+        <Field label="Model" hint={model === provider.defaultModel ? 'Đang chọn model khuyên dùng.' : `Model khuyên dùng: ${provider.defaultModel}. Bấm Lưu để áp dụng.`}>
+          <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
+            {provider.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Ngân sách mỗi tháng (USD)" hint="Chỉ để theo dõi; để trống nếu không đặt.">
           <input className="input" inputMode="decimal" placeholder="Không đặt" value={budget} onChange={(e) => setBudget(e.target.value)} />
         </Field>
-        <Field label="Giá đầu vào (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định.' : `Đang dùng giá mặc định: ${provider.priceIn}`}>
+        <Field label="Giá đầu vào (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định của model.' : `Đang dùng giá mặc định của model: ${provider.priceIn}`}>
           <input className="input" inputMode="decimal" placeholder={String(provider.priceIn)} value={priceIn} onChange={(e) => setPriceIn(e.target.value)} />
         </Field>
-        <Field label="Giá đầu ra (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định.' : `Đang dùng giá mặc định: ${provider.priceOut}`}>
+        <Field label="Giá đầu ra (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định của model.' : `Đang dùng giá mặc định của model: ${provider.priceOut}`}>
           <input className="input" inputMode="decimal" placeholder={String(provider.priceOut)} value={priceOut} onChange={(e) => setPriceOut(e.target.value)} />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -255,7 +261,7 @@ export function AdminAiPage() {
           <p className="note">
             <span>
               Chi phí là số ước tính: công cụ ghi lại số token của từng lần gọi rồi nhân với giá ở dưới. Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên "còn lại" được tính từ ngân sách bạn đặt, không phải số dư
-              thật. Lượt gọi trước khi có trang này được đếm nhưng không có chi phí.
+              thật. Chi phí của các lượt gọi trước khi có trang này được tính lại theo giá hiện tại nên có thể cao hơn thực tế một chút.
             </span>
           </p>
           {settings.providers.map((provider) => (

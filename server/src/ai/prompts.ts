@@ -54,7 +54,7 @@ const WORDING_RULES = `## Title and category
 
 ## Colours
 
-- content_colours: up to three colours a reader associates with what the article is about, most fitting first. These are the brand colours of the main products, platforms or companies in it: an article about moving a shop from Shopify to WooCommerce gives the WooCommerce purple and the Shopify green. Give each as #rrggbb with a short name ("WooCommerce purple"). Use the brand's real colour in a shade on which the banner's title colour stays readable; deepen a pale brand colour rather than using it as it is. Return an empty list when the subject has no colour of its own. Never invent one.
+- content_colours: up to three colours a reader associates with what the article is about, most fitting first. These are the brand colours of the main products, platforms or companies in it: an article about moving a shop from Shopify to WooCommerce gives the WooCommerce purple and the Shopify green. Give each as #rrggbb with a short name ("WooCommerce purple"). Give the colour in the tone the style's palette backgrounds have: where those are saturated, the brand's real colour (deepened if the title would not read on it); where those are pale pastels, a pale tint of the brand colour of the same lightness. Return an empty list when the subject has no colour of its own. Never invent one.
 - background: the banner's background colour, as #rrggbb. When the request says the colour is fixed, return that colour. Otherwise take the first content colour the banner has not used yet. With no content colour left, take one of the style's palette backgrounds that suits the topic and has not been used yet.
 - Decide the background before you draw: the illustration must work on it (see the drawing rules).`;
 
@@ -82,7 +82,7 @@ How to work
 Staying in style
 - The first message of the conversation defines the style and shows sample banners when the style has them. Keep the banner within that style unless the user explicitly wants something else: the style's font, its palettes, its layout and the way its illustrations look.
 - Titles: two or three short lines within the style's limits, one line per "\\n". After a title change the tool reports the measured line widths; fix the title if a line is wider than the style allows.
-- When you change the background colour, keep the badge readable: in most styles the badge label takes the background colour and the badge fill is a very light tint of it. The style's palettes list combinations that work.
+- When you change the background colour, keep the badge readable: pair the badge colours the way the style's palettes do (in some styles the label takes the background colour on a very light fill; in others the label has no box, so its fill equals the background and the label is a deep accent). The style's palettes list combinations that work.
 
 Illustrations
 - draw_illustration replaces the whole illustration, so the SVG you send must be complete. To revise the current artwork, start from its SVG source in the banner state, keep what should stay, and set keep_position to true so the picture stays where it is. For a new composition set keep_position to false and the tool fits it into the illustration area again.
@@ -145,6 +145,7 @@ function styleText(style: StyleDto, m: TextMeasurer, sampleCount: number): strin
           `At most ${c.title.maxLines} lines, each at most ${n1(c.title.maxWidth)} px wide${budget ? ` (about ${budget} characters)` : ''}.`,
       );
     }
+    if (el.role === 'accent') layout.push(`- Accent (${el.type}, takes the colour of the badge label): x ${n1(box.x)}, y ${n1(box.y)}, ${n1(box.w)}×${n1(box.h)} px.`);
     if (el.role === 'badge' && el.type === 'badge') {
       layout.push(`- Category badge: x ${n1(el.x)}, y ${n1(el.y)}, ${n1(box.h)} px tall; ${el.fontFamily} ${el.fontWeight}, ${n1(el.fontSize)} px${el.uppercase ? ', upper case' : ''}.`);
     }
@@ -252,7 +253,7 @@ export function autoRequestText(req: AutoRequest): string {
       ];
   if (req.titleColor) colours.push(`title text: ${req.titleColor}`);
   if (req.fixedBackground && req.badgeFill && req.badgeText) colours.push(`category badge: fill ${req.badgeFill}, label ${req.badgeText}`);
-  if (!req.fixedBackground) colours.push('category badge: the tool derives it from the background (a very light tint as fill, the background colour as label).');
+  if (!req.fixedBackground) colours.push("category badge: the tool derives its colours from the background, the way the style's palettes pair them.");
   parts.push(`<banner_colours>\n${colours.join('\n')}\n</banner_colours>`);
   if (req.note?.trim()) parts.push(`<designer_note>\nThe user asks this of the illustration: ${req.note.trim()}\n</designer_note>`);
   if (req.fixedText) {

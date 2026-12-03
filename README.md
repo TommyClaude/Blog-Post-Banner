@@ -4,7 +4,7 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 
 ## Tính năng
 
-- **Style**: mỗi style gồm lời định nghĩa phong cách viết cho AI, kích thước banner, padding nội dung, font, bảng màu, danh sách category badge, logo và các banner mẫu để AI tham khảo, cùng một bố cục mẫu mà mọi banner mới bắt đầu từ đó. Style **YayCommerce** được cài sẵn (1200 × 628px, padding 108/80/53/80, font Poppins, 22 bảng màu, logo YayCommerce và ba kiểu logo Woo, 12 banner mẫu).
+- **Style**: mỗi style gồm lời định nghĩa phong cách viết cho AI, kích thước banner, padding nội dung, font, bảng màu, danh sách category badge, logo và các banner mẫu để AI tham khảo, cùng một bố cục mẫu mà mọi banner mới bắt đầu từ đó. Hai style được cài sẵn: **NinjaTeam** (1200 × 628px, nền pastel nhạt, tiêu đề tối màu, vạch và nhãn category cùng một màu nhấn, 10 bảng màu, 5 banner mẫu) và **YayCommerce**. Style YayCommerce (1200 × 628px, padding 108/80/53/80, font Poppins, 22 bảng màu, logo YayCommerce và ba kiểu logo Woo, 12 banner mẫu).
 - **Canvas**: chọn, kéo, đổi kích thước phần tử; sửa chữ ngay trên banner (nhấp đúp); đổi font, cỡ chữ, màu; đổi cả bảng màu bằng một cú nhấp; thêm chữ, hình khối, ảnh, logo; đổi màu từng mảng trong hình minh họa AI vẽ; hoàn tác và làm lại; xuất PNG, PNG nét gấp đôi hoặc JPG.
 - **Chế độ tự động**: dán link bài viết (hoặc dán nội dung nếu trang không đọc được). AI đọc bài, viết tiêu đề, chọn category và vẽ hình minh họa đúng style. Chưa ưng thì bấm **Tạo mẫu khác**; các mẫu cũ vẫn nằm ở dải "Các mẫu" bên dưới.
 - **Màu nền theo nội dung**: ở chế độ tự động, AI nhận ra màu thương hiệu của chủ đề bài viết (ví dụ tím WooCommerce và xanh lá Shopify cho bài "Migrate from Shopify to WooCommerce") rồi lấy làm màu nền; các màu còn lại hiện ở cột "Thuộc tính" để đổi bằng một cú nhấp.
@@ -129,6 +129,13 @@ Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố c�
 - Vị trí các phần tử được đo từ 12 banner mẫu. Vài chỗ trong mẫu lệch nhẹ so với padding đã nêu, và bố cục mẫu giữ theo mẫu: mép trái nội dung ở 81px (không phải 80), logo tròn bắt đầu ở 72,75px từ mép trên (logo đầy đủ mới nằm đúng 108px), đáy badge cách mép dưới 46,75px (không phải 53). Khung căn lề trên canvas vẫn vẽ đúng 108/80/53/80; sửa bố cục mẫu trong trang chỉnh style nếu muốn bám tuyệt đối theo padding.
 - Ba kiểu logo Woo có mã `woo-1` (icon vuông), `woo-2` (icon tròn), `woo-3` (chữ tím) và thêm `woo-3-white` (chữ trắng, tạo từ kiểu 3 để đặt trên nền đậm).
 
+## Ghi chú về style NinjaTeam
+
+- Logo mặc định là biểu tượng ninja tròn như trong các banner mẫu; logo đầy đủ có chữ "NINJA TEAM" màu xám đậm cũng có sẵn (chọn ở cột "Thuộc tính" khi nhấp vào logo). Các bản logo chữ trắng không được đưa vào vì không đọc được trên nền pastel.
+- Nhãn category không có khung nền: nó và vạch ngang phía trên dùng chung một màu nhấn, và đổi theo khi đổi bảng màu.
+- Các banner mẫu đặt tiêu đề ở ba cỡ chữ khác nhau (khoảng 48,5px, 50px và 54px); bố cục mẫu dùng 50px. Tiêu đề dài sẽ tự thu nhỏ.
+- Logo Woo dùng chung file với style YayCommerce (kiểu logo mới); kiểu logo Woo cũ hình bong bóng trong banner mẫu không có trong file bạn gửi. Tải lên ở trang chỉnh style nếu muốn dùng.
+
 ## Dữ liệu và sao lưu
 
 Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy), thư mục `files/` chứa ảnh tải lên và file `secret.key` dùng để giải mã các khóa API đã lưu. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
@@ -148,7 +155,7 @@ npm run typecheck
 ```
 shared/        Mô hình banner, bộ dàn chữ và bộ vẽ canvas dùng chung cho trình duyệt và server
 server/src/    API, đăng nhập, lưu trữ, bộ vẽ phía server, phần AI (ai/)
-server/seed/   Logo và banner mẫu của style YayCommerce
+server/seed/   Logo và banner mẫu của hai style cài sẵn
 client/src/    Giao diện: trình chỉnh sửa (editor/), các trang (pages/)
 tests/         Kiểm thử tự động
 ```

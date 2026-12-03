@@ -19,8 +19,9 @@ export const ElementId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
  *  - badge: the category badge ("TOP PICKS", "TUTORIALS", ...)
  *  - illustration: the main artwork
  *  - mark: a secondary logo placed near the artwork (e.g. the Woo logo)
+ *  - accent: a decoration (a rule, a small shape) that takes the colour of the badge label
  */
-export const ROLES = ['logo', 'title', 'badge', 'illustration', 'mark'] as const;
+export const ROLES = ['logo', 'title', 'badge', 'illustration', 'mark', 'accent'] as const;
 export type Role = (typeof ROLES)[number];
 
 const base = {

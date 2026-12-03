@@ -157,6 +157,8 @@ export interface ProviderSettingsDto {
   keyHint: string | null;
   model: string;
   defaultModel: string;
+  /** Models to choose from; the one in use is always among them. */
+  models: Array<{ id: string; label: string }>;
   /** USD per million tokens used for the cost estimate. */
   priceIn: number;
   priceOut: number;

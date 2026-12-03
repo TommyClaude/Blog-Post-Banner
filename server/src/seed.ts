@@ -7,6 +7,7 @@ import type { Config } from './config';
 import { now, type Db } from './db';
 import type { FileStore } from './files';
 import type { StyleConfig } from '../../shared/schema';
+import { NINJA_ASSETS, NINJA_REFERENCES, ninjaTeamConfig } from './seed/ninjateam';
 import { YAY_ASSETS, YAY_REFERENCES, yayCommerceConfig, yayPalettes } from './seed/yaycommerce';
 import type { Settings } from './settings';
 import { createStyle } from './store';
@@ -43,20 +44,54 @@ export function seedStyles(db: Db, files: FileStore, config: Config): void {
 }
 
 /**
- * Bring the built-in style of an existing installation up to date. Each step
- * runs once, so what an administrator removes afterwards stays removed.
+ * Bring an existing installation up to date with what later versions ship.
+ * Each step runs once, so what an administrator removes afterwards stays removed.
  */
-export function upgradeBuiltInStyles(db: Db, settings: Settings): void {
-  if (settings.get('seed_palettes') === '2') return;
-  for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
-    const config = JSON.parse(row.config) as StyleConfig;
-    // The built-in style is the one that uses the seeded files.
-    if (!config.assets.some((a) => a.fileId.startsWith('yc-'))) continue;
-    const have = new Set(config.palettes.map((p) => p.background.toLowerCase()));
-    const missing = yayPalettes().filter((p) => !have.has(p.background.toLowerCase()));
-    if (missing.length === 0) continue;
-    config.palettes = [...config.palettes, ...missing].slice(0, 40);
-    db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(config), now(), row.id);
+export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStore, config: Config): void {
+  if (settings.get('seed_palettes') !== '2') {
+    for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
+      const style = JSON.parse(row.config) as StyleConfig;
+      // The YayCommerce style is the one that uses its seeded files.
+      if (!style.assets.some((a) => a.fileId === 'yc-yay-circle')) continue;
+      const have = new Set(style.palettes.map((p) => p.background.toLowerCase()));
+      const missing = yayPalettes().filter((p) => !have.has(p.background.toLowerCase()));
+      if (missing.length === 0) continue;
+      style.palettes = [...style.palettes, ...missing].slice(0, 40);
+      db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
+    }
+    settings.set('seed_palettes', '2');
   }
-  settings.set('seed_palettes', '2');
+
+  if (settings.get('seed_ninjateam') !== '1') {
+    const dir = path.join(config.seedDir, 'ninjateam');
+    for (const file of [...NINJA_ASSETS, ...NINJA_REFERENCES]) {
+      files.create({ id: file.id, data: fs.readFileSync(path.join(dir, file.path)), name: file.name, ownerId: null, purpose: 'style' });
+    }
+    // Its Woo marks are the files of the YayCommerce style; they are stored again in case that style's files were never seeded here.
+    for (const file of YAY_ASSETS.filter((a) => a.kind === 'mark')) {
+      if (!files.row(file.id)) files.create({ id: file.id, data: fs.readFileSync(path.join(config.seedDir, 'yaycommerce', file.path)), name: file.name, ownerId: null, purpose: 'style' });
+    }
+    createStyle(db, {
+      name: 'NinjaTeam',
+      description: 'Banner blog NinjaTeam: nền pastel nhạt, tiêu đề tối màu, vạch và nhãn category cùng màu nhấn, hình minh họa phẳng bên phải.',
+      config: ninjaTeamConfig(),
+    });
+    settings.set('seed_ninjateam', '1');
+  }
+}
+
+/**
+ * Requests logged before costs were recorded get an estimate at today's prices, once.
+ * Those rows do not say how much of the input came from the prompt cache, so the estimate is on the high side.
+ */
+export function backfillCosts(db: Db, settings: Settings): void {
+  if (settings.get('cost_backfill') === '1') return;
+  const rows = db.all<{ id: number; model: string | null; input_tokens: number; output_tokens: number }>(
+    `SELECT id, model, input_tokens, output_tokens FROM generations WHERE provider = 'anthropic' AND cost_usd = 0 AND (input_tokens > 0 OR output_tokens > 0)`,
+  );
+  for (const row of rows) {
+    const cost = settings.cost('anthropic', row.model ?? 'claude-opus-5-5', { inputTokens: row.input_tokens, outputTokens: row.output_tokens });
+    db.run('UPDATE generations SET cost_usd = ? WHERE id = ?', cost, row.id);
+  }
+  settings.set('cost_backfill', '1');
 }

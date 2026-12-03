@@ -149,7 +149,7 @@ describe('user administration', () => {
 describe('styles', () => {
   it('ships the YayCommerce style', async () => {
     const { data } = await alice.json<{ styles: StyleDto[] }>('GET', '/api/styles');
-    expect(data.styles).toHaveLength(1);
+    expect(data.styles.map((st) => st.name)).toEqual(['YayCommerce', 'NinjaTeam']);
     const style = data.styles[0];
     expect(style.name).toBe('YayCommerce');
     expect(style.config).toMatchObject({ width: 1200, height: 628, fontFamily: 'Poppins', padding: { top: 108, right: 80, bottom: 53, left: 80 } });

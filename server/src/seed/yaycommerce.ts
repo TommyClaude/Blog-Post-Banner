@@ -10,7 +10,7 @@ export interface SeedFile {
   name: string;
 }
 
-interface SeedAsset extends SeedFile {
+export interface SeedAsset extends SeedFile {
   key: string;
   kind: 'logo' | 'mark' | 'image';
   width: number;

@@ -99,7 +99,8 @@ export class AiService {
         ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}),
         // When a safety classifier declines a request, the API retries it on the
         // model Anthropic recommends, inside the same call.
-        ...(fallbacks ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
+        // Haiku models have no such fallback, and the API rejects the option for them.
+        ...(fallbacks && !model.includes('haiku') ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
       },
       { signal },
     );

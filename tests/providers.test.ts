@@ -11,7 +11,7 @@ import { contrastRatio, paletteForBackground, readableBackground } from '../shar
 import type { BannerDoc } from '../shared/schema';
 import { cleanImage } from '../server/src/ai/images';
 import { MIGRATIONS, openDb } from '../server/src/db';
-import { upgradeBuiltInStyles } from '../server/src/seed';
+import { backfillCosts, upgradeBuiltInStyles } from '../server/src/seed';
 import { getStyle, updateStyle } from '../server/src/store';
 import { Session, startTestApp, type TestApp } from './helpers/app';
 import { startMockAnthropic, type MockAnthropic, type MockBlock } from './helpers/mock-anthropic';
@@ -344,12 +344,12 @@ describe('cleaning a returned picture', () => {
 
 describe('upgrading an existing installation', () => {
   it('adds the new palettes to the built-in style once', () => {
-    const { db, settings: s } = app.deps;
+    const { db, settings: s, files, config } = app.deps;
     const style = getStyle(db, 1);
     const old = { ...style.config, palettes: style.config.palettes.slice(0, 12) };
     updateStyle(db, 1, { name: style.name, description: style.description, config: old, archived: false });
     db.run(`DELETE FROM settings WHERE key = 'seed_palettes'`);
-    upgradeBuiltInStyles(db, s);
+    upgradeBuiltInStyles(db, s, files, config);
     const upgraded = getStyle(db, 1).config.palettes;
     expect(upgraded).toHaveLength(22);
     expect(upgraded.slice(0, 12)).toEqual(old.palettes);
@@ -357,9 +357,42 @@ describe('upgrading an existing installation', () => {
 
     // Palettes an administrator removes afterwards do not come back.
     updateStyle(db, 1, { name: style.name, description: style.description, config: old, archived: false });
-    upgradeBuiltInStyles(db, s);
+    upgradeBuiltInStyles(db, s, files, config);
     expect(getStyle(db, 1).config.palettes).toHaveLength(12);
     updateStyle(db, 1, { name: style.name, description: style.description, config: style.config, archived: false });
+  });
+
+  it('offers a list of models with the recommended one first, and keeps Haiku free of the fallback option', async () => {
+    const s0 = await settings();
+    expect(s0.providers.map((p) => p.models[0].id)).toEqual(['claude-opus-5-5', 'gpt-image-2.6-flare', 'gemini-nano-banana-2.1']);
+    expect(s0.providers.every((p) => p.models.some((m) => m.id === p.model) && p.defaultModel === p.models[0].id)).toBe(true);
+    // A model from outside the list stays selectable while it is in use.
+    const custom = provider((await admin.json<AiSettingsDto>('PUT', '/api/admin/ai/openai', { model: 'gpt-image-9' })).data, 'openai');
+    expect(custom.models.at(-1)).toEqual({ id: 'gpt-image-9', label: 'gpt-image-9 — đang dùng' });
+    await admin.json('PUT', '/api/admin/ai/openai', { model: null });
+
+    await admin.json('PUT', '/api/admin/ai/anthropic', { model: 'claude-haiku-5-5' });
+    const banner = await newBanner();
+    mock.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE })).events);
+    expect(mock.requests[0].body.model).toBe('claude-haiku-5-5');
+    expect(mock.requests[0].body.fallbacks).toBeUndefined();
+    expect(mock.requests[0].headers['anthropic-beta'] ?? '').not.toContain('fallback');
+    await admin.json('PUT', '/api/admin/ai/anthropic', { model: null });
+  });
+
+  it('estimates the cost of requests logged before costs were recorded, once', () => {
+    const { db, settings: s } = app.deps;
+    db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, model, input_tokens, output_tokens, status, created_at) VALUES (1, 1, 'auto', 'anthropic', 'claude-opus-5-5', 13614, 3869, 'ok', '2026-12-01T00:00:00.000Z')`);
+    const { id } = db.get<{ id: number }>('SELECT MAX(id) AS id FROM generations')!;
+    db.run(`DELETE FROM settings WHERE key = 'cost_backfill'`);
+    backfillCosts(db, s);
+    expect(db.get<{ cost_usd: number }>('SELECT cost_usd FROM generations WHERE id = ?', id)!.cost_usd).toBeCloseTo((13614 * 4 + 3869 * 20) / 1e6, 9);
+    db.run('UPDATE generations SET cost_usd = 0 WHERE id = ?', id);
+    backfillCosts(db, s);
+    expect(db.get<{ cost_usd: number }>('SELECT cost_usd FROM generations WHERE id = ?', id)!.cost_usd).toBe(0);
+    db.run('DELETE FROM generations WHERE id = ?', id);
   });
 
   it('migrates a database of the first version and keeps its usage records', () => {

@@ -116,7 +116,9 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
       keySource,
       keyHint: keySource === 'saved' ? saved.keyHint : null,
       model,
-      defaultModel: id === 'anthropic' ? 'claude-opus-5-5' : info.defaultModel,
+      defaultModel: info.defaultModel,
+      // A model set outside the list (through ANTHROPIC_MODEL, for instance) stays selectable.
+      models: info.models.some((m) => m.id === model) ? info.models : [...info.models, { id: model, label: `${model} — đang dùng` }],
       priceIn: prices.priceIn,
       priceOut: prices.priceOut,
       customPrice: prices.custom,

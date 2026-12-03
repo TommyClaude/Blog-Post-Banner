@@ -29,7 +29,7 @@ export function replaceElement(doc: BannerDoc, id: string, next: BannerElement):
   return { ...doc, elements: doc.elements.map((e) => (e.id === id ? next : e)) };
 }
 
-/** Recolour the background, the title and the badge from a palette entry. */
+/** Recolour the background, the title, the badge and the accents from a palette entry. */
 export function applyPalette(doc: BannerDoc, palette: Palette): BannerDoc {
   return {
     ...doc,
@@ -37,6 +37,8 @@ export function applyPalette(doc: BannerDoc, palette: Palette): BannerDoc {
     elements: doc.elements.map((el) => {
       if (el.role === 'title' && el.type === 'text') return { ...el, color: palette.title };
       if (el.role === 'badge' && el.type === 'badge') return { ...el, fill: palette.badgeFill, color: palette.badgeText };
+      if (el.role === 'accent' && el.type === 'shape') return { ...el, fill: palette.badgeText };
+      if (el.role === 'accent' && el.type === 'text') return { ...el, color: palette.badgeText };
       return el;
     }),
   };
@@ -125,6 +127,26 @@ export function readableBackground(background: string, textColor: string): strin
   return out;
 }
 
+/** A deep, saturated colour of the same hue as `hex`: an accent that reads on a pale background of that hue. */
+export function accentOf(hex: string): string {
+  const [r, g, b] = rgbOf(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  // A grey background has no hue to deepen; it gets a dark slate.
+  if (d < 0.02) return '#3b4a6b';
+  const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
+  const s = 0.75;
+  const l = 0.33;
+  const q = l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t: number) => {
+    const k = (t + 1) % 1;
+    return k < 1 / 6 ? p + (q - p) * 6 * k : k < 1 / 2 ? q : k < 2 / 3 ? p + (q - p) * (2 / 3 - k) * 6 : p;
+  };
+  return hexOf([channel(h + 1 / 3), channel(h), channel(h - 1 / 3)].map((v) => v * 255));
+}
+
 /**
  * The palette for a background colour: the style's own entry when the colour is
  * one of its palettes, otherwise one built the way the palettes are (the badge
@@ -134,6 +156,9 @@ export function paletteForBackground(background: string, palettes: Palette[], ti
   const bg = background.slice(0, 7).toLowerCase();
   const known = palettes.find((p) => p.background.toLowerCase() === bg);
   if (known) return known;
+  // A style whose category label has no box (its fill is the background) pairs a pale background with a deep accent of the same hue.
+  const boxless = palettes.length > 0 && palettes.every((p) => p.badgeFill.toLowerCase() === p.background.toLowerCase());
+  if (boxless) return { background: bg, title: titleColor, badgeFill: bg, badgeText: accentOf(bg) };
   const light = luminance(titleColor) > 0.5;
   return { background: bg, title: titleColor, badgeFill: mixHex(bg, light ? '#ffffff' : '#000000', 0.9), badgeText: bg };
 }

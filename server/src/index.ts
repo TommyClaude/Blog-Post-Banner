@@ -6,7 +6,7 @@ import { createApp, DEV_CLIENT_PORT, hasBuiltClient } from './app';
 import { loadConfig } from './config';
 import { openDb } from './db';
 import { FileStore } from './files';
-import { seedAdmin, seedStyles, upgradeBuiltInStyles } from './seed';
+import { backfillCosts, seedAdmin, seedStyles, upgradeBuiltInStyles } from './seed';
 import { Settings } from './settings';
 
 const config = loadConfig();
@@ -15,7 +15,8 @@ const files = new FileStore(db, path.join(config.dataDir, 'files'));
 await seedAdmin(db, config);
 const settings = new Settings(db, config.dataDir);
 seedStyles(db, files, config);
-upgradeBuiltInStyles(db, settings);
+upgradeBuiltInStyles(db, settings, files, config);
+backfillCosts(db, settings);
 
 // Node reads NODE_USE_ENV_PROXY before it loads an --env-file, so a value that only lives in .env never takes effect.
 if (process.env.NODE_USE_ENV_PROXY === '1' && !envProxyActive()) {

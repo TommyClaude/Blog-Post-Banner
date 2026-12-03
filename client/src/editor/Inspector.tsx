@@ -15,6 +15,7 @@ const ROLE_LABELS: Record<Role, string> = {
   badge: 'Category badge',
   illustration: 'Hình minh họa',
   mark: 'Logo phụ (Woo…)',
+  accent: 'Chi tiết nhấn (theo màu nhãn category)',
 };
 
 export function Section({ title, children }: { title?: string; children: ReactNode }) {
@@ -441,7 +442,8 @@ function BannerInspector() {
               aria-label={`Bảng màu ${i + 1}`}
               onClick={() => store.getState().change((d) => applyPalette(d, p))}
             >
-              <span style={{ background: p.badgeFill }} />
+              {/* A label without a box has the background as its fill; the chip then shows the label colour. */}
+              <span style={{ background: p.badgeFill.toLowerCase() === p.background.toLowerCase() ? p.badgeText : p.badgeFill }} />
             </button>
           ))}
         </div>
