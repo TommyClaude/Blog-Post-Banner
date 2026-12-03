@@ -377,6 +377,23 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 
 
 /** "03/12/2026 15:40" for an ISO timestamp, or a dash when there is none. */
+/** How long ago a moment was, in words ("2 giờ trước", "2 hours ago"); a date for anything older than a month. */
+export function formatAgo(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const seconds = (d.getTime() - Date.now()) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style: 'short' });
+  // Under a minute reads as "now"; then minutes, hours and days.
+  if (Math.abs(seconds) < 60) return rtf.format(0, 'second');
+  const steps: Array<[Intl.RelativeTimeFormatUnit, number, number]> = [['minute', 60, 60], ['hour', 3600, 24], ['day', 86400, 30]];
+  for (const [unit, size, limit] of steps) {
+    const value = Math.round(seconds / size);
+    if (Math.abs(value) < limit) return rtf.format(value, unit);
+  }
+  return new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);

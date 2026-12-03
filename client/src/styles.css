@@ -831,8 +831,9 @@ td > .tag:first-child {
   gap: 18px;
 }
 .banner-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -844,9 +845,9 @@ td > .tag:first-child {
   box-shadow: 0 6px 20px rgba(15, 18, 28, 0.08);
 }
 .banner-thumb {
-  grid-column: 1 / -1;
   display: block;
   aspect-ratio: 1200 / 628;
+  border-bottom: 1px solid var(--line);
   background: var(--canvas);
 }
 .banner-thumb img {
@@ -857,18 +858,22 @@ td > .tag:first-child {
 }
 .banner-info {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 8px;
   min-width: 0;
-  padding: 10px 4px 12px 14px;
+  padding: 12px 14px 14px;
 }
 .banner-name {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--text);
+  font-size: 14.5px;
   font-weight: 600;
+  line-height: 1.35;
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .banner-name:hover {
   color: var(--accent);
@@ -877,10 +882,56 @@ td > .tag:first-child {
   color: var(--muted);
   font-size: 12px;
 }
-.banner-actions {
+/* A library card's style, variant count and age, on one line. */
+.banner-card-meta {
   display: flex;
+  /* Pinned to the card's bottom, so cards in a row line up whether their name takes one line or two. */
+  margin-top: auto;
   align-items: center;
-  padding-right: 8px;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.banner-card-meta time {
+  flex: none;
+}
+/* The style a banner uses, as a small pill. */
+.banner-style {
+  overflow: hidden;
+  flex: none;
+  max-width: 50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted-strong);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+/* Rename and delete sit on the thumbnail's top-right corner, on a frosted chip. */
+.banner-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  box-shadow: 0 2px 10px rgba(15, 18, 28, 0.14);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.banner-card:hover .banner-actions,
+.banner-card:focus-within .banner-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .banner-actions {
+    opacity: 1;
+  }
 }
 
 .style-picker {

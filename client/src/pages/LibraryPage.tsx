@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { variantThumbUrl, type BannerDetailDto, type BannerSummaryDto, type StyleDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { DocPreview } from '../components/DocPreview';
-import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatDate, IconButton, Modal, Pagination, Spinner, toast } from '../components/ui';
+import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatAgo, formatDate, IconButton, Modal, Pagination, Spinner, toast } from '../components/ui';
 import { t } from '../i18n';
 
 /** The name the server gives a banner nobody has named yet; only its display is translated. */
@@ -277,14 +277,7 @@ export function LibraryPage() {
             <Link to={`/banners/${banner.id}`} className="banner-thumb" aria-label={t('Mở banner {name}', { name: displayName(banner) })}>
               <img src={variantThumbUrl(banner.currentVariantId, banner.currentVariantUpdatedAt, 0.5)} alt="" loading="lazy" />
             </Link>
-            <div className="banner-info">
-              <Link to={`/banners/${banner.id}`} className="banner-name" title={displayName(banner)}>
-                {displayName(banner)}
-              </Link>
-              <span className="banner-meta">
-                {banner.styleName} · {banner.variantCount === 1 ? t('1 mẫu') : t('{n} mẫu', { n: banner.variantCount })} · {t('sửa {date}', { date: formatDate(banner.updatedAt) })}
-              </span>
-            </div>
+            {/* Over the thumbnail's corner, shown on hover (always on touch screens), so the name gets the card's full width. */}
             <div className="banner-actions">
               <IconButton label={t('Đổi tên')} onClick={() => setRenaming(banner)}>
                 <Pencil size={15} />
@@ -292,6 +285,19 @@ export function LibraryPage() {
               <IconButton label={t('Xóa banner')} className="is-danger" onClick={() => void remove(banner)}>
                 <Trash2 size={15} />
               </IconButton>
+            </div>
+            <div className="banner-info">
+              <Link to={`/banners/${banner.id}`} className="banner-name" title={displayName(banner)}>
+                {displayName(banner)}
+              </Link>
+              <div className="banner-card-meta">
+                <span className="banner-style">{banner.styleName}</span>
+                <span>{banner.variantCount === 1 ? t('1 mẫu') : t('{n} mẫu', { n: banner.variantCount })}</span>
+                <span aria-hidden="true">·</span>
+                <time dateTime={banner.updatedAt} title={t('Sửa lần cuối {date}', { date: formatDate(banner.updatedAt) })}>
+                  {formatAgo(banner.updatedAt)}
+                </time>
+              </div>
             </div>
           </article>
         ))}
