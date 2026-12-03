@@ -82,3 +82,58 @@ export function replaceSvgColor(svg: string, from: string, to: string): string {
   const pattern = new RegExp(`${from.replace('#', '#')}\\b`, 'gi');
   return svg.replace(pattern, to.toLowerCase());
 }
+
+// ---------------------------------------------------------------------------
+// Colours
+
+function rgbOf(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function hexOf(rgb: number[]): string {
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Blend `a` towards `b`; `t` = 0 gives `a`, 1 gives `b`. */
+export function mixHex(a: string, b: string, t: number): string {
+  const [x, y] = [rgbOf(a), rgbOf(b)];
+  return hexOf(x.map((v, i) => v + (y[i] - v) * t));
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = rgbOf(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two "#rrggbb" colours (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Contrast below which text of `textColor` stops reading on a banner background. */
+const MIN_BACKGROUND_CONTRAST = 1.9;
+
+/** Darken a background (or lighten it, under dark text) until text of `textColor` reads on it. */
+export function readableBackground(background: string, textColor: string): string {
+  const towards = luminance(textColor) > 0.5 ? '#000000' : '#ffffff';
+  let out = background.slice(0, 7).toLowerCase();
+  for (let i = 0; i < 12 && contrastRatio(out, textColor) < MIN_BACKGROUND_CONTRAST; i++) out = mixHex(out, towards, 0.08);
+  return out;
+}
+
+/**
+ * The palette for a background colour: the style's own entry when the colour is
+ * one of its palettes, otherwise one built the way the palettes are (the badge
+ * is a very light tint of the background and its label takes the background colour).
+ */
+export function paletteForBackground(background: string, palettes: Palette[], titleColor = '#ffffff'): Palette {
+  const bg = background.slice(0, 7).toLowerCase();
+  const known = palettes.find((p) => p.background.toLowerCase() === bg);
+  if (known) return known;
+  const light = luminance(titleColor) > 0.5;
+  return { background: bg, title: titleColor, badgeFill: mixHex(bg, light ? '#ffffff' : '#000000', 0.9), badgeText: bg };
+}

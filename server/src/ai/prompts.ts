@@ -32,7 +32,7 @@ Composition
 
 Look
 - Follow the style definition and the sample banners: the same kind of subject, level of detail and colour habits. Never copy a sample.
-- Everything must read clearly on the banner's background colour, which every request states. Do not fill a large shape with the background colour or a near match: it would vanish. Large surfaces are white or very light; stronger accent colours go on smaller details.
+- Everything must read clearly on the banner's background colour: the one the request fixes, or the one you return as "background". Do not fill a large shape with the background colour or a near match: it would vanish. Large surfaces are white or very light; stronger accent colours go on smaller details.
 - For soft shadows define one filter in <defs> and reuse it, for example <filter id='shadow' x='-20%' y='-20%' width='140%' height='150%'><feDropShadow dx='0' dy='8' stdDeviation='10' flood-color='#0b2545' flood-opacity='0.16'/></filter>.
 - Text inside the artwork: at most three short labels (a number, a price, one or two words), and only where they carry the idea. Use the style's font with font-weight 500–700, and text-anchor for alignment. Show body copy as rounded grey bars, never as real sentences. Never repeat the banner title inside the artwork.
 - No photographs, no realistic faces, and no third-party logos drawn by hand: logos come from the style's ready-made marks (next section).
@@ -50,7 +50,13 @@ const WORDING_RULES = `## Title and category
 - title_lines: the banner title already broken into lines, one string per line. Keep the language of the article. Rewrite the headline into a short, specific title of about three to seven words: drop counts, years and filler ("10 Best WooCommerce Lottery Plugins in 2025 (Free & Paid)" becomes "Best WooCommerce" / "Lottery Plugins"). Use Title Case for English and no closing punctuation.
 - Use two or three lines, never more than the style allows, each within the character budget given in the style section. Break at natural phrase boundaries, keep the lines visually balanced, and give the brand or the key noun a line of its own where that reads well. The tool measures the real widths and re-wraps a line that turns out too wide.
 - category: the label of the category badge. Pick the one from the style's list that matches the kind of article.
-- concept: one sentence in Vietnamese that says what the illustration shows. The user sees it as the caption of this variant.`;
+- concept: one sentence in Vietnamese that says what the illustration shows. The user sees it as the caption of this variant.
+
+## Colours
+
+- content_colours: up to three colours a reader associates with what the article is about, most fitting first. These are the brand colours of the main products, platforms or companies in it: an article about moving a shop from Shopify to WooCommerce gives the WooCommerce purple and the Shopify green. Give each as #rrggbb with a short name ("WooCommerce purple"). Use the brand's real colour in a shade on which the banner's title colour stays readable; deepen a pale brand colour rather than using it as it is. Return an empty list when the subject has no colour of its own. Never invent one.
+- background: the banner's background colour, as #rrggbb. When the request says the colour is fixed, return that colour. Otherwise take the first content colour the banner has not used yet. With no content colour left, take one of the style's palette backgrounds that suits the topic and has not been used yet.
+- Decide the background before you draw: the illustration must work on it (see the drawing rules).`;
 
 export const AUTO_SYSTEM = `You are a senior graphic designer who makes header banners for blog posts. You work inside a banner tool. The tool owns the layout: it places the logo, the title and the category badge according to the style's template. You decide the wording and draw the illustration, and the tool fits your artwork into the style's illustration area.
 
@@ -205,7 +211,12 @@ export async function stylePack(style: StyleDto, files: FileSource, m: TextMeasu
 
 export interface AutoRequest {
   article: Article;
-  background: string;
+  /** The colour the user keeps, or null when the model chooses the background. */
+  fixedBackground: string | null;
+  /** Backgrounds of the banner's other variants. */
+  usedBackgrounds: string[];
+  /** What the user asks of the illustration, in their words. */
+  note?: string;
   titleColor: string | null;
   badgeFill: string | null;
   badgeText: string | null;
@@ -233,10 +244,17 @@ export function autoRequestText(req: AutoRequest): string {
       .filter(Boolean)
       .join('\n'),
   );
-  const colours = [`background: ${req.background}`];
+  const colours = req.fixedBackground
+    ? [`background (fixed by the user; return it as "background"): ${req.fixedBackground}`]
+    : [
+        'background: your choice, by the rules under "Colours".' +
+          (req.usedBackgrounds.length ? ` Already used by this banner's other variants, so choose another: ${req.usedBackgrounds.join(', ')}.` : ''),
+      ];
   if (req.titleColor) colours.push(`title text: ${req.titleColor}`);
-  if (req.badgeFill && req.badgeText) colours.push(`category badge: fill ${req.badgeFill}, label ${req.badgeText}`);
+  if (req.fixedBackground && req.badgeFill && req.badgeText) colours.push(`category badge: fill ${req.badgeFill}, label ${req.badgeText}`);
+  if (!req.fixedBackground) colours.push('category badge: the tool derives it from the background (a very light tint as fill, the background colour as label).');
   parts.push(`<banner_colours>\n${colours.join('\n')}\n</banner_colours>`);
+  if (req.note?.trim()) parts.push(`<designer_note>\nThe user asks this of the illustration: ${req.note.trim()}\n</designer_note>`);
   if (req.fixedText) {
     parts.push(
       `<fixed_text>\nThe user keeps the current wording. Return exactly these values and design the illustration around them.\n` +
@@ -261,10 +279,21 @@ export function autoOutputSchema(config: StyleConfig): Record<string, unknown> {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['title_lines', 'category', 'concept', 'mark', 'svg'],
+    required: ['title_lines', 'category', 'content_colours', 'background', 'concept', 'mark', 'svg'],
     properties: {
       title_lines: { type: 'array', items: { type: 'string' }, description: 'The banner title, one string per line.' },
       category: categories.length ? { type: 'string', enum: categories } : { type: 'string', description: 'Short label for the category badge.' },
+      content_colours: {
+        type: 'array',
+        description: 'Brand colours of what the article is about, most fitting first; empty when it has none.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['hex', 'name'],
+          properties: { hex: { type: 'string', description: '#rrggbb' }, name: { type: 'string', description: 'Short name, e.g. "WooCommerce purple".' } },
+        },
+      },
+      background: { type: 'string', description: 'The background colour of the banner, #rrggbb.' },
       concept: { type: 'string', description: 'One sentence in Vietnamese describing what the illustration shows.' },
       mark: {
         type: 'object',

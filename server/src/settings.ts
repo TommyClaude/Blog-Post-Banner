@@ -1,0 +1,212 @@
+// Settings an administrator changes in the app: the API keys of the AI
+// providers, their models, the prices used for cost estimates and budgets.
+// Keys are encrypted with a key file that lives next to the database, so a copy
+// of the database alone does not reveal them.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ProviderId } from '../../shared/api';
+import type { Db } from './db';
+
+export const PROVIDER_IDS: ProviderId[] = ['anthropic', 'openai', 'gemini'];
+
+export interface ProviderInfo {
+  label: string;
+  purpose: string;
+  /** Environment variable that can supply the key instead of the settings page. */
+  envKey: string;
+  defaultModel: string;
+  billingUrl: string;
+}
+
+export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
+  anthropic: {
+    label: 'Claude (Anthropic)',
+    purpose: 'Đọc bài, viết tiêu đề, chọn màu, vẽ hình minh họa vector và chat',
+    envKey: 'ANTHROPIC_API_KEY',
+    defaultModel: 'claude-opus-5-5',
+    billingUrl: 'https://console.anthropic.com/settings/billing',
+  },
+  openai: {
+    label: 'ChatGPT (OpenAI)',
+    purpose: 'Tạo hình minh họa dạng ảnh',
+    envKey: 'OPENAI_API_KEY',
+    defaultModel: 'gpt-image-2.6-flare',
+    billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
+  },
+  gemini: {
+    label: 'Gemini (Google)',
+    purpose: 'Tạo hình minh họa dạng ảnh',
+    envKey: 'GEMINI_API_KEY',
+    defaultModel: 'gemini-nano-banana-2.1',
+    billingUrl: 'https://aistudio.google.com/usage',
+  },
+};
+
+/** USD per million tokens: [input, output]. Used until an administrator enters other prices. */
+const PRICES: Array<[RegExp, number, number]> = [
+  [/^claude-(fable|mythos)-5-2/, 8, 40],
+  [/^claude-(fable|mythos)-5/, 10, 50],
+  [/^claude-opus-5-5/, 4, 20],
+  [/^claude-opus/, 5, 25],
+  [/^claude-sonnet/, 2, 10],
+  [/^claude-haiku-5/, 0.1, 0.5],
+  [/^claude-haiku/, 1, 5],
+  [/^gpt-image/, 5, 30],
+  [/^gemini-3-pro-image/, 2, 120],
+  [/^gemini-3\.1-flash-image/, 0.5, 60],
+  [/^gemini-3\.1-flash-lite-image/, 0.25, 30],
+  [/^gemini-nano-banana/, 1.5, 30],
+  [/^gemini/, 0.3, 30],
+];
+
+export function defaultPrice(model: string): { priceIn: number; priceOut: number } {
+  const hit = PRICES.find(([re]) => re.test(model));
+  return hit ? { priceIn: hit[1], priceOut: hit[2] } : { priceIn: 0, priceOut: 0 };
+}
+
+export interface ProviderSettings {
+  /** Encrypted key, or null when none is saved. */
+  key: string | null;
+  keyHint: string | null;
+  model: string | null;
+  priceIn: number | null;
+  priceOut: number | null;
+  budgetUsd: number | null;
+}
+
+const EMPTY: ProviderSettings = { key: null, keyHint: null, model: null, priceIn: null, priceOut: null, budgetUsd: null };
+
+export interface ProviderPatch {
+  /** A new key; null removes the saved one. */
+  apiKey?: string | null;
+  model?: string | null;
+  priceIn?: number | null;
+  priceOut?: number | null;
+  budgetUsd?: number | null;
+}
+
+export interface TokenCounts {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+}
+
+export class Settings {
+  private secret: Buffer | null = null;
+  private cache: Record<ProviderId, ProviderSettings> | null = null;
+
+  constructor(
+    private readonly db: Db,
+    private readonly dataDir: string,
+  ) {}
+
+  // -- generic values
+
+  get(key: string): string | null {
+    return this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? null;
+  }
+
+  set(key: string, value: string): void {
+    this.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  // -- encryption of API keys
+
+  private secretKey(): Buffer {
+    if (this.secret) return this.secret;
+    const file = path.join(this.dataDir, 'secret.key');
+    try {
+      this.secret = Buffer.from(fs.readFileSync(file, 'utf8').trim(), 'base64');
+    } catch {
+      this.secret = crypto.randomBytes(32);
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      fs.writeFileSync(file, this.secret.toString('base64'), { mode: 0o600 });
+    }
+    return this.secret;
+  }
+
+  private encrypt(plain: string): string {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', this.secretKey(), iv);
+    const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+    return [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64')).join('.');
+  }
+
+  /** Null when the key file changed since the value was saved (the key must be entered again). */
+  private decrypt(stored: string): string | null {
+    try {
+      const [iv, tag, body] = stored.split('.').map((part) => Buffer.from(part, 'base64'));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', this.secretKey(), iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
+    } catch {
+      return null;
+    }
+  }
+
+  // -- providers
+
+  private all(): Record<ProviderId, ProviderSettings> {
+    if (this.cache) return this.cache;
+    let stored: Partial<Record<ProviderId, Partial<ProviderSettings>>> = {};
+    try {
+      stored = JSON.parse(this.get('ai_providers') ?? '{}');
+    } catch {
+      // Unreadable settings start over empty.
+    }
+    this.cache = Object.fromEntries(PROVIDER_IDS.map((id) => [id, { ...EMPTY, ...(stored[id] ?? {}) }])) as Record<ProviderId, ProviderSettings>;
+    return this.cache;
+  }
+
+  provider(id: ProviderId): ProviderSettings {
+    return this.all()[id];
+  }
+
+  update(id: ProviderId, patch: ProviderPatch): void {
+    const next = { ...this.all()[id] };
+    if (patch.apiKey !== undefined) {
+      const key = patch.apiKey?.trim() || null;
+      next.key = key ? this.encrypt(key) : null;
+      next.keyHint = key ? key.slice(-4) : null;
+    }
+    if (patch.model !== undefined) next.model = patch.model?.trim() || null;
+    if (patch.priceIn !== undefined) next.priceIn = patch.priceIn;
+    if (patch.priceOut !== undefined) next.priceOut = patch.priceOut;
+    if (patch.budgetUsd !== undefined) next.budgetUsd = patch.budgetUsd;
+    const all = { ...this.all(), [id]: next };
+    this.set('ai_providers', JSON.stringify(all));
+    this.cache = all;
+  }
+
+  /** The key saved in the settings page, if any. */
+  savedKey(id: ProviderId): string | null {
+    const stored = this.provider(id).key;
+    return stored ? this.decrypt(stored) : null;
+  }
+
+  /** The key to use: the saved one, else the provider's environment variable. */
+  apiKey(id: ProviderId): string | null {
+    return this.savedKey(id) ?? (process.env[PROVIDERS[id].envKey]?.trim() || null);
+  }
+
+  model(id: ProviderId, fallback = PROVIDERS[id].defaultModel): string {
+    return this.provider(id).model ?? fallback;
+  }
+
+  prices(id: ProviderId, model: string): { priceIn: number; priceOut: number; custom: boolean } {
+    const p = this.provider(id);
+    const d = defaultPrice(model);
+    return { priceIn: p.priceIn ?? d.priceIn, priceOut: p.priceOut ?? d.priceOut, custom: p.priceIn !== null || p.priceOut !== null };
+  }
+
+  /** Estimated cost of a request in USD. Cached input is billed at a fraction of the input price, cache writes at a premium. */
+  cost(id: ProviderId, model: string, t: TokenCounts): number {
+    const { priceIn, priceOut } = this.prices(id, model);
+    const read = t.cacheReadTokens ?? 0;
+    const write = t.cacheWriteTokens ?? 0;
+    const plain = Math.max(0, t.inputTokens - read - write);
+    return (plain * priceIn + read * priceIn * 0.05 + write * priceIn * 1.25 + t.outputTokens * priceOut) / 1_000_000;
+  }
+}

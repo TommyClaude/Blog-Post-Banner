@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AdminBannerDto, AdminUserDto } from '../../../shared/api';
+import type { AdminBannerDto, AdminUserDto, AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import { testImageKey } from '../ai/images';
+import { PROVIDER_IDS, PROVIDERS } from '../settings';
 import { destroyUserSessions, hashPassword, requireAdmin, toUserDto, type UserRow } from '../auth';
 import type { Deps } from '../app';
 import { now, type Db } from '../db';
@@ -49,7 +51,89 @@ function activeAdminCount(db: Db, exceptId: number): number {
   return db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0 AND id != ?`, exceptId)!.n;
 }
 
-export function adminRoutes({ db, files }: Deps): Router {
+const Price = z.number().min(0).max(100_000).nullable();
+const UpdateProvider = z.strictObject({
+  apiKey: z.string().trim().min(8, 'Khóa API quá ngắn').max(500).nullable().optional(),
+  model: z.string().trim().max(100).nullable().optional(),
+  priceIn: Price.optional(),
+  priceOut: Price.optional(),
+  budgetUsd: z.number().min(0).max(10_000_000).nullable().optional(),
+});
+
+const ProviderParam = z.enum(['anthropic', 'openai', 'gemini']);
+
+interface UsageRow {
+  provider: ProviderId;
+  requests: number;
+  failed: number;
+  input_tokens: number;
+  output_tokens: number;
+  images: number;
+  cost_usd: number;
+}
+
+const NO_USAGE: UsageDto = { requests: 0, failed: 0, inputTokens: 0, outputTokens: 0, images: 0, costUsd: 0 };
+
+function usageSince(db: Db, since: string): Map<ProviderId, UsageDto> {
+  const rows = db.all<UsageRow>(
+    `SELECT provider, COUNT(*) AS requests, SUM(status != 'ok') AS failed, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+            SUM(images) AS images, SUM(cost_usd) AS cost_usd
+     FROM generations WHERE created_at >= ? GROUP BY provider`,
+    since,
+  );
+  return new Map(rows.map((r) => [r.provider, { requests: r.requests, failed: r.failed, inputTokens: r.input_tokens, outputTokens: r.output_tokens, images: r.images, costUsd: r.cost_usd }]));
+}
+
+/** First instant of the current month (UTC), as stored timestamps are written. */
+function monthStart(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+}
+
+async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
+  const since = monthStart();
+  const month = usageSince(db, since);
+  const total = usageSince(db, '');
+  const providers: ProviderSettingsDto[] = [];
+  for (const id of PROVIDER_IDS) {
+    const info = PROVIDERS[id];
+    const saved = settings.provider(id);
+    const model = id === 'anthropic' ? ai.model : settings.model(id);
+    const prices = settings.prices(id, model);
+    const keySource = id === 'anthropic' ? await ai.keySource() : settings.savedKey(id) ? 'saved' : settings.apiKey(id) ? 'env' : null;
+    // A unit is what the provider is paid for here: a generated banner, or a picture.
+    const unit = db.get<{ cost: number | null }>(
+      id === 'anthropic'
+        ? `SELECT AVG(cost_usd) AS cost FROM generations WHERE provider = ? AND kind = 'auto' AND status = 'ok' AND cost_usd > 0`
+        : `SELECT AVG(cost_usd) AS cost FROM generations WHERE provider = ? AND images > 0 AND status = 'ok' AND cost_usd > 0`,
+      id,
+    )?.cost ?? null;
+    const spent = month.get(id)?.costUsd ?? 0;
+    providers.push({
+      id,
+      label: info.label,
+      purpose: info.purpose,
+      keySource,
+      keyHint: keySource === 'saved' ? saved.keyHint : null,
+      model,
+      defaultModel: id === 'anthropic' ? 'claude-opus-5-5' : info.defaultModel,
+      priceIn: prices.priceIn,
+      priceOut: prices.priceOut,
+      customPrice: prices.custom,
+      budgetUsd: saved.budgetUsd,
+      month: month.get(id) ?? NO_USAGE,
+      total: total.get(id) ?? NO_USAGE,
+      unitCostUsd: unit,
+      unitsLeft: saved.budgetUsd !== null && unit ? Math.floor(Math.max(0, saved.budgetUsd - spent) / unit) : null,
+      billingUrl: info.billingUrl,
+    });
+  }
+  const banners = (from: string) => db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM generations WHERE kind = 'auto' AND status = 'ok' AND created_at >= ?`, from)!.n;
+  return { providers, bannersMonth: banners(since), bannersTotal: banners('') };
+}
+
+export function adminRoutes(deps: Deps): Router {
+  const { db, files } = deps;
   const router = Router();
   router.use((req, _res, next) => {
     requireAdmin(req);
@@ -109,6 +193,40 @@ export function adminRoutes({ db, files }: Deps): Router {
     const user = getUser(db, id);
     const banners: AdminBannerDto[] = listBanners(db, id).map((b) => ({ ...b, variants: listVariantMeta(db, b.id) }));
     res.json({ user: toAdminUser(user), banners });
+  });
+
+  // -- AI providers: keys, models, prices, budgets and what has been spent
+
+  router.get('/ai', async (_req, res) => {
+    res.json(await aiSettings(deps));
+  });
+
+  router.put('/ai/:provider', async (req, res) => {
+    const provider = parse(ProviderParam, req.params.provider);
+    deps.settings.update(provider, parse(UpdateProvider, req.body));
+    res.json(await aiSettings(deps));
+  });
+
+  // Checks the key in use with a request that costs nothing (listing the provider's models).
+  router.post('/ai/:provider/test', async (req, res) => {
+    const provider = parse(ProviderParam, req.params.provider);
+    const label = PROVIDERS[provider].label;
+    if (provider !== 'anthropic') {
+      const key = deps.settings.apiKey(provider);
+      res.json(key ? await testImageKey(provider, key) : { ok: false, message: `Chưa có khóa API của ${label}.` });
+      return;
+    }
+    if (!(await deps.ai.configured())) {
+      res.json({ ok: false, message: `Chưa có khóa API của ${label}.` });
+      return;
+    }
+    try {
+      await deps.ai.sdk().models.list({ limit: 1 });
+      res.json({ ok: true, message: `Khóa của ${label} hoạt động.` });
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      res.json({ ok: false, message: status === 401 || status === 403 ? `${label} không chấp nhận khóa này (mã ${status}).` : `Chưa xác nhận được khóa của ${label}; không kết nối được hoặc dịch vụ đang lỗi.` });
+    }
   });
 
   return router;

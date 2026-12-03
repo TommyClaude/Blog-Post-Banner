@@ -9,7 +9,8 @@ import { createApp, type Deps } from '../../server/src/app';
 import { loadConfig } from '../../server/src/config';
 import { openDb } from '../../server/src/db';
 import { FileStore } from '../../server/src/files';
-import { seedAdmin, seedStyles } from '../../server/src/seed';
+import { seedAdmin, seedStyles, upgradeBuiltInStyles } from '../../server/src/seed';
+import { Settings } from '../../server/src/settings';
 
 export const ADMIN_EMAIL = 'admin@example.com';
 export const ADMIN_PASSWORD = 'correct-horse-battery';
@@ -20,15 +21,19 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function startTestApp(options: { anthropicUrl?: string; env?: Record<string, string> } = {}): Promise<TestApp> {
+export async function startTestApp(options: { anthropicUrl?: string; /** Null starts the app without an Anthropic key. */ anthropicKey?: string | null; env?: Record<string, string> } = {}): Promise<TestApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-test-'));
   const config = loadConfig({ DATA_DIR: dataDir, ADMIN_EMAIL, ADMIN_PASSWORD, CLIENT_DIR: path.join(dataDir, 'no-client'), ...options.env });
   const db = openDb(path.join(dataDir, 'app.db'));
   const files = new FileStore(db, path.join(dataDir, 'files'));
   await seedAdmin(db, config, () => {});
+  const settings = new Settings(db, dataDir);
   seedStyles(db, files, config);
-  const ai = new AiService(config.ai, options.anthropicUrl ? { baseURL: options.anthropicUrl, apiKey: 'test-key', maxRetries: 0 } : { apiKey: null, authToken: null });
-  const deps: Deps = { db, files, config, ai };
+  upgradeBuiltInStyles(db, settings);
+  const ai = new AiService(config.ai, options.anthropicUrl
+      ? { baseURL: options.anthropicUrl, apiKey: options.anthropicKey === undefined ? 'test-key' : options.anthropicKey, authToken: null, maxRetries: 0 }
+      : { apiKey: null, authToken: null }, settings);
+  const deps: Deps = { db, files, config, ai, settings };
   const server: Server = createApp(deps).listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const { port } = server.address() as AddressInfo;

@@ -1,8 +1,8 @@
 // The two AI modes of the editor: "auto" (article link in, banner out) and
 // "manual" (a conversation in which the AI edits the banner).
-import { ArrowRight, Bot, ClipboardPaste, Eraser, Link as LinkIcon, RefreshCw, Send, Sparkles, Square } from 'lucide-react';
+import { ArrowRight, Bot, ClipboardPaste, Eraser, Images, Link as LinkIcon, RefreshCw, Send, Sparkles, Square, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ArticleDto, ChatMessageDto } from '../../../shared/api';
+import type { ArticleDto, ArtProviderDto, ArtworkDto, ChatMessageDto, ProviderId } from '../../../shared/api';
 import { Button, cx, ErrorNote, Field, IconButton, Spinner } from '../components/ui';
 
 /** Body of POST /api/banners/:id/generate. */
@@ -18,7 +18,7 @@ export function AiUnavailable() {
   return (
     <div className="note note-warn">
       <strong>Tính năng AI chưa được bật.</strong>
-      <span>Quản trị viên cần đặt biến ANTHROPIC_API_KEY trên máy chủ rồi khởi động lại. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.</span>
+      <span>Quản trị viên cần nhập khóa API của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.</span>
     </div>
   );
 }
@@ -75,10 +75,8 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
       setHint(paste ? 'Hãy dán nội dung bài viết vào ô bên dưới.' : 'Hãy nhập link bài viết.');
       return;
     }
-    if (hasGenerated) {
-      request.keepText = keepText;
-      request.keepPalette = keepPalette;
-    }
+    if (hasGenerated) request.keepText = keepText;
+    request.keepPalette = keepPalette;
     onGenerate(request);
   };
 
@@ -109,18 +107,19 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
         </div>
       )}
 
-      {hasGenerated && (
-        <div className="options">
+      <div className="options">
+        {hasGenerated && (
           <label className="check">
             <input type="checkbox" checked={keepText} onChange={(e) => setKeepText(e.target.checked)} disabled={running} />
             <span>Giữ tiêu đề và badge hiện tại</span>
           </label>
-          <label className="check">
-            <input type="checkbox" checked={keepPalette} onChange={(e) => setKeepPalette(e.target.checked)} disabled={running} />
-            <span>Giữ màu nền hiện tại</span>
-          </label>
-        </div>
-      )}
+        )}
+        <label className="check">
+          <input type="checkbox" checked={keepPalette} onChange={(e) => setKeepPalette(e.target.checked)} disabled={running} />
+          <span>Giữ màu nền hiện tại</span>
+        </label>
+        {!keepPalette && <span className="field-hint">AI tự chọn màu nền theo nội dung bài viết, ví dụ màu thương hiệu của sản phẩm được nhắc tới.</span>}
+      </div>
 
       {hint && <ErrorNote>{hint}</ErrorNote>}
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -168,6 +167,123 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
           </span>
           <ArrowRight size={18} />
         </button>
+      )}
+    </form>
+  );
+}
+
+/** Body of POST /api/banners/:id/artworks. */
+export interface ArtworkRequest {
+  providers: ProviderId[];
+  note?: string;
+}
+
+interface ArtworkPanelProps {
+  providers: ArtProviderDto[];
+  artworks: ArtworkDto[];
+  /** Colour the previews are shown on: the banner's background. */
+  background: string;
+  /** Progress per provider while a request runs; null when idle. */
+  progress: Partial<Record<ProviderId, string>> | null;
+  /** What went wrong per provider in the last request. */
+  failures: Array<{ provider: ProviderId; message: string }>;
+  error: string | null;
+  placing: number | null;
+  onGenerate(request: ArtworkRequest): void;
+  onCancel(): void;
+  onPlace(artwork: ArtworkDto): void;
+  onDelete(artwork: ArtworkDto): void;
+}
+
+/** Several AI models each draw an illustration; the user places the one they like best. */
+export function ArtworkPanel({ providers, artworks, background, progress, failures, error, placing, onGenerate, onCancel, onPlace, onDelete }: ArtworkPanelProps) {
+  const available = providers.filter((p) => p.configured);
+  const [chosen, setChosen] = useState<ProviderId[]>(available.map((p) => p.id));
+  const [note, setNote] = useState('');
+  const running = progress !== null;
+  const label = (id: ProviderId) => providers.find((p) => p.id === id)?.label ?? id;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (chosen.length === 0) return;
+    onGenerate({ providers: chosen, ...(note.trim() ? { note: note.trim() } : {}) });
+  };
+
+  return (
+    <form className="ai-panel" onSubmit={submit}>
+      <p className="panel-intro">Cho nhiều model AI cùng vẽ hình minh họa cho banner đang mở, rồi chọn hình bạn thích nhất để chèn vào.</p>
+      {available.length === 0 && (
+        <div className="note note-warn">
+          <strong>Chưa có model nào sẵn sàng.</strong>
+          <span>Quản trị viên nhập khóa API trong mục “Cài đặt AI”.</span>
+        </div>
+      )}
+
+      <div className="options">
+        {providers.map((p) => (
+          <label key={p.id} className={cx('check', !p.configured && 'is-off')}>
+            <input
+              type="checkbox"
+              checked={chosen.includes(p.id)}
+              disabled={!p.configured || running}
+              onChange={(e) => setChosen(e.target.checked ? [...chosen, p.id] : chosen.filter((id) => id !== p.id))}
+            />
+            <span>
+              {p.label}
+              <small>{!p.configured ? 'chưa có khóa API' : p.kind === 'svg' ? 'hình vector, đổi màu được từng mảng' : 'hình dạng ảnh'}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <Field label="Yêu cầu cho hình minh họa (không bắt buộc)">
+        <textarea className="input" rows={2} maxLength={500} value={note} disabled={running} placeholder="Ví dụ: giỏ hàng, hộp quà và mã giảm giá" onChange={(e) => setNote(e.target.value)} />
+      </Field>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {!running && failures.map((f) => <ErrorNote key={f.provider}>{`${label(f.provider)}: ${f.message}`}</ErrorNote>)}
+
+      {running ? (
+        <div className="run-list">
+          {Object.entries(progress).map(([id, status]) => (
+            <div key={id} className="run-status">
+              {status === 'done' || status === 'failed' ? <span className="run-dot" /> : <Spinner size={14} />}
+              <span>
+                {label(id as ProviderId)}: {status === 'done' ? 'xong' : status === 'failed' ? 'không tạo được' : status}
+              </span>
+            </div>
+          ))}
+          <Button size="sm" icon={<Square size={13} />} onClick={onCancel}>
+            Dừng
+          </Button>
+        </div>
+      ) : (
+        <Button type="submit" variant="primary" icon={<Images size={16} />} disabled={chosen.length === 0} className="btn-block">
+          {artworks.length ? 'Tạo thêm hình' : 'Tạo hình minh họa'}
+        </Button>
+      )}
+      {!running && <p className="field-hint">Mỗi model được chọn tạo một hình và tính một lượt dùng AI.</p>}
+
+      {artworks.length > 0 && (
+        <>
+          <span className="eyebrow">Các hình đã tạo ({artworks.length}) — bấm vào hình để chèn vào banner</span>
+          <div className="art-grid">
+            {artworks.map((a) => (
+              <div key={a.id} className="art-tile">
+                <button type="button" className="art-thumb" style={{ background }} title={a.concept ?? undefined} disabled={placing !== null} onClick={() => onPlace(a)}>
+                  <img src={a.previewUrl} alt={a.concept ?? `Hình của ${a.providerLabel}`} loading="lazy" />
+                  {placing === a.id && <Spinner size={18} />}
+                </button>
+                <div className="art-meta">
+                  <span title={a.model ?? undefined}>{a.providerLabel}</span>
+                  <IconButton label="Xóa hình này" className="is-danger" onClick={() => onDelete(a)}>
+                    <Trash2 size={13} />
+                  </IconButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </form>
   );

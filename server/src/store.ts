@@ -1,8 +1,9 @@
 // Queries for styles, banners, their variants and chat history.
-import type { ArticleDto, BannerDetailDto, BannerSummaryDto, ChatMessageDto, StyleDto, VariantDto, VariantMetaDto, VariantOrigin } from '../../shared/api';
-import { BannerDoc, StyleConfig } from '../../shared/schema';
+import type { ArticleDto, ArtworkDto, BannerDetailDto, ContentColorDto, ProviderId, BannerSummaryDto, ChatMessageDto, StyleDto, VariantDto, VariantMetaDto, VariantOrigin } from '../../shared/api';
+import { BannerDoc, fileUrl, StyleConfig } from '../../shared/schema';
 import { now, type Db } from './db';
 import { notFound } from './http';
+import { PROVIDERS, type Settings } from './settings';
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -75,6 +76,7 @@ interface BannerRow {
   name: string;
   source_url: string | null;
   article: string | null;
+  content_colors: string | null;
   current_variant_id: number;
   current_updated_at: string | null;
   variant_count: number;
@@ -149,6 +151,79 @@ export function readArticle(row: { article: string | null }): StoredArticle | nu
   }
 }
 
+export function readContentColors(row: { content_colors: string | null }): ContentColorDto[] {
+  try {
+    const value = JSON.parse(row.content_colors ?? '[]') as unknown;
+    return Array.isArray(value) ? (value as ContentColorDto[]).filter((c) => typeof c?.hex === 'string' && typeof c?.name === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Artwork candidates
+
+export interface ArtworkRow {
+  id: number;
+  banner_id: number;
+  provider: ProviderId;
+  model: string | null;
+  kind: 'svg' | 'image';
+  file_id: string | null;
+  preview_file_id: string;
+  svg: string | null;
+  mark: string | null;
+  concept: string | null;
+  created_at: string;
+}
+
+export const toArtworkDto = (row: ArtworkRow): ArtworkDto => ({
+  id: row.id,
+  provider: row.provider,
+  providerLabel: PROVIDERS[row.provider]?.label ?? row.provider,
+  model: row.model,
+  kind: row.kind,
+  previewUrl: fileUrl(row.preview_file_id),
+  concept: row.concept,
+  createdAt: row.created_at,
+});
+
+export function listArtworks(db: Db, bannerId: number): ArtworkDto[] {
+  return db.all<ArtworkRow>('SELECT * FROM artworks WHERE banner_id = ? ORDER BY id DESC', bannerId).map(toArtworkDto);
+}
+
+export function getArtwork(db: Db, bannerId: number, id: number): ArtworkRow {
+  const row = db.get<ArtworkRow>('SELECT * FROM artworks WHERE id = ? AND banner_id = ?', id, bannerId);
+  if (!row) throw notFound('Không tìm thấy hình minh họa');
+  return row;
+}
+
+export function addArtwork(db: Db, input: Omit<ArtworkRow, 'id' | 'created_at'>): ArtworkDto {
+  const { id } = db.run(
+    'INSERT INTO artworks (banner_id, provider, model, kind, file_id, preview_file_id, svg, mark, concept, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    input.banner_id, input.provider, input.model, input.kind, input.file_id, input.preview_file_id, input.svg, input.mark, input.concept, now(),
+  );
+  return toArtworkDto(db.get<ArtworkRow>('SELECT * FROM artworks WHERE id = ?', id)!);
+}
+
+/** Concepts of the artwork candidates of a banner, so a new one can differ. */
+export function artworkConcepts(db: Db, bannerId: number): string[] {
+  return db
+    .all<{ concept: string }>(`SELECT concept FROM artworks WHERE banner_id = ? AND kind = 'svg' AND concept IS NOT NULL ORDER BY id`, bannerId)
+    .map((r) => r.concept)
+    .slice(-6);
+}
+
+/** Background colours of this banner's generated or edited variants (the untouched template aside), oldest first. */
+export function usedBackgrounds(db: Db, bannerId: number): string[] {
+  const out: string[] = [];
+  for (const row of db.all<{ doc: string }>(`SELECT doc FROM variants WHERE banner_id = ? AND origin != 'template' ORDER BY id`, bannerId)) {
+    const bg = (JSON.parse(row.doc) as BannerDoc).background.toLowerCase();
+    if (!out.includes(bg)) out.push(bg);
+  }
+  return out;
+}
+
 export function listVariants(db: Db, bannerId: number): VariantDto[] {
   return db.all<VariantRow>('SELECT * FROM variants WHERE banner_id = ? ORDER BY id', bannerId).map(toVariant);
 }
@@ -182,6 +257,8 @@ export function getBannerDetail(db: Db, id: number, userId: number | null): Bann
   return {
     ...toSummary(row),
     article: article ? { url: article.url, title: article.title, excerpt: article.excerpt } : null,
+    contentColors: readContentColors(row),
+    artworks: listArtworks(db, id),
     variants: listVariants(db, id),
     chat: listChat(db, id),
   };
@@ -237,13 +314,31 @@ export function previousConcepts(db: Db, bannerId: number): string[] {
     .slice(-8);
 }
 
-export function logGeneration(
-  db: Db,
-  entry: { userId: number; bannerId: number; kind: 'auto' | 'chat'; model: string; inputTokens: number; outputTokens: number; durationMs: number; status: string; error?: string | null },
-): void {
+export interface GenerationEntry {
+  userId: number;
+  bannerId: number;
+  kind: 'auto' | 'chat' | 'art';
+  provider?: ProviderId;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  /** Pictures an image model returned. */
+  images?: number;
+  durationMs: number;
+  status: string;
+  error?: string | null;
+}
+
+/** Record an AI request with its estimated cost at today's prices. */
+export function logGeneration({ db, settings }: { db: Db; settings: Settings }, entry: GenerationEntry): void {
+  const provider = entry.provider ?? 'anthropic';
   db.run(
-    'INSERT INTO generations (user_id, banner_id, kind, model, input_tokens, output_tokens, duration_ms, status, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    entry.userId, entry.bannerId, entry.kind, entry.model, entry.inputTokens, entry.outputTokens, entry.durationMs, entry.status, entry.error ?? null, now(),
+    `INSERT INTO generations (user_id, banner_id, kind, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, images, cost_usd, duration_ms, status, error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    entry.userId, entry.bannerId, entry.kind, provider, entry.model, entry.inputTokens, entry.outputTokens, entry.cacheReadTokens ?? 0, entry.cacheWriteTokens ?? 0,
+    entry.images ?? 0, settings.cost(provider, entry.model, entry), entry.durationMs, entry.status, entry.error ?? null, now(),
   );
 }
 

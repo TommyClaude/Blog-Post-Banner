@@ -78,8 +78,32 @@ export interface ChatMessageDto {
   createdAt: string;
 }
 
+/** A colour the article's subject is known by (a brand colour), offered as a banner background. */
+export interface ContentColorDto {
+  hex: string;
+  name: string;
+}
+
+export type ProviderId = 'anthropic' | 'openai' | 'gemini';
+
+/** An illustration candidate made by one of the AI providers. */
+export interface ArtworkDto {
+  id: number;
+  provider: ProviderId;
+  providerLabel: string;
+  model: string | null;
+  /** svg: vector artwork whose colours stay editable; image: a picture. */
+  kind: 'svg' | 'image';
+  /** Transparent PNG preview. */
+  previewUrl: string;
+  concept: string | null;
+  createdAt: string;
+}
+
 export interface BannerDetailDto extends BannerSummaryDto {
   article: ArticleDto | null;
+  contentColors: ContentColorDto[];
+  artworks: ArtworkDto[];
   variants: VariantDto[];
   chat: ChatMessageDto[];
 }
@@ -97,10 +121,62 @@ export interface FileDto {
   height: number;
 }
 
+export interface ArtProviderDto {
+  id: ProviderId;
+  label: string;
+  /** What the provider returns: vector artwork or a picture. */
+  kind: 'svg' | 'image';
+  configured: boolean;
+}
+
 export interface AppInfoDto {
   /** Whether the server has credentials for the AI features. */
   aiConfigured: boolean;
   model: string;
+  /** Providers that can draw an illustration. */
+  artProviders: ArtProviderDto[];
+}
+
+export interface UsageDto {
+  requests: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  images: number;
+  costUsd: number;
+}
+
+export interface ProviderSettingsDto {
+  id: ProviderId;
+  label: string;
+  /** What the tool uses this provider for. */
+  purpose: string;
+  /** Where the key in use comes from; null when there is none. */
+  keySource: 'saved' | 'env' | 'profile' | null;
+  /** Last characters of the saved key. */
+  keyHint: string | null;
+  model: string;
+  defaultModel: string;
+  /** USD per million tokens used for the cost estimate. */
+  priceIn: number;
+  priceOut: number;
+  customPrice: boolean;
+  /** Monthly budget in USD the administrator set for tracking; null when none. */
+  budgetUsd: number | null;
+  month: UsageDto;
+  total: UsageDto;
+  /** What one unit of work (a banner for Anthropic, a picture for the others) cost on average; null without data. */
+  unitCostUsd: number | null;
+  /** Units the rest of this month's budget still pays for; null without a budget or data. */
+  unitsLeft: number | null;
+  billingUrl: string;
+}
+
+export interface AiSettingsDto {
+  providers: ProviderSettingsDto[];
+  /** Banners generated in auto mode. */
+  bannersMonth: number;
+  bannersTotal: number;
 }
 
 export interface ApiErrorBody {
@@ -111,7 +187,15 @@ export interface ApiErrorBody {
 export type GenerateEvent =
   | { type: 'status'; message: string }
   | { type: 'article'; article: ArticleDto }
-  | { type: 'variant'; variant: VariantDto; banner: BannerSummaryDto }
+  | { type: 'variant'; variant: VariantDto; banner: BannerSummaryDto; contentColors: ContentColorDto[] }
+  | { type: 'error'; message: string }
+  | { type: 'done' };
+
+/** Events streamed by POST /api/banners/:id/artworks. */
+export type ArtworkEvent =
+  | { type: 'status'; provider: ProviderId; message: string }
+  | { type: 'artwork'; artwork: ArtworkDto }
+  | { type: 'failed'; provider: ProviderId; message: string }
   | { type: 'error'; message: string }
   | { type: 'done' };
 

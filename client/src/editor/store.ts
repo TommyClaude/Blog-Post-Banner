@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { newElementId } from '../../../shared/doc';
+import type { ContentColorDto } from '../../../shared/api';
 import type { BannerDoc, BannerElement, StyleConfig } from '../../../shared/schema';
 
 const HISTORY_LIMIT = 80;
@@ -29,6 +30,8 @@ export interface EditorState {
   templateMode: boolean;
   lastKey: string | null;
   lastAt: number;
+  /** Brand colours of the article's subject, offered as backgrounds. */
+  contentColors: ContentColorDto[];
 
   /** Show another document (a different variant); history and selection start over. */
   reset(doc: BannerDoc): void;
@@ -52,11 +55,12 @@ export interface EditorState {
   setBusy(busy: boolean): void;
   setStyle(style: StyleConfig): void;
   setShowGuides(show: boolean): void;
+  setContentColors(colors: ContentColorDto[]): void;
 }
 
 export type EditorStore = StoreApi<EditorState>;
 
-export function createEditorStore(init: { doc: BannerDoc; style: StyleConfig; templateMode?: boolean }): EditorStore {
+export function createEditorStore(init: { doc: BannerDoc; style: StyleConfig; templateMode?: boolean; contentColors?: ContentColorDto[] }): EditorStore {
   return createStore<EditorState>((set, get) => {
     const keepSelection = (doc: BannerDoc, id: string | null) => (id && doc.elements.some((e) => e.id === id) ? id : null);
 
@@ -74,6 +78,7 @@ export function createEditorStore(init: { doc: BannerDoc; style: StyleConfig; te
       templateMode: init.templateMode ?? false,
       lastKey: null,
       lastAt: 0,
+      contentColors: init.contentColors ?? [],
 
       reset(doc) {
         set({ doc, selectedId: null, editingId: null, past: [], future: [], lastKey: null });
@@ -221,6 +226,10 @@ export function createEditorStore(init: { doc: BannerDoc; style: StyleConfig; te
 
       setShowGuides(showGuides) {
         set({ showGuides });
+      },
+
+      setContentColors(contentColors) {
+        set({ contentColors });
       },
     };
   });

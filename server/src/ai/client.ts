@@ -6,6 +6,7 @@ import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream'
 import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { Config } from '../config';
 import { HttpError } from '../http';
+import type { Settings } from '../settings';
 
 export type StreamParams = BetaMessageStreamParams;
 export type AiStream = BetaMessageStream;
@@ -32,33 +33,55 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 export class AiService {
   private client: Anthropic | null = null;
+  private clientKey: string | null = null;
 
-  /** `clientOptions` exists for tests, which point the client at a local stand-in for the API. */
+  /**
+   * `clientOptions` exists for tests, which point the client at a local stand-in for the API.
+   * `settings` supplies the key and the model an administrator saved in the app.
+   */
   constructor(
     private readonly config: Config['ai'],
     private readonly clientOptions?: ConstructorParameters<typeof Anthropic>[0],
+    private readonly settings?: Settings,
   ) {}
 
   get model(): string {
-    return this.config.model;
+    return this.settings?.model('anthropic', this.config.model) ?? this.config.model;
   }
 
-  /** Whether this machine has credentials for the API (an API key, a token, or an `ant auth login` profile). */
-  async configured(): Promise<boolean> {
+  /** Where the credentials come from: the settings page, the environment, an `ant auth login` profile, or nowhere. */
+  async keySource(): Promise<'saved' | 'env' | 'profile' | null> {
+    if (this.settings?.savedKey('anthropic')) return 'saved';
     // Explicit client options decide on their own, whatever this machine has configured.
-    if (this.clientOptions) return Boolean(this.clientOptions.apiKey || this.clientOptions.authToken);
-    if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return true;
+    if (this.clientOptions) return this.clientOptions.apiKey || this.clientOptions.authToken ? 'env' : null;
+    if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return 'env';
     try {
-      return (await loadAnthropicProfile()) !== null;
+      return (await loadAnthropicProfile()) !== null ? 'profile' : null;
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  /** Whether the server has credentials for the API. */
+  async configured(): Promise<boolean> {
+    return (await this.keySource()) !== null;
   }
 
   async requireConfigured(): Promise<void> {
     if (!(await this.configured())) {
-      throw new HttpError(503, 'Tính năng AI chưa được cấu hình. Quản trị viên cần đặt ANTHROPIC_API_KEY trên server rồi khởi động lại.', 'ai_not_configured');
+      throw new HttpError(503, 'Tính năng AI chưa được cấu hình. Quản trị viên cần nhập khóa API của Anthropic trong mục "Cài đặt AI".', 'ai_not_configured');
     }
+  }
+
+  /** The SDK client for the key in use; rebuilt when an administrator saves another key. */
+  sdk(): Anthropic {
+    const saved = this.settings?.savedKey('anthropic') ?? null;
+    if (!this.client || saved !== this.clientKey) {
+      // Without a saved key the client reads ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / the active profile.
+      this.client = new Anthropic(saved ? { ...this.clientOptions, apiKey: saved, authToken: null } : this.clientOptions);
+      this.clientKey = saved;
+    }
+    return this.client;
   }
 
   /**
@@ -66,11 +89,10 @@ export class AiService {
    * fallback come from the configuration; callers supply the prompt.
    */
   stream(params: Omit<StreamParams, 'model' | 'betas' | 'fallbacks'>, signal?: AbortSignal): AiStream {
-    // The zero-argument client reads ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / the active profile.
-    this.client ??= new Anthropic(this.clientOptions);
-    const { effort, fallbacks, model } = this.config;
+    const { effort, fallbacks } = this.config;
+    const model = this.model;
     const outputConfig = { ...(params.output_config ?? {}), ...(effort ? { effort } : {}) };
-    return this.client.beta.messages.stream(
+    return this.sdk().beta.messages.stream(
       {
         ...params,
         model,
@@ -85,14 +107,23 @@ export class AiService {
 }
 
 export interface UsageTotals {
+  /** All input tokens, the cached ones included. */
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
 }
+
+export const noUsage = (): UsageTotals => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
 
 export function addUsage(totals: UsageTotals, message: AiMessage): void {
   const u = message.usage;
-  totals.inputTokens += u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  const read = u.cache_read_input_tokens ?? 0;
+  const write = u.cache_creation_input_tokens ?? 0;
+  totals.inputTokens += u.input_tokens + read + write;
   totals.outputTokens += u.output_tokens;
+  totals.cacheReadTokens += read;
+  totals.cacheWriteTokens += write;
 }
 
 /** All text of a message, in order. */
@@ -125,13 +156,13 @@ export function describeAiError(err: unknown, model: string): { message: string;
   if (err instanceof HttpError) return { message: err.message, status: err.code ?? 'error' };
   if (err instanceof Anthropic.APIUserAbortError) return { message: 'Đã hủy yêu cầu.', status: 'aborted' };
   if (err instanceof Anthropic.AuthenticationError) {
-    return { message: 'Khóa API của Anthropic không hợp lệ hoặc đã hết hạn. Quản trị viên cần kiểm tra ANTHROPIC_API_KEY trên server.', status: 'auth' };
+    return { message: 'Khóa API của Anthropic không hợp lệ hoặc đã hết hạn. Quản trị viên cần kiểm tra khóa trong mục "Cài đặt AI".', status: 'auth' };
   }
   if (err instanceof Anthropic.PermissionDeniedError) {
     return { message: `Tài khoản API không có quyền dùng model "${model}".`, status: 'permission' };
   }
   if (err instanceof Anthropic.NotFoundError) {
-    return { message: `Không tìm thấy model "${model}". Quản trị viên cần kiểm tra biến ANTHROPIC_MODEL.`, status: 'model_not_found' };
+    return { message: `Không tìm thấy model "${model}". Quản trị viên cần kiểm tra tên model trong mục "Cài đặt AI".`, status: 'model_not_found' };
   }
   if (err instanceof Anthropic.RateLimitError) {
     return { message: 'Dịch vụ AI đang giới hạn tần suất gọi. Vui lòng thử lại sau ít phút.', status: 'rate_limited' };

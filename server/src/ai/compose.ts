@@ -76,11 +76,11 @@ export function frameOf(el: SvgElement): ArtFrame | null {
  * right edge on the area's right edge and its centre on the area's vertical
  * centre. `minLeft` is the leftmost x the artwork may reach.
  */
-export function fitFrame(target: Box, zone: Box, minLeft: number): ArtFrame {
+export function fitFrame(target: Box, zone: Box, minLeft: number, maxScale = MAX_ART_SCALE): ArtFrame {
   const zoneRight = zone.x + zone.w;
   // However wide the title is, the artwork keeps at least 60% of the area's width.
   const left = Math.min(Math.max(zone.x, minLeft), zone.x + zone.w * 0.4);
-  const scale = Math.min((zoneRight - left) / Math.max(target.w, 1), zone.h / Math.max(target.h, 1), MAX_ART_SCALE);
+  const scale = Math.min((zoneRight - left) / Math.max(target.w, 1), zone.h / Math.max(target.h, 1), maxScale);
   return {
     scale,
     originX: zoneRight - (target.x + target.w) * scale,

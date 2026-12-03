@@ -1,6 +1,6 @@
 // The built-in "YayCommerce" style. Positions and typography were measured on
 // the twelve sample banners in server/seed/yaycommerce/references.
-import { fileUrl, type BannerDoc, type StyleConfig } from '../../../shared/schema';
+import { fileUrl, type BannerDoc, type Palette, type StyleConfig } from '../../../shared/schema';
 
 export interface SeedFile {
   /** Stable file id, also used as the asset key suffix. */
@@ -84,6 +84,27 @@ const PALETTE_PAIRS: Array<[string, string]> = [
   ['#8381fd', '#dedfff'],
 ];
 
+/** Palettes added after the first release: brand colours articles are often about, and a few deeper tones. */
+export const EXTRA_PALETTES: Array<[string, string, string]> = [
+  ['#7f54b3', '#f3ecfb', 'Tím WooCommerce'],
+  ['#5e8e3e', '#eef7e6', 'Xanh lá Shopify'],
+  ['#2271b1', '#e7f1fa', 'Xanh WordPress'],
+  ['#12b886', '#e6fcf5', 'Xanh ngọc lục bảo'],
+  ['#0f766e', '#e3f8f5', 'Xanh cổ vịt đậm'],
+  ['#1f3a8a', '#e8eeff', 'Xanh navy'],
+  ['#3b4a6b', '#eef1f7', 'Xám xanh'],
+  ['#f25c54', '#fff0ee', 'Đỏ san hô'],
+  ['#d6336c', '#ffeef4', 'Hồng đậm'],
+  ['#f08c00', '#fff4e0', 'Cam hổ phách'],
+];
+
+export function yayPalettes(): Palette[] {
+  return [
+    ...PALETTE_PAIRS.map(([background, badgeFill]) => ({ background, title: '#ffffff', badgeFill, badgeText: background })),
+    ...EXTRA_PALETTES.map(([background, badgeFill, name]) => ({ name, background, title: '#ffffff', badgeFill, badgeText: background })),
+  ];
+}
+
 export const YAY_BRIEF = `Bạn là một chuyên gia thiết kế banner cho blog của YayCommerce (các plugin cho WooCommerce). Phong cách đơn giản, hiện đại, giống các banner mẫu đính kèm.
 
 Bố cục: nền một màu phẳng; logo YayCommerce ở góc trên bên trái; tiêu đề bài viết màu trắng, canh trái, dài 2–3 dòng; category badge (TOP PICKS, TUTORIALS, REVIEWS…) ở góc dưới bên trái; hình minh họa nằm ở nửa bên phải.
@@ -123,7 +144,7 @@ export function yayCommerceConfig(): StyleConfig {
     height: 628,
     padding: { top: 108, right: 80, bottom: 53, left: 80 },
     fontFamily: 'Poppins',
-    palettes: PALETTE_PAIRS.map(([background, badgeFill]) => ({ background, title: '#ffffff', badgeFill, badgeText: background })),
+    palettes: yayPalettes(),
     categories: [
       { label: 'TOP PICKS', hint: 'Roundups and curated lists: "best ...", "top ...", collections of plugins or tools.' },
       { label: 'TUTORIALS', hint: 'How-to guides and step-by-step instructions.' },

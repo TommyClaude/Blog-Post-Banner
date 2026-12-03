@@ -6,28 +6,31 @@ import { createApp, DEV_CLIENT_PORT, hasBuiltClient } from './app';
 import { loadConfig } from './config';
 import { openDb } from './db';
 import { FileStore } from './files';
-import { seedAdmin, seedStyles } from './seed';
+import { seedAdmin, seedStyles, upgradeBuiltInStyles } from './seed';
+import { Settings } from './settings';
 
 const config = loadConfig();
 const db = openDb(path.join(config.dataDir, 'app.db'));
 const files = new FileStore(db, path.join(config.dataDir, 'files'));
 await seedAdmin(db, config);
+const settings = new Settings(db, config.dataDir);
 seedStyles(db, files, config);
+upgradeBuiltInStyles(db, settings);
 
 // Node reads NODE_USE_ENV_PROXY before it loads an --env-file, so a value that only lives in .env never takes effect.
 if (process.env.NODE_USE_ENV_PROXY === '1' && !envProxyActive()) {
   console.log('NODE_USE_ENV_PROXY=1 chưa có hiệu lực: Node chỉ đọc biến này lúc khởi động, nên đặt trong file .env là quá muộn (cần Node 22.21 trở lên). Hãy đặt biến trong môi trường của tiến trình, ví dụ: NODE_USE_ENV_PROXY=1 npm start');
 }
 
-const ai = new AiService(config.ai);
-const app = createApp({ db, files, config, ai });
+const ai = new AiService(config.ai, undefined, settings);
+const app = createApp({ db, files, config, ai, settings });
 const server = app.listen(config.port, config.host, () => {
   const host = config.host === '0.0.0.0' ? 'localhost' : config.host;
   // Without a built client the pages come from the Vite dev server, so that is the address to open.
   if (hasBuiltClient(config)) console.log(`Blog Post Banner đang chạy tại http://${host}:${config.port}`);
   else console.log(`Blog Post Banner: mở giao diện tại http://${host}:${DEV_CLIENT_PORT} (cổng ${config.port} chỉ phục vụ API)`);
   void ai.configured().then((ok) => {
-    if (!ok) console.log('Chưa có thông tin đăng nhập Anthropic (ANTHROPIC_API_KEY): các tính năng AI đang tắt.');
+    if (!ok) console.log('Chưa có khóa API của Anthropic: các tính năng AI đang tắt. Quản trị viên nhập khóa trong mục "Cài đặt AI" của ứng dụng (hoặc đặt ANTHROPIC_API_KEY).');
   });
 });
 

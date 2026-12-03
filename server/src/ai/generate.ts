@@ -2,7 +2,8 @@
 // and add the result to the banner as a new variant.
 import { z } from 'zod';
 import type { GenerateEvent } from '../../../shared/api';
-import { applyPalette, matchPalette } from '../../../shared/doc';
+import type { ContentColorDto } from '../../../shared/api';
+import { applyPalette, matchPalette, normalizeHex, paletteForBackground, readableBackground } from '../../../shared/doc';
 import { BannerDoc, type StyleConfig } from '../../../shared/schema';
 import type { UserRow } from '../auth';
 import type { Deps } from '../app';
@@ -10,14 +11,16 @@ import { now } from '../db';
 import type { SseStream } from '../http';
 import { serverMeasurer } from '../render';
 import {
-  addVariant, DEFAULT_BANNER_NAME, getBannerRow, getBannerSummary, getStyle, getVariant, logGeneration, previousConcepts, readArticle, usedPalettes,
+  addVariant, DEFAULT_BANNER_NAME, getBannerRow, getBannerSummary, getStyle, getVariant, logGeneration, previousConcepts, readArticle, readContentColors,
+  usedBackgrounds, usedPalettes,
   type StoredArticle,
 } from '../store';
 import { SvgError } from '../svg';
 import { articleFromText, fetchArticle, normalizeArticleUrl } from './article';
-import { addUsage, AiError, describeAiError, finalMessageOrRetry, messageText, type AiMessage, type UsageTotals } from './client';
+import { addUsage, AiError, describeAiError, finalMessageOrRetry, messageText, noUsage, type UsageTotals } from './client';
 import { composeVariant } from './compose';
-import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack } from './prompts';
+import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
+import type { StyleDto } from '../../../shared/api';
 
 export const GenerateBody = z.strictObject({
   /** Link to the article. May be omitted when the banner already has an article or `text` is given. */
@@ -35,13 +38,17 @@ export type GenerateBody = z.infer<typeof GenerateBody>;
 const AutoOutput = z.object({
   title_lines: z.array(z.string()).min(1).max(8),
   category: z.string(),
+  content_colours: z.array(z.object({ hex: z.string(), name: z.string() })).optional(),
+  background: z.string().optional(),
   concept: z.string(),
   mark: z.object({ asset: z.string(), x: z.number(), y: z.number(), width: z.number() }),
   svg: z.string().min(20),
 });
 
+export type AutoOutput = z.infer<typeof AutoOutput>;
+
 /** The model answered, but with something that cannot be turned into a banner. Worth one more try. */
-class InvalidOutput extends Error {}
+export class InvalidOutput extends Error {}
 
 function safeUrl(input: string | undefined): string | null {
   if (!input) return null;
@@ -79,10 +86,85 @@ function pickPalette(config: StyleConfig, used: number[], current: number): numb
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+/** The colours the model tied to the article's subject, cleaned up for storing and showing. */
+function contentColours(output: AutoOutput, titleColor: string): ContentColorDto[] {
+  const out: ContentColorDto[] = [];
+  for (const c of output.content_colours ?? []) {
+    const hex = normalizeHex(c.hex)?.slice(0, 7);
+    const name = c.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!hex || !name) continue;
+    const readable = readableBackground(hex, titleColor);
+    if (!out.some((o) => o.hex === readable)) out.push({ hex: readable, name });
+  }
+  return out.slice(0, 4);
+}
+
+/**
+ * Ask the model for a design (wording, colours, artwork) and turn its answer
+ * into a result with `build`. An answer `build` rejects with InvalidOutput is
+ * asked for once more.
+ */
+export async function askDesigner<T>(
+  deps: Deps,
+  input: { style: StyleDto; request: AutoRequest; signal?: AbortSignal; usage: UsageTotals; onStatus(message: string): void },
+  build: (output: AutoOutput) => T,
+): Promise<T> {
+  const { ai } = deps;
+  const pack = await stylePack(input.style, deps.files, serverMeasurer, deps.config.ai.maxReferences);
+  const request = autoRequestText(input.request);
+  const start = () =>
+    ai.stream(
+      {
+        max_tokens: 32000,
+        system: [{ type: 'text', text: AUTO_SYSTEM, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: [...pack, { type: 'text', text: request }] }],
+        output_config: { format: { type: 'json_schema', schema: autoOutputSchema(input.style.config) } },
+      },
+      input.signal,
+    );
+
+  for (let attempt = 1; ; attempt++) {
+    input.onStatus(attempt === 1 ? 'AI đang lên ý tưởng…' : 'Bản vẽ chưa đạt, AI đang vẽ lại…');
+    let drawing = false;
+    const message = await finalMessageOrRetry(
+      start,
+      (stream) => {
+        stream.on('text', () => {
+          if (drawing) return;
+          drawing = true;
+          input.onStatus('AI đang vẽ hình minh họa…');
+        });
+      },
+      input.signal,
+    );
+    addUsage(input.usage, message);
+    try {
+      // A refusal comes back as a normal response; its content is empty or partial.
+      if (message.stop_reason === 'refusal') throw new AiError('AI từ chối tạo banner cho nội dung này. Hãy thử với một bài viết khác.', 'refusal');
+      if (message.stop_reason === 'max_tokens') throw new InvalidOutput('The answer was cut off');
+      let output: AutoOutput;
+      try {
+        output = AutoOutput.parse(JSON.parse(messageText(message)));
+      } catch {
+        throw new InvalidOutput('The answer is not the expected JSON');
+      }
+      try {
+        return build(output);
+      } catch (err) {
+        if (err instanceof SvgError || err instanceof z.ZodError) throw new InvalidOutput(err.message);
+        throw err;
+      }
+    } catch (err) {
+      if (!(err instanceof InvalidOutput)) throw err;
+      if (attempt >= 2) throw new AiError('AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.', 'invalid_output');
+    }
+  }
+}
+
 export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, body: GenerateBody, sse: SseStream<GenerateEvent>): Promise<void> {
   const { db, ai } = deps;
   const started = Date.now();
-  const usage: UsageTotals = { inputTokens: 0, outputTokens: 0 };
+  const usage = noUsage();
   try {
     const banner = getBannerRow(db, bannerId, user.id);
     const style = getStyle(db, banner.style_id);
@@ -95,48 +177,42 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     db.run('UPDATE banners SET source_url = ?, article = ?, name = ?, updated_at = ? WHERE id = ?', sourceUrl, JSON.stringify(article), name, now(), bannerId);
     sse.send({ type: 'article', article: { url: article.url, title: article.title, excerpt: article.excerpt } });
 
-    // The first generation fills in the template the user is looking at, colours
-    // included. Later ones move to a palette the banner has not used yet.
-    const currentPalette = matchPalette(current.doc, config.palettes);
-    const paletteIndex = body.keepPalette || current.origin === 'template' ? currentPalette : pickPalette(config, usedPalettes(db, bannerId), currentPalette);
-    const base = paletteIndex >= 0 && paletteIndex !== currentPalette ? applyPalette(current.doc, config.palettes[paletteIndex]) : current.doc;
-
-    const title = base.elements.find((e) => e.type === 'text' && e.role === 'title');
-    const badge = base.elements.find((e) => e.type === 'badge' && e.role === 'badge');
+    const title = current.doc.elements.find((e) => e.type === 'text' && e.role === 'title');
+    const badge = current.doc.elements.find((e) => e.type === 'badge' && e.role === 'badge');
+    const titleColor = title?.type === 'text' ? title.color : '#ffffff';
     const keepText = Boolean(body.keepText) && title?.type === 'text';
+    // Unless the user keeps the colours, the model picks the background: a colour of the article's subject, or one of the style's palettes.
+    const fixedBackground = body.keepPalette ? current.doc.background : null;
+    const used = usedBackgrounds(db, bannerId);
 
-    const pack = await stylePack(style, deps.files, serverMeasurer, deps.config.ai.maxReferences);
-    const request = autoRequestText({
-      article,
-      background: base.background,
-      titleColor: title?.type === 'text' ? title.color : null,
-      badgeFill: badge?.type === 'badge' ? badge.fill : null,
-      badgeText: badge?.type === 'badge' ? badge.color : null,
-      previousConcepts: previousConcepts(db, bannerId),
-      fixedText: keepText && title?.type === 'text' ? { titleLines: title.text.split('\n'), category: badge?.type === 'badge' ? badge.text : null } : null,
-    });
-    const start = () =>
-      ai.stream(
-        {
-          max_tokens: 32000,
-          system: [{ type: 'text', text: AUTO_SYSTEM, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: [...pack, { type: 'text', text: request }] }],
-          output_config: { format: { type: 'json_schema', schema: autoOutputSchema(config) } },
+    const result = await askDesigner(
+      deps,
+      {
+        style,
+        signal: sse.signal,
+        usage,
+        onStatus: (message) => sse.send({ type: 'status', message }),
+        request: {
+          article,
+          fixedBackground,
+          usedBackgrounds: used,
+          titleColor,
+          badgeFill: badge?.type === 'badge' ? badge.fill : null,
+          badgeText: badge?.type === 'badge' ? badge.color : null,
+          previousConcepts: previousConcepts(db, bannerId),
+          fixedText: keepText && title?.type === 'text' ? { titleLines: title.text.split('\n'), category: badge?.type === 'badge' ? badge.text : null } : null,
         },
-        sse.signal,
-      );
-
-    const build = (message: AiMessage): { doc: BannerDoc; concept: string } => {
-      // A refusal comes back as a normal response; its content is empty or partial.
-      if (message.stop_reason === 'refusal') throw new AiError('AI từ chối tạo banner cho nội dung này. Hãy thử với một bài viết khác.', 'refusal');
-      if (message.stop_reason === 'max_tokens') throw new InvalidOutput('The answer was cut off');
-      let output: z.infer<typeof AutoOutput>;
-      try {
-        output = AutoOutput.parse(JSON.parse(messageText(message)));
-      } catch {
-        throw new InvalidOutput('The answer is not the expected JSON');
-      }
-      try {
+      },
+      (output) => {
+        let base = current.doc;
+        if (!fixedBackground) {
+          const chosen = normalizeHex(output.background ?? '')?.slice(0, 7);
+          // Without a usable answer the first banner keeps the template's colours and later ones move to a palette not used yet.
+          const currentPalette = matchPalette(current.doc, config.palettes);
+          const fallback = current.origin === 'template' ? current.doc.background : config.palettes[pickPalette(config, usedPalettes(db, bannerId), currentPalette)].background;
+          const background = chosen ? readableBackground(chosen, titleColor) : fallback;
+          base = applyPalette(current.doc, paletteForBackground(background, config.palettes, titleColor));
+        }
         const doc = composeVariant(
           base,
           config,
@@ -146,44 +222,21 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
           },
           serverMeasurer,
         );
-        return { doc: BannerDoc.parse(doc), concept: output.concept.replace(/\s+/g, ' ').trim().slice(0, 600) };
-      } catch (err) {
-        if (err instanceof SvgError || err instanceof z.ZodError) throw new InvalidOutput(err.message);
-        throw err;
-      }
-    };
+        return { doc: BannerDoc.parse(doc), concept: output.concept.replace(/\s+/g, ' ').trim().slice(0, 600), colours: contentColours(output, titleColor) };
+      },
+    );
 
-    let result: { doc: BannerDoc; concept: string } | null = null;
-    for (let attempt = 1; !result; attempt++) {
-      sse.send({ type: 'status', message: attempt === 1 ? 'AI đang lên ý tưởng…' : 'Bản vẽ chưa đạt, AI đang vẽ lại…' });
-      let drawing = false;
-      const message = await finalMessageOrRetry(
-        start,
-        (stream) => {
-          stream.on('text', () => {
-            if (drawing) return;
-            drawing = true;
-            sse.send({ type: 'status', message: 'AI đang vẽ hình minh họa…' });
-          });
-        },
-        sse.signal,
-      );
-      addUsage(usage, message);
-      try {
-        result = build(message);
-      } catch (err) {
-        if (!(err instanceof InvalidOutput)) throw err;
-        if (attempt >= 2) throw new AiError('AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.', 'invalid_output');
-      }
-    }
-
+    // The latest reading of the article decides which colours are offered; an empty answer keeps the earlier ones.
+    const colours = result.colours.length ? result.colours : readContentColors(banner);
+    db.run('UPDATE banners SET content_colors = ? WHERE id = ?', JSON.stringify(colours), bannerId);
+    const paletteIndex = matchPalette(result.doc, config.palettes);
     const variant = addVariant(db, { bannerId, origin: 'auto', concept: result.concept || null, paletteIndex: paletteIndex >= 0 ? paletteIndex : null, doc: result.doc });
-    logGeneration(db, { userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
-    sse.send({ type: 'variant', variant, banner: getBannerSummary(db, bannerId, user.id) });
+    logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
+    sse.send({ type: 'variant', variant, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
     sse.send({ type: 'done' });
   } catch (err) {
     const { message, status } = describeAiError(err, ai.model);
-    logGeneration(db, {
+    logGeneration(deps, {
       userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status,
       error: err instanceof Error ? err.message.slice(0, 500) : String(err).slice(0, 500),
     });

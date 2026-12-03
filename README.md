@@ -4,11 +4,13 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 
 ## Tính năng
 
-- **Style**: mỗi style gồm lời định nghĩa phong cách viết cho AI, kích thước banner, padding nội dung, font, bảng màu, danh sách category badge, logo và các banner mẫu để AI tham khảo, cùng một bố cục mẫu mà mọi banner mới bắt đầu từ đó. Style **YayCommerce** được cài sẵn (1200 × 628px, padding 108/80/53/80, font Poppins, 12 bảng màu, logo YayCommerce và ba kiểu logo Woo, 12 banner mẫu).
+- **Style**: mỗi style gồm lời định nghĩa phong cách viết cho AI, kích thước banner, padding nội dung, font, bảng màu, danh sách category badge, logo và các banner mẫu để AI tham khảo, cùng một bố cục mẫu mà mọi banner mới bắt đầu từ đó. Style **YayCommerce** được cài sẵn (1200 × 628px, padding 108/80/53/80, font Poppins, 22 bảng màu, logo YayCommerce và ba kiểu logo Woo, 12 banner mẫu).
 - **Canvas**: chọn, kéo, đổi kích thước phần tử; sửa chữ ngay trên banner (nhấp đúp); đổi font, cỡ chữ, màu; đổi cả bảng màu bằng một cú nhấp; thêm chữ, hình khối, ảnh, logo; đổi màu từng mảng trong hình minh họa AI vẽ; hoàn tác và làm lại; xuất PNG, PNG nét gấp đôi hoặc JPG.
 - **Chế độ tự động**: dán link bài viết (hoặc dán nội dung nếu trang không đọc được). AI đọc bài, viết tiêu đề, chọn category và vẽ hình minh họa đúng style. Chưa ưng thì bấm **Tạo mẫu khác**; các mẫu cũ vẫn nằm ở dải "Các mẫu" bên dưới.
+- **Màu nền theo nội dung**: ở chế độ tự động, AI nhận ra màu thương hiệu của chủ đề bài viết (ví dụ tím WooCommerce và xanh lá Shopify cho bài "Migrate from Shopify to WooCommerce") rồi lấy làm màu nền; các màu còn lại hiện ở cột "Thuộc tính" để đổi bằng một cú nhấp.
+- **Hình minh họa từ nhiều model**: ở tab "Hình AI", cho Claude, ChatGPT (OpenAI) và Gemini cùng vẽ, xem các hình cạnh nhau rồi bấm vào hình ưng nhất để chèn vào banner.
 - **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
-- **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style.
+- **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập khóa API của các nhà cung cấp AI và xem chi phí đã dùng.
 
 ## Chạy trên máy của bạn
 
@@ -18,7 +20,7 @@ Cần Node.js 22.13 trở lên.
 npm install
 ```
 
-Các tính năng AI cần thông tin đăng nhập Anthropic. Trên máy cá nhân, đăng nhập một lần bằng trình duyệt; nếu không có lệnh `ant` thì tạo file `.env` từ `.env.example` và điền khóa API (API key) vào `ANTHROPIC_API_KEY`:
+Các tính năng AI cần khóa API (API key). Cách đơn giản nhất: chạy ứng dụng, đăng nhập bằng tài khoản quản trị rồi dán khóa vào mục **Cài đặt AI**, không cần sửa file nào. Trên máy cá nhân cũng có thể đăng nhập Anthropic một lần bằng trình duyệt:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY
@@ -40,7 +42,7 @@ Lần chạy đầu tiên, server tạo tài khoản quản trị với email `a
 cp .env.example .env
 ```
 
-Điền `ANTHROPIC_API_KEY`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env`, rồi:
+Điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` (khóa API nhập sau trong mục "Cài đặt AI" của ứng dụng), rồi:
 
 ```bash
 docker compose up -d --build
@@ -76,8 +78,9 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | (trống) | Khóa API của Anthropic. Thiếu thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model đọc bài, viết tiêu đề và vẽ hình. |
+| `ANTHROPIC_API_KEY` | (trống) | Khóa API của Anthropic, dùng khi chưa nhập khóa trong mục "Cài đặt AI". Không có khóa nào thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
+| `OPENAI_API_KEY`, `GEMINI_API_KEY` | (trống) | Khóa của OpenAI và Gemini, dùng khi chưa nhập trong mục "Cài đặt AI". |
+| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model đọc bài, viết tiêu đề và vẽ hình, dùng khi chưa đổi trong mục "Cài đặt AI". |
 | `AI_EFFORT` | `medium` | Mức suy luận: `low`, `medium`, `high`, `xhigh`, `max`; `none` để không gửi tham số này. |
 | `AI_FALLBACKS` | `on` | Khi bộ lọc an toàn từ chối một yêu cầu, API tự thử lại bằng model do Anthropic đề xuất. Đặt `off` để nhận thông báo từ chối thay vì thử lại. |
 | `AI_HOURLY_LIMIT` | `60` | Số yêu cầu AI mỗi người dùng được gửi trong một giờ. |
@@ -99,11 +102,18 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Chế độ tự động.** Ở tab "Tự động", dán link bài viết rồi bấm **Tạo banner**. Mỗi lần bấm **Tạo mẫu khác** sinh thêm một mẫu với ý tưởng và màu khác; có thể chọn giữ tiêu đề hoặc giữ màu nền hiện tại.
 
+**Hình minh họa từ nhiều model.** Ở tab "Hình AI", chọn các model muốn dùng, ghi thêm yêu cầu nếu cần rồi bấm **Tạo hình minh họa**. Mỗi model trả về một hình: Claude vẽ hình vector (đổi màu được từng mảng), ChatGPT và Gemini trả về ảnh đã được tách nền. Bấm vào một hình để chèn vào banner; Ctrl+Z để quay lại hình cũ. Ảnh được tách nền theo màu nền banner lúc tạo, nên hãy chọn màu nền trước khi tạo ảnh.
+
 **Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở.
 
 **Xuất ảnh.** Nút **Xuất ảnh** cho PNG đúng kích thước, PNG nét gấp đôi và JPG.
 
 **Quản trị người dùng.** Mục "Người dùng": thêm, sửa, khóa, xóa tài khoản; cột số liệu cho biết mỗi người có bao nhiêu banner, bao nhiêu ảnh, bao nhiêu lượt dùng AI; **Xem ảnh** mở toàn bộ ảnh của người đó. Xóa người dùng sẽ xóa cả banner của họ; nếu chỉ muốn chặn đăng nhập thì khóa tài khoản.
+
+**Cài đặt AI (quản trị).** Mục "Cài đặt AI" có ba nhà cung cấp: Claude (Anthropic), ChatGPT (OpenAI) và Gemini (Google). Với mỗi nhà cung cấp: dán khóa API, bấm **Kiểm tra khóa** (không tốn phí), đổi model nếu cần, đặt ngân sách tháng. Bảng bên dưới cho biết số lượt gọi, số token, số ảnh và chi phí ước tính của tháng này và từ trước đến nay, cùng số banner hoặc số ảnh ngân sách còn trả được. Lưu ý:
+
+- Chi phí là số ước tính (số token của từng lần gọi nhân với giá mỗi triệu token; sửa được giá nếu nhà cung cấp đổi giá). Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên số dư thật phải xem ở trang thanh toán của họ (có link trong từng thẻ).
+- Khóa được mã hóa trước khi lưu vào cơ sở dữ liệu, bằng khóa bí mật trong file `secret.key` của `DATA_DIR`, và không bao giờ hiển thị lại. Khi sao lưu hoặc chuyển máy chủ phải mang theo cả file này, nếu không sẽ phải nhập lại khóa.
 
 **Quản trị style.** Mục "Style" → **Tạo style mới** (trống hoặc sao chép từ style có sẵn). Trang chỉnh style có ba tab:
 
@@ -121,7 +131,7 @@ Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố c�
 
 ## Dữ liệu và sao lưu
 
-Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy) và thư mục `files/` chứa ảnh tải lên. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
+Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy), thư mục `files/` chứa ảnh tải lên và file `secret.key` dùng để giải mã các khóa API đã lưu. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
 
 ## Kiểm thử
 

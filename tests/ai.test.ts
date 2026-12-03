@@ -66,7 +66,7 @@ describe('auto mode', () => {
     expect(event.variant).toMatchObject({ origin: 'auto', concept: 'Thẻ thanh toán trắng với phí cộng thêm' });
     expect(event.banner).toMatchObject({ variantCount: 2, currentVariantId: event.variant.id, name: 'How to Add Custom Fees to WooCommerce Payment Gateways', sourceUrl: 'https://yaycommerce.com/custom-fees/' });
     const doc = event.variant.doc;
-    // The first generation fills in the template the user was looking at, colours included.
+    // An answer without a colour leaves the first banner in the template's colours.
     expect(doc.background).toBe(banner.variants[0].doc.background);
     expect(titleOf(doc).text).toBe('Add Custom Fees to\nWooCommerce\nPayment Gateways');
     expect(doc.elements.map((e) => e.role)).toEqual(['illustration', 'mark', 'logo', 'title', 'badge']);
@@ -84,7 +84,9 @@ describe('auto mode', () => {
     expect(body.output_config.format.type).toBe('json_schema');
     const schema = body.output_config.format.schema;
     expect(schema.additionalProperties).toBe(false);
-    expect(schema.required.sort()).toEqual(['category', 'concept', 'mark', 'svg', 'title_lines']);
+    expect(schema.required.sort()).toEqual(['background', 'category', 'concept', 'content_colours', 'mark', 'svg', 'title_lines']);
+    // The colours are decided before the drawing, so they come first in the answer.
+    expect(Object.keys(schema.properties).indexOf('background')).toBeLessThan(Object.keys(schema.properties).indexOf('svg'));
     expect(schema.properties.category.enum).toEqual(['TOP PICKS', 'TUTORIALS', 'REVIEWS']);
     expect(schema.properties.mark.properties.asset.enum).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white', 'none']);
     expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength|maxLength|minItems|maxItems|pattern)"/);
@@ -164,11 +166,11 @@ describe('auto mode', () => {
 
     mock.reply({ error: { status: 401, type: 'authentication_error', message: 'invalid x-api-key' } });
     const auth = await user.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {});
-    expect(auth.events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('ANTHROPIC_API_KEY') });
+    expect(auth.events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('Cài đặt AI') });
 
     mock.reply({ error: { status: 404, type: 'not_found_error', message: 'model: claude-opus-5-5' } });
     const missing = await user.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {});
-    expect(missing.events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('ANTHROPIC_MODEL') });
+    expect(missing.events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('tên model') });
 
     const statuses = app.deps.db.all<{ status: string }>('SELECT status FROM generations WHERE banner_id = ? ORDER BY id', banner.id).map((r) => r.status);
     expect(statuses).toEqual(['refusal', 'auth', 'model_not_found']);

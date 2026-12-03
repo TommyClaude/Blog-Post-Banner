@@ -1,7 +1,7 @@
 // Properties of the selected element, or of the banner when nothing is selected.
 import { ArrowDown, ArrowUp, BringToFront, Copy, Eye, EyeOff, Lock, LockOpen, SendToBack, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { applyPalette, matchPalette, replaceSvgColor, svgColors } from '../../../shared/doc';
+import { applyPalette, matchPalette, paletteForBackground, replaceSvgColor, svgColors } from '../../../shared/doc';
 import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
 import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
@@ -395,6 +395,12 @@ function BannerInspector() {
   const doc = useEditor((s) => s.doc);
   const palettes = useEditor((s) => s.style.palettes);
   const showGuides = useEditor((s) => s.showGuides);
+  const contentColors = useEditor((s) => s.contentColors);
+  // A colour outside the style's palettes gets the title colour the style's template uses.
+  const titleColor = useEditor((s) => {
+    const title = s.style.template.elements.find((e) => e.type === 'text' && e.role === 'title');
+    return title?.type === 'text' ? title.color : '#ffffff';
+  });
   const current = matchPalette(doc, palettes);
   return (
     <div className="inspector">
@@ -404,6 +410,25 @@ function BannerInspector() {
           {doc.width} × {doc.height}px
         </span>
       </div>
+      {contentColors.length > 0 && (
+        <Section title="Màu theo nội dung bài viết">
+          <div className="content-colors">
+            {contentColors.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                className={cx('content-color', doc.background.toLowerCase() === c.hex.toLowerCase() && 'is-active')}
+                title={c.hex}
+                onClick={() => store.getState().change((d) => applyPalette(d, paletteForBackground(c.hex, palettes, titleColor)))}
+              >
+                <span style={{ background: c.hex }} />
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <span className="field-hint">AI gợi ý từ màu thương hiệu của chủ đề bài viết.</span>
+        </Section>
+      )}
       <Section title="Bảng màu của style">
         <div className="palette-grid">
           {palettes.map((p, i) => (

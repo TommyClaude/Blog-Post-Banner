@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync, type SQLInputValue } from 'node:sqlite';
 
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,6 +88,49 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX generations_user ON generations(user_id, created_at);
+  `,
+  // Admin-managed settings, usage per provider with its cost, and artwork candidates.
+  `
+  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  ALTER TABLE banners ADD COLUMN content_colors TEXT;
+  CREATE TABLE generations_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    banner_id INTEGER,
+    kind TEXT NOT NULL CHECK (kind IN ('auto', 'chat', 'art')),
+    provider TEXT NOT NULL DEFAULT 'anthropic',
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+    images INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    error TEXT,
+    created_at TEXT NOT NULL
+  );
+  INSERT INTO generations_new (id, user_id, banner_id, kind, model, input_tokens, output_tokens, duration_ms, status, error, created_at)
+    SELECT id, user_id, banner_id, kind, model, input_tokens, output_tokens, duration_ms, status, error, created_at FROM generations;
+  DROP TABLE generations;
+  ALTER TABLE generations_new RENAME TO generations;
+  CREATE INDEX generations_user ON generations(user_id, created_at);
+  CREATE INDEX generations_provider ON generations(provider, created_at);
+  CREATE TABLE artworks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    banner_id INTEGER NOT NULL REFERENCES banners(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    model TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('svg', 'image')),
+    file_id TEXT,
+    preview_file_id TEXT NOT NULL,
+    svg TEXT,
+    mark TEXT,
+    concept TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX artworks_banner ON artworks(banner_id);
   `,
 ];
 

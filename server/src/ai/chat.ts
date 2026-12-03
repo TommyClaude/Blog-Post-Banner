@@ -8,8 +8,8 @@ import type { SseStream } from '../http';
 import { renderDocToPng, serverMeasurer } from '../render';
 import { addChatMessage, getBannerRow, getStyle, getVariant, listChat, logGeneration, readArticle, saveVariantDoc } from '../store';
 import {
-  addUsage, AiError, describeAiError, finalMessageOrRetry,
-  type AiContentBlockParam, type AiImageBlockParam, type AiMessage, type AiMessageParam, type AiToolResultBlockParam, type AiToolUseBlock, type UsageTotals,
+  addUsage, noUsage, AiError, describeAiError, finalMessageOrRetry,
+  type AiContentBlockParam, type AiImageBlockParam, type AiMessage, type AiMessageParam, type AiToolResultBlockParam, type AiToolUseBlock,
 } from './client';
 import { CHAT_SYSTEM, chatStateText, stylePack } from './prompts';
 import { runTool, toolDefinitions, ToolError, toolStatus, type ToolContext } from './tools';
@@ -60,7 +60,7 @@ function splitTurn(message: AiMessage): { echo: AiContentBlockParam[]; toolUses:
 export async function runChat(deps: Deps, user: UserRow, bannerId: number, body: ChatBody, sse: SseStream<ChatEvent>): Promise<void> {
   const { db, ai } = deps;
   const started = Date.now();
-  const usage: UsageTotals = { inputTokens: 0, outputTokens: 0 };
+  const usage = noUsage();
   const actions: string[] = [];
   let reply = '';
   let saved = false;
@@ -169,13 +169,13 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
     }
 
     persist(actions.length ? 'Đã cập nhật banner.' : 'Tôi chưa có phản hồi cho yêu cầu này. Bạn thử diễn đạt lại giúp tôi nhé.');
-    logGeneration(db, { userId: user.id, bannerId, kind: 'chat', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
+    logGeneration(deps, { userId: user.id, bannerId, kind: 'chat', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
     sse.send({ type: 'done' });
   } catch (err) {
     const { message, status } = describeAiError(err, ai.model);
     // Changes that were already applied stay on the banner, so the exchange is kept too.
     if (actions.length) persist('Đã cập nhật banner.');
-    logGeneration(db, {
+    logGeneration(deps, {
       userId: user.id, bannerId, kind: 'chat', model: ai.model, ...usage, durationMs: Date.now() - started, status,
       error: err instanceof Error ? err.message.slice(0, 500) : String(err).slice(0, 500),
     });

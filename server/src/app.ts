@@ -11,6 +11,8 @@ import type { Db } from './db';
 import type { FileStore } from './files';
 import { fontFileForRoute } from './fonts';
 import { HttpError } from './http';
+import type { Settings } from './settings';
+import { artProviders } from './ai/images';
 import { adminRoutes } from './routes/admin';
 import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
@@ -31,6 +33,7 @@ export interface Deps {
   files: FileStore;
   config: Config;
   ai: AiService;
+  settings: Settings;
 }
 
 const CONTENT_SECURITY_POLICY = [
@@ -78,7 +81,8 @@ export function createApp(deps: Deps): Express {
   });
   api.get('/info', async (req, res) => {
     requireUser(req);
-    const info: AppInfoDto = { aiConfigured: await deps.ai.configured(), model: deps.ai.model };
+    const aiConfigured = await deps.ai.configured();
+    const info: AppInfoDto = { aiConfigured, model: deps.ai.model, artProviders: artProviders(deps.settings, aiConfigured) };
     res.json(info);
   });
   api.use('/auth', authRoutes(deps));
