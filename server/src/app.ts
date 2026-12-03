@@ -18,6 +18,7 @@ import { adminRoutes } from './routes/admin';
 import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { bannerRoutes, variantRoutes } from './routes/banners';
+import { compressRoutes } from './routes/compress';
 import { fileRoutes } from './routes/files';
 import { styleRoutes } from './routes/styles';
 
@@ -94,6 +95,7 @@ export function createApp(deps: Deps): Express {
   api.use('/banners', bannerRoutes(deps));
   api.use('/banners', aiRoutes(deps));
   api.use('/variants', variantRoutes(deps));
+  api.use('/compress', compressRoutes(deps));
   api.use((_req, _res, next) => next(new HttpError(404, 'Không tìm thấy', 'not_found')));
   app.use('/api', api);
 

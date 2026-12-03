@@ -77,6 +77,23 @@ export const api = {
     return ((await res.json()) as { file: FileDto }).file;
   },
 
+  /** Make a PNG smaller (fewer colours, as TinyPNG does); answers the smaller PNG. */
+  async compressPng(png: Blob): Promise<Blob> {
+    let res: Response;
+    try {
+      res = await fetch('/api/compress/png', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'image/png', 'X-Lang': currentLang() },
+        body: png,
+      });
+    } catch {
+      throw offline();
+    }
+    if (!res.ok) throw await toError(res);
+    return res.blob();
+  },
+
   /** POST a request that is answered with server-sent events; `onEvent` runs for each one. */
   async stream<E>(path: string, body: unknown, onEvent: (event: E) => void, signal?: AbortSignal): Promise<void> {
     let res: Response;

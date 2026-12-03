@@ -98,6 +98,22 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const [rightTab, setRightTab] = useState<'props' | 'layers'>('props');
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // PNG exports are compressed unless the user turned it off; the choice is remembered on this browser.
+  const [compressPng, setCompressPng] = useState(() => {
+    try {
+      return localStorage.getItem(COMPRESS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const toggleCompress = (on: boolean) => {
+    setCompressPng(on);
+    try {
+      localStorage.setItem(COMPRESS_KEY, on ? 'on' : 'off');
+    } catch {
+      // Not remembered; the choice still holds for this page.
+    }
+  };
 
   // AI runs.
   const [autoRun, setAutoRun] = useState<{ status: string } | null>(null);
@@ -264,8 +280,20 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     setExportOpen(false);
     setExporting(true);
     try {
-      const blob = await renderToBlob(store.getState().doc, scale, type);
+      let blob = await renderToBlob(store.getState().doc, scale, type);
+      let saved: string | null = null;
+      if (type === 'image/png' && compressPng) {
+        try {
+          const small = await api.compressPng(blob);
+          saved = t('Đã nén PNG: {from} → {to} (nhẹ hơn {pct}%).', { from: fileSize(blob.size), to: fileSize(small.size), pct: Math.round((1 - small.size / blob.size) * 100) });
+          blob = small;
+        } catch {
+          // The uncompressed image is still a good image.
+          toast(t('Không nén được, đã tải ảnh PNG chưa nén.'), 'error');
+        }
+      }
       downloadBlob(blob, `${fileSlug(shownName(banner.name))}${scale === 2 ? '@2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
+      if (saved) toast(saved);
     } catch {
       toast(t('Không xuất được ảnh. Vui lòng thử lại.'), 'error');
     } finally {
@@ -449,6 +477,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
             <>
               <div className="menu-scrim" onClick={() => setExportOpen(false)} />
               <div className="menu menu-right">
+                <label className="menu-toggle" title={t('Giảm số màu như TinyPNG: file nhẹ hơn 60–75%, nhìn gần như không khác.')}>
+                  <input type="checkbox" checked={compressPng} onChange={(e) => toggleCompress(e.target.checked)} />
+                  {t('Nén ảnh PNG')}
+                </label>
                 <button type="button" onClick={() => void exportImage(1, 'image/png')}>
                   PNG · {current?.doc.width ?? 1200} × {current?.doc.height ?? 628}
                 </button>
@@ -641,6 +673,13 @@ function VariantMenu({ canDelete, onDuplicate, onReset, onDelete }: { canDelete:
       )}
     </>
   );
+}
+
+const COMPRESS_KEY = 'banner-studio:compress-png';
+
+/** A file size for people: "63 KB", "1.2 MB". */
+function fileSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** The AI that made a variant; variants no AI made (the original, copies edited by hand) count as one maker. */

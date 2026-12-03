@@ -271,6 +271,19 @@ describe('banners', () => {
     expect((await admin.request('GET', `/api/variants/${banner.currentVariantId}/thumb`)).status).toBe(200);
   });
 
+  it('compresses PNG exports and refuses anything else', async () => {
+    const png = Buffer.from(await (await alice.request('GET', `/api/variants/${banner.currentVariantId}/thumb?scale=1`)).arrayBuffer());
+    const send = (body: Buffer) => alice.request('POST', '/api/compress/png', new Uint8Array(body), { 'Content-Type': 'image/png' });
+    const res = await send(png);
+    expect(res.status).toBe(200);
+    const small = Buffer.from(await res.arrayBuffer());
+    expect(small.subarray(0, 4).equals(PNG_SIGNATURE)).toBe(true);
+    expect(small.length).toBeLessThan(png.length);
+    expect(Number(res.headers.get('x-original-size'))).toBe(png.length);
+    expect((await send(Buffer.from('not a png'))).status).toBe(400);
+    expect((await new Session(app.url).request('POST', '/api/compress/png', new Uint8Array(png))).status).toBe(401);
+  });
+
   it('resets a variant to the design it was made with', async () => {
     const original = (await alice.json<{ banner: BannerDetailDto }>('GET', `/api/banners/${banner.id}`)).data.banner.variants[0].doc;
     // A copy starts from the variant as it is now, and that is what a reset of the copy returns to.

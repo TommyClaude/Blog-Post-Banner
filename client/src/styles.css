@@ -561,6 +561,21 @@ td > .tag:first-child {
 .menu > button.is-danger:not(.asset-tile):hover {
   background: var(--danger-soft);
 }
+/* An on/off choice at the top of a menu, set apart from the actions below it. */
+.menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.menu-toggle input {
+  accent-color: var(--accent);
+}
 .menu-note {
   margin-bottom: 4px;
   padding: 8px 10px;
