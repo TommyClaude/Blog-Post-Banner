@@ -45,8 +45,8 @@ describe('text layout', () => {
     const layout = layoutText({ ...title, text: 'WooCommerce\nSecurity Plugins' }, m);
     expect(layout.lineHeight).toBeCloseTo(63.6, 5);
     expect(layout.height).toBeCloseTo(127.2, 5);
-    // The first baseline of the samples sits at y = 331.
-    expect(title.y + layout.baseline).toBeCloseTo(331, 0);
+    // At the samples' position the first baseline sits at y = 331.
+    expect(280.65 + layout.baseline).toBeCloseTo(331, 0);
     const badge = yayConfig.template.elements.find((e) => e.type === 'badge')!;
     const box = elementBox(badge, m);
     expect(box.h).toBeCloseTo(52.25, 2);

@@ -65,7 +65,9 @@ describe('YayCommerce style', () => {
     expect(Math.abs(x0 - padding.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(y0 - padding.top)).toBeLessThanOrEqual(1);
     expect(Math.abs(y1 - (height - padding.bottom))).toBeLessThanOrEqual(1);
-    expect(illustration).toEqual({ x: 620, y: padding.top, w: width - padding.right - 620, h: height - padding.top - padding.bottom });
+    // The illustration area starts on the top padding and is centred on the banner's middle line.
+    expect(illustration).toEqual({ x: 620, y: padding.top, w: width - padding.right - 620, h: height - 2 * padding.top });
+    expect(illustration.y + illustration.h / 2).toBe(height / 2);
   });
 
   it('is a valid style definition', () => {

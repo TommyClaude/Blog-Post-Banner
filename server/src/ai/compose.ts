@@ -3,7 +3,7 @@
 // artwork is sanitized, measured and fitted into the style's illustration area.
 import { cloneDoc, newElementId } from '../../../shared/doc';
 import { fileUrl, type BannerDoc, type Box, type ImageElement, type StyleConfig, type SvgElement, type TextElement } from '../../../shared/schema';
-import { balanceText, fontSpecOf, layoutText, type FontSpec, type TextMeasurer } from '../../../shared/text';
+import { balanceText, elementBox, fontSpecOf, layoutText, type FontSpec, type TextMeasurer } from '../../../shared/text';
 import { measureInk, parseViewBox, sanitizeSvg, SvgError, withViewBox } from '../svg';
 
 /** How far the title type may shrink, relative to its starting size, to fit the style's limits. */
@@ -40,6 +40,33 @@ export function fitTitle(el: TextElement, lines: string[], limits: StyleConfig['
     if (fits(chosen.lines, size)) break;
   }
   return { ...el, text: chosen.lines.join('\n'), fontSize: chosen.size };
+}
+
+/** Height of a capital letter as a share of the font size; close enough for the fonts the tool ships. */
+const CAP_HEIGHT = 0.7;
+
+/**
+ * Move the title so its letters sit midway between the logo above it and the
+ * badge (or the rule over it) below, with the same gap on both sides. A title
+ * without both neighbours, or one that does not fit between them, stays put.
+ */
+export function centreTitle(doc: BannerDoc, m: TextMeasurer): BannerDoc {
+  const title = doc.elements.find((e): e is TextElement => e.type === 'text' && e.role === 'title' && !e.hidden);
+  const logo = doc.elements.find((e) => e.role === 'logo' && !e.hidden);
+  if (!title || !logo) return doc;
+  const logoBox = elementBox(logo, m);
+  const top = logoBox.y + logoBox.h;
+  // What the title rests on: the highest badge or accent below the logo.
+  const below = doc.elements.filter((e) => (e.role === 'badge' || e.role === 'accent') && !e.hidden && e.y > top).map((e) => e.y);
+  if (below.length === 0) return doc;
+  const bottom = Math.min(...below);
+  const layout = layoutText(title, m);
+  // The painted block runs from the top of the first line's capitals to the last baseline.
+  const ink = CAP_HEIGHT * title.fontSize + (layout.lines.length - 1) * layout.lineHeight;
+  if (ink > bottom - top) return doc;
+  const inkTop = (top + bottom - ink) / 2;
+  const y = r2(inkTop - (layout.baseline - CAP_HEIGHT * title.fontSize));
+  return y === title.y ? doc : { ...doc, elements: doc.elements.map((e) => (e === title ? { ...title, y } : e)) };
 }
 
 /** Right edge of the widest painted title line, or null when the banner has no visible title. */
@@ -211,5 +238,7 @@ export function composeVariant(base: BannerDoc, config: StyleConfig, input: Vari
       return el;
     }),
   };
+  // New wording has its own number of lines, so the title finds its place between the logo and the badge again.
+  if (input.titleLines) doc = centreTitle(doc, m);
   return placeArtwork(doc, config, { ...input.art, mark: input.art.mark ?? { asset: 'none', x: 0, y: 0, width: 0 } }, m);
 }

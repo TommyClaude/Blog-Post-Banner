@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { applyPalette } from '../shared/doc';
 import { BannerDoc, type SvgElement } from '../shared/schema';
-import { composeVariant, fitFrame, frameOf, placeArtwork, titleInkRight } from '../server/src/ai/compose';
+import { layoutText } from '../shared/text';
+import { centreTitle, composeVariant, fitFrame, frameOf, placeArtwork, titleInkRight } from '../server/src/ai/compose';
 import { serverMeasurer as m } from '../server/src/render';
+import { ninjaTeamConfig } from '../server/src/seed/ninjateam';
 import { SvgError } from '../server/src/svg';
 import { SAMPLE_SVG, yayConfig } from './helpers/style';
 
-const zone = yayConfig.illustration; // x 620, y 108, w 500, h 467
+const zone = yayConfig.illustration; // x 620, y 108, w 500, h 412
 const base = applyPalette(yayConfig.template, yayConfig.palettes[5]);
 const art = (doc: BannerDoc) => doc.elements.find((e): e is SvgElement => e.type === 'svg' && e.role === 'illustration')!;
 
@@ -100,14 +102,57 @@ describe('placeArtwork', () => {
   });
 });
 
+describe('centreTitle', () => {
+  /** Space between the logo and the top of the title's capitals, and between the last baseline and the badge. */
+  const gaps = (doc: BannerDoc) => {
+    const title = doc.elements.find((e) => e.role === 'title')!;
+    const logo = doc.elements.find((e) => e.role === 'logo')!;
+    const badge = doc.elements.find((e) => e.role === 'badge')!;
+    if (title.type !== 'text' || logo.type !== 'image') throw new Error('unexpected template');
+    const layout = layoutText(title, m);
+    const capTop = title.y + layout.baseline - 0.7 * title.fontSize;
+    const lastBaseline = title.y + layout.baseline + (layout.lines.length - 1) * layout.lineHeight;
+    return { above: capTop - (logo.y + logo.h), below: badge.y - lastBaseline };
+  };
+  const withTitle = (text: string): BannerDoc => ({ ...base, elements: base.elements.map((e) => (e.role === 'title' && e.type === 'text' ? { ...e, text } : e)) });
+
+  it.each([['two lines', 'Best WooCommerce\nLottery Plugins'], ['three lines', 'How to Migrate\nfrom Shopify to\nWooCommerce'], ['one line', 'Short Title']])('leaves the same gap above and below a title of %s', (_n, text) => {
+    const { above, below } = gaps(centreTitle(withTitle(text), m));
+    expect(above).toBeGreaterThan(20);
+    expect(Math.abs(above - below)).toBeLessThan(0.02);
+  });
+
+  it('is where the template has its two-line title', () => {
+    for (const config of [yayConfig, ninjaTeamConfig()]) {
+      const title = (doc: BannerDoc) => doc.elements.find((e) => e.role === 'title')!;
+      expect(title(centreTitle(config.template, m)).y).toBeCloseTo(title(config.template).y, 1);
+    }
+  });
+
+  it('leaves a title alone that has no logo above it or does not fit', () => {
+    const noLogo = { ...base, elements: base.elements.filter((e) => e.role !== 'logo') };
+    expect(centreTitle(noLogo, m)).toBe(noLogo);
+    const tall = withTitle('One\nTwo\nThree\nFour\nFive\nSix');
+    expect(centreTitle(tall, m)).toBe(tall);
+  });
+});
+
 describe('composeVariant', () => {
+  it('centres new wording between the logo and the badge, and leaves kept wording where the user put it', () => {
+    const moved = { ...base, elements: base.elements.map((e) => (e.role === 'title' ? { ...e, y: 250 } : e)) };
+    const kept = composeVariant(moved, yayConfig, { art: { svg: SAMPLE_SVG, concept: 'x' } }, m);
+    expect(kept.elements.find((e) => e.role === 'title')!.y).toBe(250);
+    const fresh = composeVariant(moved, yayConfig, { titleLines: ['How to Migrate', 'from Shopify to', 'WooCommerce'], art: { svg: SAMPLE_SVG, concept: 'x' } }, m);
+    expect(fresh.elements.find((e) => e.role === 'title')!.y).toBeCloseTo(270.73, 1);
+  });
+
   it('fills in the title, the badge and the artwork', () => {
     const doc = composeVariant(base, yayConfig, { titleLines: ['Add Custom Fees to', 'WooCommerce', 'Payment Gateways'], category: 'TUTORIALS', art: { svg: SAMPLE_SVG, concept: 'x' } }, m);
     expect(() => BannerDoc.parse(doc)).not.toThrow();
     const title = doc.elements.find((e) => e.role === 'title')!;
     const badge = doc.elements.find((e) => e.role === 'badge')!;
     expect(title.type === 'text' && title.text).toBe('Add Custom Fees to\nWooCommerce\nPayment Gateways');
-    expect(title.type === 'text' && [title.x, title.y, title.fontSize]).toEqual([80, 280.65, 53]);
+    expect(title.type === 'text' && [title.x, title.fontSize]).toEqual([80, 53]);
     expect(badge.type === 'badge' && badge.text).toBe('TUTORIALS');
     expect(doc.background).toBe('#0769fc');
     // No mark was asked for, so a generated variant has none.

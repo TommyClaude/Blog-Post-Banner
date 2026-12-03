@@ -105,6 +105,25 @@ export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStor
     }
     settings.set('seed_margins', '1');
   }
+
+  // A more balanced layout: the artwork centred on the banner's middle line, the title midway between logo and badge.
+  // As before, only values still at what an earlier version seeded are changed.
+  if (settings.get('seed_balance') !== '1') {
+    for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
+      const style = JSON.parse(row.config) as StyleConfig;
+      const yay = style.assets.some((a) => a.fileId === 'yc-yay-circle');
+      const ninja = style.assets.some((a) => a.fileId === 'nt-ninja-icon');
+      if (!yay && !ninja) continue;
+      const fresh = yay ? yayCommerceConfig() : ninjaTeamConfig();
+      const earlier = yay ? { titleY: YAY_SAMPLE_LAYOUT.title.y, zone: { x: 620, y: 108, w: 500, h: 467 } } : { titleY: NINJA_SAMPLE_LAYOUT.title.y, zone: { x: 616, y: 86, w: 504, h: 470 } };
+      const before = JSON.stringify(style);
+      const freshTitle = fresh.template.elements.find((e) => e.id === 'title');
+      style.template.elements = style.template.elements.map((el) => (el.id === 'title' && freshTitle && el.y === earlier.titleY ? { ...el, y: freshTitle.y } : el));
+      if (JSON.stringify(style.illustration) === JSON.stringify(earlier.zone)) style.illustration = fresh.illustration;
+      if (JSON.stringify(style) !== before) db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
+    }
+    settings.set('seed_balance', '1');
+  }
 }
 
 /**

@@ -462,7 +462,7 @@ describe('upgrading an existing installation', () => {
     expect(at('logo')).toMatchObject({ x: 80, y: 108 });
     expect(at('title').x).toBe(80);
     expect(at('badge')).toMatchObject({ x: 300, y: 400 });
-    expect(getStyle(db, 1).config.illustration).toEqual({ x: 620, y: 108, w: 500, h: 467 });
+    expect(getStyle(db, 1).config.illustration).toEqual({ x: 620, y: 108, w: 500, h: 412 });
 
     // It does not run again.
     updateStyle(db, 1, { name: style.name, description: style.description, config: old, archived: false });

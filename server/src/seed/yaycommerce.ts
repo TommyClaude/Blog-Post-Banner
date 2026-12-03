@@ -28,7 +28,7 @@ export interface SeedAsset extends SeedFile {
 export const YAY_SAMPLE_LAYOUT = {
   logo: { x: 81.25, y: 72.75 },
   fullLogo: { x: 81.5, y: 108 },
-  title: { x: 78 },
+  title: { x: 78, y: 280.65 },
   badge: { x: 81, y: 529 },
   illustration: { x: 620, y: 81, w: 500, h: 466 },
 };
@@ -134,9 +134,9 @@ export function yayCommerceTemplate(): BannerDoc {
     background: PALETTE_PAIRS[0][0],
     elements: [
       { id: 'logo', type: 'image', role: 'logo', name: 'Logo', ...CIRCLE_LOGO_BOX, src: fileUrl('yc-yay-circle'), assetKey: 'yay-circle' },
-      // Poppins SemiBold 53/63.6; the first baseline sits at y = 331. The text box starts on the left padding.
+      // Poppins SemiBold 53/63.6. The text box starts on the left padding; its two lines sit midway between the logo and the badge (see centreTitle).
       {
-        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 280.65, w: 580,
+        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 302.52, w: 580,
         text: 'Your Blog Post\nTitle Goes Here', fontFamily: 'Poppins', fontWeight: 600, fontSize: 53, lineHeight: 1.2, letterSpacing: 0,
         color: '#ffffff', align: 'left',
       },
@@ -169,8 +169,8 @@ export function yayCommerceConfig(): StyleConfig {
     })),
     references: YAY_REFERENCES.map((r) => ({ fileId: r.id })),
     template: yayCommerceTemplate(),
-    // The right part of the padding box, top to bottom.
-    illustration: { x: 620, y: 108, w: 500, h: 467 },
+    // From the top padding down, centred on the banner's middle line (y = 314): the artwork has the same space above and below it.
+    illustration: { x: 620, y: 108, w: 500, h: 412 },
     title: { maxWidth: 580, maxLines: 3 },
   };
 }

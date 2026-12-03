@@ -127,7 +127,7 @@ Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố c�
 ## Ghi chú về style YayCommerce
 
 - Tiêu đề và badge dùng Poppins. **Poppins không có dấu tiếng Việt**: tiêu đề tiếng Việt nên dùng Be Vietnam Pro, Inter, Montserrat hoặc Playfair Display (chọn ở cột "Thuộc tính", hoặc đổi font của cả style).
-- Bố cục mẫu bám đúng padding 108/80/53/80: logo, tiêu đề và badge thẳng hàng ở mép trái 80px, logo bắt đầu ở 108px từ mép trên, đáy badge cách mép dưới 53px, vùng hình minh họa nằm trọn trong khung padding. Cỡ chữ và khoảng cách dòng đo từ 12 banner mẫu. Trong các banner mẫu, logo tròn nằm cao hơn padding (72,75px) và badge thấp hơn (cách mép dưới 46,75px); bố cục mẫu không theo hai chỗ lệch đó.
+- Bố cục mẫu bám đúng padding 108/80/53/80: logo, tiêu đề và badge thẳng hàng ở mép trái 80px, logo bắt đầu ở 108px từ mép trên, đáy badge cách mép dưới 53px. Vùng hình minh họa bắt đầu ở lề trên và được căn giữa theo chiều dọc của banner, nên khoảng trống trên và dưới hình bằng nhau. Tiêu đề do AI viết được đặt chính giữa logo và badge, dù hai hay ba dòng. Cỡ chữ và khoảng cách dòng đo từ 12 banner mẫu. Trong các banner mẫu, logo tròn nằm cao hơn padding (72,75px) và badge thấp hơn (cách mép dưới 46,75px); bố cục mẫu không theo hai chỗ lệch đó.
 - Ba kiểu logo Woo có mã `woo-1` (icon vuông), `woo-2` (icon tròn), `woo-3` (chữ tím) và thêm `woo-3-white` (chữ trắng, tạo từ kiểu 3 để đặt trên nền đậm).
 
 ## Ghi chú về style NinjaTeam

@@ -90,7 +90,8 @@ describe('NinjaTeam style', () => {
     const at = (id: string) => template.elements.find((e) => e.id === id)!;
     expect(at('logo')).toMatchObject({ x: padding.left, y: padding.top });
     expect(at('rule').x).toBe(padding.left);
-    expect(illustration).toEqual({ x: 616, y: padding.top, w: width - padding.right - 616, h: height - padding.top - padding.bottom });
+    expect(illustration).toEqual({ x: 616, y: padding.top, w: width - padding.right - 616, h: height - 2 * padding.top });
+    expect(illustration.y + illustration.h / 2).toBe(height / 2);
   });
 
   it('recolours the rule with the label and builds a palette for a new pastel', () => {

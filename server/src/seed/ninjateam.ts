@@ -9,7 +9,7 @@ import type { SeedAsset, SeedFile } from './yaycommerce';
  */
 export const NINJA_SAMPLE_LAYOUT = {
   logo: { x: 95, y: 86 },
-  title: { x: 78 },
+  title: { x: 78, y: 262.5 },
   rule: { x: 81 },
   badge: { x: 81 },
   illustration: { x: 616, y: 119, w: 504, h: 390 },
@@ -89,9 +89,9 @@ export function ninjaTeamTemplate(): BannerDoc {
     background,
     elements: [
       { id: 'logo', type: 'image', role: 'logo', name: 'Logo', ...ICON_BOX, src: fileUrl('nt-ninja-icon'), assetKey: 'ninja-icon' },
-      // Poppins SemiBold 50/60, as in two of the samples; the others set the title a little larger or smaller.
+      // Poppins SemiBold 50/60, as in two of the samples; the others set the title a little larger or smaller. Its two lines sit midway between the logo and the rule (see centreTitle).
       {
-        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 262.5, w: 530,
+        id: 'title', type: 'text', role: 'title', name: 'Tiêu đề', x: 80, y: 284, w: 530,
         text: 'Your Blog Post\nTitle Goes Here', fontFamily: 'Poppins', fontWeight: 600, fontSize: 50, lineHeight: 1.2, letterSpacing: 0,
         color: title, align: 'left',
       },
@@ -125,8 +125,8 @@ export function ninjaTeamConfig(): StyleConfig {
     ],
     references: NINJA_REFERENCES.map((r) => ({ fileId: r.id })),
     template: ninjaTeamTemplate(),
-    // The right part of the padding box, top to bottom.
-    illustration: { x: 616, y: 86, w: 504, h: 470 },
+    // From the top padding down, centred on the banner's middle line (y = 314): the artwork has the same space above and below it.
+    illustration: { x: 616, y: 86, w: 504, h: 456 },
     title: { maxWidth: 530, maxLines: 3 },
   };
 }
