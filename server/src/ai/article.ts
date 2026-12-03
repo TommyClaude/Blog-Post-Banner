@@ -60,9 +60,41 @@ export function isBlockedAddress(address: string): boolean {
   return true;
 }
 
-function usesEnvProxy(): boolean {
-  const flagged = process.env.NODE_USE_ENV_PROXY === '1' || process.execArgv.includes('--use-env-proxy');
-  return flagged && Boolean(process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy);
+type ProxyEnv = Record<string, string | undefined>;
+
+// The type declarations leave out the agent's `options`, which hold the proxy settings Node gave it.
+const globalProxyEnv = (agent: http.Agent): ProxyEnv | undefined => (agent as unknown as { options?: { proxyEnv?: ProxyEnv } }).options?.proxyEnv;
+
+/**
+ * Whether Node routes this process's requests through HTTP(S)_PROXY. Node reads
+ * NODE_USE_ENV_PROXY once, at startup, so its global agent is the witness rather
+ * than the environment: a flag that arrives later (from an --env-file, for one)
+ * proxies nothing.
+ */
+export function envProxyActive(): boolean {
+  return globalProxyEnv(https.globalAgent) !== undefined;
+}
+
+const proxyAgents = new Map<string, http.Agent | null>();
+
+/**
+ * The agent that sends requests of this protocol through the forward proxy, or
+ * null when they leave this machine directly. It is built without NO_PROXY, so
+ * every article request takes the same road: a host exempted from the proxy
+ * would otherwise be fetched directly, past the address check.
+ */
+function proxyAgent(protocol: string): http.Agent | null {
+  let agent = proxyAgents.get(protocol);
+  if (agent === undefined) {
+    const secure = protocol === 'https:';
+    const env = globalProxyEnv(secure ? https.globalAgent : http.globalAgent);
+    // Node prefers the lower-case spelling when both are set.
+    const proxy = secure ? env?.https_proxy || env?.HTTPS_PROXY : env?.http_proxy || env?.HTTP_PROXY;
+    if (!proxy) agent = null;
+    else agent = secure ? new https.Agent({ proxyEnv: { https_proxy: proxy } } as https.AgentOptions) : new http.Agent({ proxyEnv: { http_proxy: proxy } } as http.AgentOptions);
+    proxyAgents.set(protocol, agent);
+  }
+  return agent;
 }
 
 export function normalizeArticleUrl(input: string): URL {
@@ -91,12 +123,32 @@ interface ResolvedTarget {
   family: number;
 }
 
-/** Resolve the host and make sure every address it maps to is public. */
-async function resolvePublic(url: URL): Promise<ResolvedTarget | null> {
+/** How one request leaves this machine. */
+interface Route {
+  /** Set when the forward proxy carries the request; the proxy then resolves the name. */
+  agent: http.Agent | null;
+  /** The checked address to connect to, for a direct request. */
+  target: ResolvedTarget | null;
+}
+
+/** How long a proxied request waits for this machine's own answer about a name. */
+const PROXIED_LOOKUP_MS = 3000;
+
+/** Choose the route for `url`, refusing a host that maps to an address that is not public. */
+async function routeFor(url: URL): Promise<Route> {
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (net.isIP(host)) return { address: host, family: net.isIPv6(host) ? 6 : 4 };
-  // Behind a forward proxy the proxy resolves names; there is nothing to pin locally.
-  if (usesEnvProxy()) return null;
+  const agent = proxyAgent(url.protocol);
+  // normalizeArticleUrl has already refused literal addresses that are not public.
+  if (net.isIP(host)) return { agent, target: agent ? null : { address: host, family: net.isIPv6(host) ? 6 : 4 } };
+  if (agent) {
+    // The proxy resolves the name, and this machine may be unable to. What it can resolve is still checked.
+    const known = await Promise.race([
+      dns.lookup(host, { all: true }).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(resolve, PROXIED_LOOKUP_MS, null).unref()),
+    ]);
+    if (known?.some((a) => isBlockedAddress(a.address))) throw fail('Không thể đọc link nội bộ');
+    return { agent, target: null };
+  }
   let addresses: Array<{ address: string; family: number }>;
   try {
     addresses = await dns.lookup(host, { all: true });
@@ -104,7 +156,7 @@ async function resolvePublic(url: URL): Promise<ResolvedTarget | null> {
     throw fail('Không tìm thấy trang web này');
   }
   if (addresses.length === 0 || addresses.some((a) => isBlockedAddress(a.address))) throw fail('Không thể đọc link nội bộ');
-  return addresses[0];
+  return { agent: null, target: addresses[0] };
 }
 
 interface RawResponse {
@@ -113,7 +165,7 @@ interface RawResponse {
   body: Buffer;
 }
 
-function requestOnce(url: URL, target: ResolvedTarget | null, signal: AbortSignal): Promise<RawResponse> {
+function requestOnce(url: URL, { agent, target }: Route, signal: AbortSignal): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.request(
@@ -127,6 +179,7 @@ function requestOnce(url: URL, target: ResolvedTarget | null, signal: AbortSigna
           'Accept-Language': 'en,vi;q=0.8',
           'Accept-Encoding': 'gzip, deflate, br',
         },
+        ...(agent ? { agent } : {}),
         // Connect to the address that was validated, so a second DNS answer cannot redirect the request.
         ...(target
           ? {
@@ -253,8 +306,7 @@ export async function fetchArticle(input: string, outerSignal?: AbortSignal): Pr
   const signal = outerSignal ? AbortSignal.any([outerSignal, timeout]) : timeout;
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const target = await resolvePublic(url);
-      const res = await requestOnce(url, target, signal);
+      const res = await requestOnce(url, await routeFor(url), signal);
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.location;
         if (!location) throw fail('Trang web chuyển hướng không hợp lệ');

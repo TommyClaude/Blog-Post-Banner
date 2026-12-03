@@ -1,5 +1,6 @@
 // Server entry point.
 import path from 'node:path';
+import { envProxyActive } from './ai/article';
 import { AiService } from './ai/client';
 import { createApp } from './app';
 import { loadConfig } from './config';
@@ -12,6 +13,11 @@ const db = openDb(path.join(config.dataDir, 'app.db'));
 const files = new FileStore(db, path.join(config.dataDir, 'files'));
 await seedAdmin(db, config);
 seedStyles(db, files, config);
+
+// Node reads NODE_USE_ENV_PROXY before it loads an --env-file, so a value that only lives in .env never takes effect.
+if (process.env.NODE_USE_ENV_PROXY === '1' && !envProxyActive()) {
+  console.log('NODE_USE_ENV_PROXY=1 chưa có hiệu lực: Node chỉ đọc biến này lúc khởi động, nên đặt trong file .env là quá muộn (cần Node 22.21 trở lên). Hãy đặt biến trong môi trường của tiến trình, ví dụ: NODE_USE_ENV_PROXY=1 npm start');
+}
 
 const ai = new AiService(config.ai);
 const app = createApp({ db, files, config, ai });

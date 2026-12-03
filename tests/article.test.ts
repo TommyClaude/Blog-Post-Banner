@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { articleFromText, extractArticle, fetchArticle, isBlockedAddress, normalizeArticleUrl } from '../server/src/ai/article';
 import { HttpError } from '../server/src/http';
 
@@ -43,6 +49,97 @@ const PAGE = `<!doctype html><html><head>
   </article>
   <footer>Copyright YayCommerce</footer><script>window.tracking = 'do not read me';</script>
   </body></html>`;
+
+// Node 22.21+ can send its requests through HTTP(S)_PROXY; older versions ignore the setting.
+const envProxySupported =
+  spawnSync(process.execPath, ['-p', "require('node:https').globalAgent.options.proxyEnv !== undefined"], { env: { ...process.env, NODE_USE_ENV_PROXY: '1' }, encoding: 'utf8' }).stdout.trim() === 'true';
+
+describe('fetchArticle and a forward proxy', () => {
+  const proxied: string[] = [];
+  let internalHits = 0;
+  let proxy: http.Server;
+  let internal: http.Server;
+  let proxyUrl = '';
+  let internalPort = 0;
+  let tmp = '';
+
+  beforeAll(async () => {
+    // A forward proxy that answers every request itself, and a server standing in for something on the internal network.
+    proxy = http.createServer((req, res) => {
+      proxied.push(req.url ?? '');
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(PAGE);
+    });
+    internal = http.createServer((_req, res) => {
+      internalHits++;
+      res.end('<html><head><title>Secret</title></head><body>internal only</body></html>');
+    });
+    await Promise.all([new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r)), new Promise<void>((r) => internal.listen(0, '127.0.0.1', r))]);
+    proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    internalPort = (internal.address() as AddressInfo).port;
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'banner-proxy-'));
+  });
+
+  afterAll(() => {
+    proxy.close();
+    internal.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  /** Fetch `url` in a new Node process started with the given proxy settings. */
+  function run(url: string, env: Record<string, string>, nodeArgs: string[] = []): Promise<{ ok: boolean; title?: string; message?: string }> {
+    const base: NodeJS.ProcessEnv = { ...process.env };
+    for (const key of ['NODE_USE_ENV_PROXY', 'HTTP_PROXY', 'http_proxy', 'HTTPS_PROXY', 'https_proxy', 'NO_PROXY', 'no_proxy']) delete base[key];
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [...nodeArgs, '--import', 'tsx', 'tests/helpers/fetch-article-cli.ts', url], { env: { ...base, ...env } });
+      let out = '';
+      let err = '';
+      child.stdout.on('data', (chunk) => (out += chunk));
+      child.stderr.on('data', (chunk) => (err += chunk));
+      child.on('error', reject);
+      child.on('close', () => {
+        const line = out.trim().split('\n').pop() ?? '';
+        try {
+          resolve(JSON.parse(line));
+        } catch {
+          reject(new Error(`no result from the child process: ${out}${err}`));
+        }
+      });
+    });
+  }
+
+  const proxyEnv = () => ({ NODE_USE_ENV_PROXY: '1', HTTP_PROXY: proxyUrl, NO_PROXY: 'intranet.test,skipme.test' });
+
+  it.skipIf(!envProxySupported)('reads the article through the proxy when this machine cannot resolve the name', async () => {
+    const result = await run('http://article.test/post', proxyEnv());
+    expect(result).toEqual({ ok: true, title: 'How to Add Custom Fees to WooCommerce Payment Gateways' });
+    expect(proxied).toContain('http://article.test/post');
+  });
+
+  it.skipIf(!envProxySupported)('keeps to the proxy for a host that NO_PROXY exempts', async () => {
+    const result = await run('http://skipme.test/post', proxyEnv());
+    expect(result.ok).toBe(true);
+    expect(proxied).toContain('http://skipme.test/post');
+  });
+
+  it.skipIf(!envProxySupported)('refuses a name that maps to an internal address, proxy or not', async () => {
+    const result = await run(`http://intranet.test:${internalPort}/secret`, proxyEnv());
+    expect(result).toEqual({ ok: false, message: 'Không thể đọc link nội bộ' });
+    expect(internalHits).toBe(0);
+    expect(proxied.some((url) => url.includes('intranet.test'))).toBe(false);
+  });
+
+  it('still checks addresses when the proxy flag only arrives from an env file, where Node ignores it', async () => {
+    const envFile = path.join(tmp, 'proxy.env');
+    fs.writeFileSync(envFile, `NODE_USE_ENV_PROXY=1\nHTTP_PROXY=${proxyUrl}\nNO_PROXY=intranet.test\n`);
+    const before = proxied.length;
+    expect(await run(`http://intranet.test:${internalPort}/secret`, {}, [`--env-file=${envFile}`])).toEqual({ ok: false, message: 'Không thể đọc link nội bộ' });
+    // Nothing is proxied in that process, so a name unknown to this machine cannot be reached at all.
+    expect(await run('http://article.test/post', {}, [`--env-file=${envFile}`])).toEqual({ ok: false, message: 'Không tìm thấy trang web này' });
+    expect(internalHits).toBe(0);
+    expect(proxied.length).toBe(before);
+  });
+});
 
 describe('extractArticle', () => {
   it('extracts the title, the description and the body text', () => {
