@@ -1,0 +1,20 @@
+# Runs the app with its data (database and uploaded files) in a named volume.
+# Settings come from .env: copy .env.example to .env before the first start.
+services:
+  app:
+    build: .
+    image: blog-post-banner
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container. To change the port on the host, set PORT in .env: it is used on the "ports" line below.
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATA_DIR: /app/data
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - banner-data:/app/data
+
+volumes:
+  banner-data:

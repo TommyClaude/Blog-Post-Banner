@@ -1,0 +1,146 @@
+# Blog Post Banner
+
+Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **style** (bộ quy tắc thiết kế do quản trị viên định nghĩa), được chỉnh trên canvas, và có thể nhờ AI vẽ theo hai cách: dán link bài viết để AI tự làm (chế độ tự động), hoặc trò chuyện với AI để sửa từng chi tiết (chế độ chat).
+
+## Tính năng
+
+- **Style**: mỗi style gồm lời định nghĩa phong cách viết cho AI, kích thước banner, padding nội dung, font, bảng màu, danh sách category badge, logo và các banner mẫu để AI tham khảo, cùng một bố cục mẫu mà mọi banner mới bắt đầu từ đó. Style **YayCommerce** được cài sẵn (1200 × 628px, padding 108/80/53/80, font Poppins, 12 bảng màu, logo YayCommerce và ba kiểu logo Woo, 12 banner mẫu).
+- **Canvas**: chọn, kéo, đổi kích thước phần tử; sửa chữ ngay trên banner (nhấp đúp); đổi font, cỡ chữ, màu; đổi cả bảng màu bằng một cú nhấp; thêm chữ, hình khối, ảnh, logo; đổi màu từng mảng trong hình minh họa AI vẽ; hoàn tác và làm lại; xuất PNG, PNG nét gấp đôi hoặc JPG.
+- **Chế độ tự động**: dán link bài viết (hoặc dán nội dung nếu trang không đọc được). AI đọc bài, viết tiêu đề, chọn category và vẽ hình minh họa đúng style. Chưa ưng thì bấm **Tạo mẫu khác**; các mẫu cũ vẫn nằm ở dải "Các mẫu" bên dưới.
+- **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
+- **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style.
+
+## Chạy trên máy của bạn
+
+Cần Node.js 22.13 trở lên.
+
+```bash
+npm install
+```
+
+Các tính năng AI cần thông tin đăng nhập Anthropic. Trên máy cá nhân, đăng nhập một lần bằng trình duyệt; nếu không có lệnh `ant` thì tạo file `.env` từ `.env.example` và điền khóa API (API key) vào `ANTHROPIC_API_KEY`:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY
+```
+
+```bash
+npm run dev
+```
+
+Mở http://localhost:5173.
+
+Lần chạy đầu tiên, server tạo tài khoản quản trị với email `admin@example.com` và **in mật khẩu ngẫu nhiên ra terminal, chỉ một lần**. Muốn tự chọn thì đặt `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` trước lần chạy đầu. Hai biến này chỉ được đọc khi cơ sở dữ liệu chưa có người dùng nào.
+
+## Triển khai
+
+### Docker Compose
+
+```bash
+cp .env.example .env
+```
+
+Điền `ANTHROPIC_API_KEY`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env`, rồi:
+
+```bash
+docker compose up -d --build
+```
+
+Mở `http://<địa chỉ server>:3000` (đổi cổng bằng `PORT` trong `.env`). Cơ sở dữ liệu và file tải lên nằm trong volume `banner-data`.
+
+### Không dùng Docker
+
+```bash
+npm ci
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ cả giao diện lẫn API (giao diện lập trình) trên cùng một cổng.
+
+### Chạy sau reverse proxy và HTTPS
+
+Đặt công cụ sau nginx, Caddy hoặc bộ cân bằng tải có HTTPS, và đặt `TRUST_PROXY=1` để server nhận biết yêu cầu đến qua HTTPS (cookie đăng nhập khi đó được đánh dấu chỉ gửi qua HTTPS).
+
+### Server chỉ ra Internet được qua proxy mạng
+
+Đặt `NODE_USE_ENV_PROXY=1` cùng `HTTPS_PROXY=http://<proxy>:<cổng>` trong **môi trường của tiến trình** (cần Node.js 22.21 trở lên). Với Docker Compose, ghi hai dòng này vào `.env` là đủ. Với `npm start`, phải đặt ngoài shell (ví dụ `NODE_USE_ENV_PROXY=1 HTTPS_PROXY=... npm start`), vì Node đọc biến này trước khi đọc file `.env`; server sẽ in cảnh báo nếu biến chưa có hiệu lực.
+
+## Cấu hình
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | (trống) | Khóa API của Anthropic. Thiếu thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
+| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model đọc bài, viết tiêu đề và vẽ hình. |
+| `AI_EFFORT` | `medium` | Mức suy luận: `low`, `medium`, `high`, `xhigh`, `max`; `none` để không gửi tham số này. |
+| `AI_FALLBACKS` | `on` | Khi bộ lọc an toàn từ chối một yêu cầu, API tự thử lại bằng model do Anthropic đề xuất. Đặt `off` để nhận thông báo từ chối thay vì thử lại. |
+| `AI_HOURLY_LIMIT` | `60` | Số yêu cầu AI mỗi người dùng được gửi trong một giờ. |
+| `AI_MAX_REFERENCES` | `12` | Số banner mẫu của style được gửi cho model xem (0 đến 16). |
+| `ADMIN_EMAIL` | `admin@example.com` | Email tài khoản quản trị đầu tiên. |
+| `ADMIN_PASSWORD` | (ngẫu nhiên) | Mật khẩu tài khoản quản trị đầu tiên. Bỏ trống thì server tạo mật khẩu ngẫu nhiên và in ra log một lần. |
+| `PORT` | `3000` | Cổng server. |
+| `HOST` | `0.0.0.0` | Địa chỉ server lắng nghe. |
+| `DATA_DIR` | `data` | Thư mục chứa cơ sở dữ liệu và file tải lên. |
+| `TRUST_PROXY` | `0` | Đặt `1` khi chạy sau reverse proxy. |
+| `COOKIE_SECURE` | `auto` | Cờ "chỉ gửi qua HTTPS" của cookie đăng nhập: `auto`, `always` hoặc `never`. |
+| `SESSION_DAYS` | `30` | Số ngày một lần đăng nhập còn hiệu lực. |
+
+## Hướng dẫn sử dụng nhanh
+
+**Tạo banner.** Ở trang "Banner của tôi" bấm **Tạo banner mới**, chọn style. Banner mở ra với bố cục mẫu của style.
+
+**Chỉnh trên canvas.** Nhấp một phần tử để chỉnh ở cột "Thuộc tính"; nhấp đúp vào chữ để sửa trực tiếp. Khi kéo, khung căn lề (padding của style) hiện ra và phần tử bắt dính vào các cạnh; giữ Alt để tắt bắt dính. Phím tắt: Ctrl+Z hoàn tác, Ctrl+Shift+Z làm lại, Ctrl+D nhân bản, Delete xóa, phím mũi tên dịch 1px (giữ Shift: 10px). Mọi thay đổi được lưu tự động.
+
+**Chế độ tự động.** Ở tab "Tự động", dán link bài viết rồi bấm **Tạo banner**. Mỗi lần bấm **Tạo mẫu khác** sinh thêm một mẫu với ý tưởng và màu khác; có thể chọn giữ tiêu đề hoặc giữ màu nền hiện tại.
+
+**Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở.
+
+**Xuất ảnh.** Nút **Xuất ảnh** cho PNG đúng kích thước, PNG nét gấp đôi và JPG.
+
+**Quản trị người dùng.** Mục "Người dùng": thêm, sửa, khóa, xóa tài khoản; cột số liệu cho biết mỗi người có bao nhiêu banner, bao nhiêu ảnh, bao nhiêu lượt dùng AI; **Xem ảnh** mở toàn bộ ảnh của người đó. Xóa người dùng sẽ xóa cả banner của họ; nếu chỉ muốn chặn đăng nhập thì khóa tài khoản.
+
+**Quản trị style.** Mục "Style" → **Tạo style mới** (trống hoặc sao chép từ style có sẵn). Trang chỉnh style có ba tab:
+
+- *Định nghĩa*: lời dặn cho AI (viết như đang dặn một designer), kích thước, padding, font, bề rộng và số dòng tối đa của tiêu đề, vùng dành cho hình minh họa.
+- *Màu & category*: các bảng màu (nền, tiêu đề, nền badge, chữ badge) và các nhãn category kèm gợi ý khi nào dùng.
+- *Logo & ảnh mẫu*: logo và ảnh của style (kèm mô tả để AI biết khi nào dùng), và các banner mẫu AI nhìn để bắt chước phong cách.
+
+Phần giữa là bố cục mẫu, chỉnh như một banner thường. Bố cục mới chỉ áp dụng cho banner tạo sau khi lưu; định nghĩa, bảng màu và logo áp dụng ngay cho cả banner đã có.
+
+## Ghi chú về style YayCommerce
+
+- Tiêu đề và badge dùng Poppins. **Poppins không có dấu tiếng Việt**: tiêu đề tiếng Việt nên dùng Be Vietnam Pro, Inter, Montserrat hoặc Playfair Display (chọn ở cột "Thuộc tính", hoặc đổi font của cả style).
+- Vị trí các phần tử được đo từ 12 banner mẫu. Vài chỗ trong mẫu lệch nhẹ so với padding đã nêu, và bố cục mẫu giữ theo mẫu: mép trái nội dung ở 81px (không phải 80), logo tròn bắt đầu ở 72,75px từ mép trên (logo đầy đủ mới nằm đúng 108px), đáy badge cách mép dưới 46,75px (không phải 53). Khung căn lề trên canvas vẫn vẽ đúng 108/80/53/80; sửa bố cục mẫu trong trang chỉnh style nếu muốn bám tuyệt đối theo padding.
+- Ba kiểu logo Woo có mã `woo-1` (icon vuông), `woo-2` (icon tròn), `woo-3` (chữ tím) và thêm `woo-3-white` (chữ trắng, tạo từ kiểu 3 để đặt trên nền đậm).
+
+## Dữ liệu và sao lưu
+
+Toàn bộ dữ liệu nằm trong `DATA_DIR`: file cơ sở dữ liệu SQLite `app.db` (kèm `app.db-wal`, `app.db-shm` khi server đang chạy) và thư mục `files/` chứa ảnh tải lên. Sao lưu bằng cách dừng server rồi chép cả thư mục; với Docker là volume `banner-data`.
+
+## Kiểm thử
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+## Cấu trúc mã nguồn
+
+```
+shared/        Mô hình banner, bộ dàn chữ và bộ vẽ canvas dùng chung cho trình duyệt và server
+server/src/    API, đăng nhập, lưu trữ, bộ vẽ phía server, phần AI (ai/)
+server/seed/   Logo và banner mẫu của style YayCommerce
+client/src/    Giao diện: trình chỉnh sửa (editor/), các trang (pages/)
+tests/         Kiểm thử tự động
+```
+
+Banner được vẽ bởi cùng một đoạn mã ở trình duyệt và ở server (ảnh thu nhỏ, ảnh AI xem lại, ảnh quản trị viên tải về), với cùng các file font, nên hai bên cho kết quả giống nhau.
