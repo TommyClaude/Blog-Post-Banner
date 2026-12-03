@@ -260,6 +260,8 @@ describe('variants with pictures from image models', () => {
     const gemini = images.requests.find((r) => r.path === '/gemini/interactions')!;
     expect(gemini.headers['x-goog-api-key']).toBe('AIza-gemini-key-22bb');
     expect(gemini.body).toMatchObject({ model: 'gemini-nano-banana-2.1', response_format: { type: 'image', aspect_ratio: '1:1' }, store: false });
+    // The service returns JPEG only and rejects a request that names another format.
+    expect(gemini.body.response_format.mime_type).toBeUndefined();
     const geminiVariant = pictures.find((v) => v.concept?.includes('Gemini'))!;
     expect(gemini.body.input[0].text).toContain(geminiVariant.doc.background);
 
@@ -319,6 +321,19 @@ describe('cleaning a returned picture', () => {
     let fringe = 0;
     for (let i = 0; i < px.data.length; i += 4) if (px.data[i + 3] > 12 && px.data[i] < 60 && px.data[i + 2] > 150) fringe++;
     expect(fringe).toBe(0);
+  });
+
+  it('cuts the background out of a JPEG, whose compression blurs the flat colour', async () => {
+    const clean = await cleanImage(samplePicture('#02c5d3', 400, 'image/jpeg'));
+    expect(clean.removedBackground).toBe(true);
+    expect(clean.width).toBeGreaterThanOrEqual(214);
+    expect(clean.width).toBeLessThanOrEqual(226);
+    const px = await pixels(clean.png);
+    expect(px.data[3]).toBe(0);
+    // No speckles of background are left around the artwork: every row of the top margin is fully transparent.
+    let stray = 0;
+    for (let i = 3; i < px.width * 4 * 2; i += 4) if (px.data[i] !== 0 && px.data[i - 3] < 60) stray++;
+    expect(stray).toBe(0);
   });
 
   it('leaves a transparent picture as it is, apart from the margin', async () => {

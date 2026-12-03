@@ -96,7 +96,8 @@ export async function generateGeminiImage(apiKey: string, model: string, prompt:
   const res = await postJson(
     `${geminiBase()}/interactions`,
     { 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
-    { model, input: [{ type: 'text', text: prompt }], response_format: { type: 'image', mime_type: 'image/png', aspect_ratio: '1:1', image_size: '1K' }, store: false },
+    // No mime_type: the service only returns JPEG and rejects a request for anything else. The picture is converted when its background is cut away.
+    { model, input: [{ type: 'text', text: prompt }], response_format: { type: 'image', aspect_ratio: '1:1', image_size: '1K' }, store: false },
     signal,
   );
   if (!res.ok) throw failure(label, model, res);

@@ -19,7 +19,7 @@ export interface MockImages {
 }
 
 /** A small flat illustration: a white card and an orange dot, on a transparent or a flat background. */
-export function samplePicture(background: string | null, size = 256): Buffer {
+export function samplePicture(background: string | null, size = 256, format: 'image/png' | 'image/jpeg' = 'image/png'): Buffer {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
   if (background) {
@@ -32,7 +32,7 @@ export function samplePicture(background: string | null, size = 256): Buffer {
   ctx.beginPath();
   ctx.arc(size * 0.7, size * 0.35, size * 0.1, 0, Math.PI * 2);
   ctx.fill();
-  return canvas.toBuffer('image/png');
+  return format === 'image/jpeg' ? canvas.toBuffer('image/jpeg', 90) : canvas.toBuffer('image/png');
 }
 
 export async function startMockImages(): Promise<MockImages> {
@@ -61,9 +61,14 @@ export async function startMockImages(): Promise<MockImages> {
       }
       if (url === '/openai/models') return send(200, { object: 'list', data: [] });
       if (url === '/gemini/interactions') {
+        // Like the real service: pictures come as JPEG, and asking for another format is an error.
+        const asked = body?.response_format?.mime_type;
+        if (asked && asked !== 'image/jpeg') {
+          return send(400, { error: { code: 400, message: `The value '${asked}' is not supported for 'response_format.mime_type'. Supported values: 'image/jpeg'.`, status: 'INVALID_ARGUMENT' } });
+        }
         return send(200, {
           id: 'i_1', status: 'completed', object: 'interaction',
-          steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Here you go' }, { type: 'image', mime_type: 'image/png', data: samplePicture('#02c5d3').toString('base64') }] }],
+          steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Here you go' }, { type: 'image', mime_type: 'image/jpeg', data: samplePicture('#02c5d3', 256, 'image/jpeg').toString('base64') }] }],
           usage: { total_input_tokens: 90, total_output_tokens: 1120, total_tokens: 1210 },
         });
       }
