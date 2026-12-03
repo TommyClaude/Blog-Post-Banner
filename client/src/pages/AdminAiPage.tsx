@@ -183,16 +183,6 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         <Field
           label={
             <>
-              {t('Hạn mức mỗi tháng (USD)')}
-              <Tip text={t('Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định {budget}.', { budget: `$${provider.defaultBudgetUsd}` })} />
-            </>
-          }
-        >
-          <input className="input budget-input" inputMode="decimal" placeholder={String(provider.defaultBudgetUsd)} value={budget} onChange={(e) => setBudget(e.target.value)} />
-        </Field>
-        <Field
-          label={
-            <>
               {t('Giá đầu vào (USD / 1 triệu token)')}
               <Tip text={t('Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model.')} />
             </>
@@ -209,6 +199,16 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
           }
         >
           <input className="input" inputMode="decimal" placeholder={String(provider.priceOut)} value={priceOut} onChange={(e) => setPriceOut(e.target.value)} />
+        </Field>
+        <Field
+          label={
+            <>
+              {t('Hạn mức mỗi tháng (USD)')}
+              <Tip text={t('Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định {budget}.', { budget: `$${provider.defaultBudgetUsd}` })} />
+            </>
+          }
+        >
+          <input className="input budget-input" inputMode="decimal" placeholder={String(provider.defaultBudgetUsd)} value={budget} onChange={(e) => setBudget(e.target.value)} />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="provider-actions span-2">
