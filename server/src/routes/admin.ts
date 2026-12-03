@@ -123,6 +123,7 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
       total: total.get(id) ?? NO_USAGE,
       unitCostUsd: unit,
       unitsLeft: unit ? Math.floor(Math.max(0, settings.budget(id) - spent) / unit) : null,
+      keyUrl: info.keyUrl,
       billingUrl: info.billingUrl,
     });
   }

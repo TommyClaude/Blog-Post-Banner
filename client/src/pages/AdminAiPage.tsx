@@ -1,7 +1,7 @@
 // Administration of the AI providers: API keys, models, prices, budgets and what has been spent.
 import { CheckCircle2, CircleAlert, ExternalLink, KeyRound, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AiSettingsDto, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import type { AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, toast } from '../components/ui';
 
@@ -40,7 +40,7 @@ function UsageRow({ label, usage }: { label: string; usage: UsageDto }) {
   );
 }
 
-function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; onChange(settings: AiSettingsDto): void }) {
+function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettingsDto; hidden: boolean; onChange(settings: AiSettingsDto): void }) {
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState(provider.model);
   const [priceIn, setPriceIn] = useState(provider.customPrice ? String(provider.priceIn) : '');
@@ -102,7 +102,7 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
   };
 
   return (
-    <section className="provider-card" data-provider={provider.id}>
+    <section className="provider-card" data-provider={provider.id} role="tabpanel" aria-labelledby={`provider-tab-${provider.id}`} hidden={hidden}>
       <header className="provider-head">
         <div>
           <h2>{provider.label}</h2>
@@ -115,7 +115,18 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
       </header>
 
       <form className="provider-form" onSubmit={(e) => void save(e)}>
-        <Field label="Khóa API" hint={provider.keySource === 'saved' ? 'Để trống nếu không đổi khóa. Khóa được mã hóa khi lưu và không bao giờ hiển thị lại.' : 'Khóa được mã hóa khi lưu và không bao giờ hiển thị lại.'} className="span-2">
+        <Field
+          label="Khóa API"
+          hint={
+            <>
+              {provider.keySource === 'saved' ? 'Để trống nếu không đổi khóa. ' : ''}Khóa được mã hóa khi lưu và không bao giờ hiển thị lại.{' '}
+              <a className="key-link" href={provider.keyUrl} target="_blank" rel="noreferrer noopener">
+                Tạo khóa API của {provider.label} <ExternalLink size={12} />
+              </a>
+            </>
+          }
+          className="span-2"
+        >
           <div className="input-icon">
             <KeyRound size={15} />
             <input
@@ -213,6 +224,7 @@ function ProviderCard({ provider, onChange }: { provider: ProviderSettingsDto; o
 export function AdminAiPage() {
   const [settings, setSettings] = useState<AiSettingsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState<ProviderId>('anthropic');
 
   useEffect(() => {
     api
@@ -264,8 +276,35 @@ export function AdminAiPage() {
               thật. Chi phí của các lượt gọi trước khi có trang này được tính lại theo giá hiện tại nên có thể cao hơn thực tế một chút.
             </span>
           </p>
+          <div className="provider-tabs" role="tablist" aria-label="Nhà cung cấp AI">
+            {settings.providers.map((provider) => (
+              <button
+                key={provider.id}
+                type="button"
+                role="tab"
+                id={`provider-tab-${provider.id}`}
+                aria-selected={provider.id === active}
+                className={cx('provider-tab', provider.id === active && 'is-active')}
+                onClick={() => setActive(provider.id)}
+              >
+                <span className={cx('provider-dot', provider.keySource ? 'is-on' : 'is-off')} title={provider.keySource ? 'Đã có khóa API' : 'Chưa có khóa API'} />
+                <span className="provider-tab-text">
+                  <strong>{provider.label}</strong>
+                  <small>
+                    {provider.keySource ? `${usd(provider.month.costUsd)} / ${usd(provider.budgetUsd)} tháng này` : 'Chưa có khóa API'}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {/* Every panel stays mounted, so what was typed in one is still there after a look at another. */}
           {settings.providers.map((provider) => (
-            <ProviderCard key={`${provider.id}:${provider.model}:${provider.priceIn}:${provider.priceOut}:${provider.budgetUsd}`} provider={provider} onChange={setSettings} />
+            <ProviderCard
+              key={`${provider.id}:${provider.model}:${provider.priceIn}:${provider.priceOut}:${provider.budgetUsd}`}
+              provider={provider}
+              hidden={provider.id !== active}
+              onChange={setSettings}
+            />
           ))}
         </>
       )}

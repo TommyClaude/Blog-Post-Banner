@@ -20,6 +20,8 @@ export interface ProviderInfo {
   models: Array<{ id: string; label: string }>;
   /** Monthly spending limit in USD until an administrator sets another one. */
   defaultBudgetUsd: number;
+  /** Where an administrator creates an API key. */
+  keyUrl: string;
   billingUrl: string;
 }
 
@@ -36,7 +38,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 — rẻ nhất, hình đơn giản hơn' },
     ],
     defaultBudgetUsd: 200,
-    billingUrl: 'https://console.anthropic.com/settings/billing',
+    keyUrl: 'https://platform.claude.com/settings/keys',
+    billingUrl: 'https://platform.claude.com/settings/billing',
   },
   openai: {
     label: 'ChatGPT (OpenAI)',
@@ -49,6 +52,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'gpt-image-2', label: 'GPT Image 2 — đời trước' },
     ],
     defaultBudgetUsd: 100,
+    keyUrl: 'https://platform.openai.com/api-keys',
     billingUrl: 'https://platform.openai.com/settings/organization/billing/overview',
   },
   gemini: {
@@ -63,6 +67,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
       { id: 'gemini-3-pro-image', label: 'Nano Banana Pro — cao cấp, giá gấp bốn' },
     ],
     defaultBudgetUsd: 100,
+    keyUrl: 'https://aistudio.google.com/apikey',
     billingUrl: 'https://aistudio.google.com/usage',
   },
 };

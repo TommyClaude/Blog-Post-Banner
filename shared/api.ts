@@ -159,6 +159,8 @@ export interface ProviderSettingsDto {
   unitCostUsd: number | null;
   /** Units the rest of this month's limit still pays for; null without data. */
   unitsLeft: number | null;
+  /** The provider's page for creating an API key. */
+  keyUrl: string;
   billingUrl: string;
 }
 

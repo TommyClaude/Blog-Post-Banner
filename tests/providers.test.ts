@@ -91,6 +91,7 @@ describe('AI settings', () => {
     expect(s.providers.map((p) => p.keySource)).toEqual([null, null, null]);
     expect(provider(s, 'openai')).toMatchObject({ model: 'gpt-image-2.6-flare', priceIn: 5, priceOut: 30, customPrice: false, budgetUsd: 100, defaultBudgetUsd: 100, customBudget: false });
     expect(s.providers.map((p) => p.budgetUsd)).toEqual([200, 100, 100]);
+    expect(s.providers.map((p) => p.keyUrl)).toEqual(['https://platform.claude.com/settings/keys', 'https://platform.openai.com/api-keys', 'https://aistudio.google.com/apikey']);
     expect(provider(s, 'gemini')).toMatchObject({ model: 'gemini-nano-banana-2.1', priceIn: 1.5, priceOut: 30 });
     expect(provider(s, 'anthropic')).toMatchObject({ model: 'claude-opus-5-5', priceIn: 4, priceOut: 20 });
     const banner = await newBanner();
