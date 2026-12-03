@@ -9,7 +9,8 @@ import { cleanDoc } from '../docs';
 import { badRequest, idParam, notFound, parse } from '../http';
 import { renderDocToPng } from '../render';
 import {
-  addVariant, createBanner, DEFAULT_BANNER_NAME, getBannerDetail, getBannerRow, getBannerSummary, getStyle, getVariant, listBanners, saveVariantDoc,
+  addVariant, createBanner, DEFAULT_BANNER_NAME, getBannerDetail, getBannerRow, getBannerSummary, getStyle, getVariant, listBanners, resetVariant,
+  saveVariantDoc,
 } from '../store';
 
 const CreateBody = z.strictObject({ styleId: z.number().int().positive(), name: z.string().trim().max(120).optional() });
@@ -89,6 +90,17 @@ export function bannerRoutes({ db }: Deps): Router {
     if (!source || source.bannerId !== id) throw notFound('Không tìm thấy mẫu');
     const variant = addVariant(db, { bannerId: id, origin: 'copy', concept: source.concept, paletteIndex: source.paletteIndex, doc: source.doc, provider: source.provider, model: source.model });
     res.status(201).json({ variant, banner: getBannerSummary(db, id, user.id) });
+  });
+
+  // Back to the design the variant was made with: every later edit, by hand or by chat, is undone.
+  router.post('/:id/variants/:variantId/reset', (req, res) => {
+    const user = requireUser(req);
+    const id = idParam(req);
+    const variantId = idParam(req, 'variantId');
+    getBannerRow(db, id, user.id);
+    const variant = getVariant(db, variantId);
+    if (!variant || variant.bannerId !== id) throw notFound('Không tìm thấy mẫu');
+    res.json({ variant: resetVariant(db, id, variantId), banner: getBannerSummary(db, id, user.id) });
   });
 
   // The owner's vote on a variant AI designed; 0 takes the vote back.

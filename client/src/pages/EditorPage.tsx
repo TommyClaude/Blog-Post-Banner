@@ -1,6 +1,6 @@
 // The banner editor: canvas in the middle, the AI modes on the left, properties
 // and layers on the right, the banner's variants along the bottom.
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, ThumbsDown, ThumbsUp, Trash2, Undo2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, MoreHorizontal, RotateCcw, SlidersHorizontal, ThumbsDown, ThumbsUp, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { modelName, variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto, type VoteValue } from '../../../shared/api';
@@ -196,6 +196,34 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       setVariants((list) => [...list, res.variant]);
       show(res.variant, res.banner);
       toast(t('Đã tạo bản sao. Bạn đang chỉnh trên bản sao, mẫu cũ được giữ nguyên.'));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  };
+
+  // Back to the design the variant was made with. On the open variant this is one undo step;
+  // another variant has no undo history here, so it asks first.
+  const resetVariant = async (variant: VariantDto, index: number) => {
+    if (busy) return;
+    const open = variant.id === currentId.current;
+    if (!open) {
+      const ok = await confirmDialog({
+        title: t('Đặt lại mẫu này?'),
+        message: t('Mẫu {n} sẽ trở về như lúc mới được tạo; mọi chỉnh sửa sau đó sẽ mất.', { n: index + 1 }),
+        confirmLabel: t('Đặt lại'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      if (open) await saver.flush();
+      const res = await api.post<{ variant: VariantDto; banner: BannerSummaryDto }>(`/api/banners/${bannerId}/variants/${variant.id}/reset`, {});
+      setVariants((list) => list.map((v) => (v.id === res.variant.id ? res.variant : v)));
+      setBanner(res.banner);
+      if (open) {
+        store.getState().adopt(res.variant.doc, true);
+        toast(t('Đã đặt lại mẫu như ban đầu. Bấm Hoàn tác (Ctrl+Z) nếu muốn lấy lại.'));
+      } else toast(t('Đã đặt lại mẫu như ban đầu.'));
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -528,14 +556,12 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                     <span title={variantTooltip(variant)}>
                       {t('Mẫu {n} · {source}', { n: index + 1, source: sourceLabel(variant, variants) })}
                     </span>
-                    <IconButton label={t('Tạo bản sao của mẫu này')} onClick={() => void duplicateVariant(variant)}>
-                      <Copy size={13} />
-                    </IconButton>
-                    {variants.length > 1 && (
-                      <IconButton label={t('Xóa mẫu này')} className="is-danger" onClick={() => void deleteVariant(variant, index)}>
-                        <Trash2 size={13} />
-                      </IconButton>
-                    )}
+                    <VariantMenu
+                      canDelete={variants.length > 1}
+                      onDuplicate={() => void duplicateVariant(variant)}
+                      onReset={() => void resetVariant(variant, index)}
+                      onDelete={() => void deleteVariant(variant, index)}
+                    />
                   </div>
                 </div>
               ))}
@@ -556,6 +582,64 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * The "more" button of a variant and its menu. The menu is placed on the screen (position: fixed), above the
+ * button, since the strip of variants scrolls sideways and would clip it.
+ */
+function VariantMenu({ canDelete, onDuplicate, onReset, onDelete }: { canDelete: boolean; onDuplicate(): void; onReset(): void; onDelete(): void }) {
+  const [at, setAt] = useState<{ right: number; bottom: number } | null>(null);
+  const close = () => setAt(null);
+  const pick = (action: () => void) => () => {
+    close();
+    action();
+  };
+  useEffect(() => {
+    if (!at) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+    };
+  }, [at]);
+  return (
+    <>
+      <IconButton
+        label={t('Thao tác khác')}
+        active={at !== null}
+        aria-haspopup="menu"
+        aria-expanded={at !== null}
+        onClick={(e) => {
+          if (at) return close();
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ right: window.innerWidth - r.right, bottom: window.innerHeight - r.top + 6 });
+        }}
+      >
+        <MoreHorizontal size={15} />
+      </IconButton>
+      {at && (
+        <>
+          <div className="menu-scrim" onClick={close} />
+          <div className="menu variant-menu" role="menu" style={{ right: at.right, bottom: at.bottom }}>
+            <button type="button" role="menuitem" onClick={pick(onDuplicate)}>
+              <Copy size={15} /> {t('Tạo bản sao')}
+            </button>
+            <button type="button" role="menuitem" onClick={pick(onReset)}>
+              <RotateCcw size={15} /> {t('Đặt lại như ban đầu')}
+            </button>
+            {canDelete && (
+              <button type="button" role="menuitem" className="is-danger" onClick={pick(onDelete)}>
+                <Trash2 size={15} /> {t('Xóa mẫu')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -586,11 +670,10 @@ function sourceLabel(variant: VariantDto, all: VariantDto[]): string {
   return variant.model && new Set(sameMaker.map((v) => v.model)).size > 1 ? `${source} ${modelName(variant.model)}` : source;
 }
 
-/** Tooltip of a variant: who made it (with the model), then what its artwork shows. */
+/** Tooltip of a variant: who made it, with the model's name ("Claude Fable 5.2"). */
 function variantTooltip(variant: VariantDto): string {
   const source = t(variantSource(variant));
-  const maker = variant.model ? `${source} · ${variant.model}` : source;
-  return variant.concept && !variant.concept.startsWith('Hình do ') ? `${maker}\n${variant.concept}` : maker;
+  return variant.model ? `${source} ${modelName(variant.model)}` : source;
 }
 
 function SaveBadge({ state, onRetry }: { state: SaveState; onRetry(): void }) {

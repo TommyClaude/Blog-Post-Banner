@@ -239,12 +239,20 @@ export function addVariant(
   return db.tx(() => {
     const t = now();
     const { id } = db.run(
-      'INSERT INTO variants (banner_id, origin, provider, model, concept, palette_index, doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      input.bannerId, input.origin, input.provider ?? null, input.model ?? null, input.concept, input.paletteIndex, JSON.stringify(input.doc), t, t,
+      'INSERT INTO variants (banner_id, origin, provider, model, concept, palette_index, doc, original_doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      input.bannerId, input.origin, input.provider ?? null, input.model ?? null, input.concept, input.paletteIndex, JSON.stringify(input.doc), JSON.stringify(input.doc), t, t,
     );
     db.run('UPDATE banners SET current_variant_id = ?, updated_at = ? WHERE id = ?', id, t, input.bannerId);
     return toVariant(db.get<VariantRow>(`SELECT ${VARIANT_COLUMNS} FROM variants v WHERE id = ?`, id)!);
   });
+}
+
+/** Put a variant back to the design it was made with. Returns the variant as it is now. */
+export function resetVariant(db: Db, bannerId: number, variantId: number): VariantDto {
+  const t = now();
+  db.run('UPDATE variants SET doc = COALESCE(original_doc, doc), updated_at = ? WHERE id = ? AND banner_id = ?', t, variantId, bannerId);
+  db.run('UPDATE banners SET updated_at = ? WHERE id = ?', t, bannerId);
+  return toVariant(db.get<VariantRow>(`SELECT ${VARIANT_COLUMNS} FROM variants v WHERE id = ?`, variantId)!);
 }
 
 export function saveVariantDoc(db: Db, bannerId: number, variantId: number, doc: BannerDoc, concept?: string | null): string {

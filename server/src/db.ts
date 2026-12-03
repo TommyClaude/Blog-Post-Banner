@@ -174,6 +174,11 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX variant_votes_model ON variant_votes(provider, model);
   `,
+  // Each variant's design as it was made, for "reset". Variants made before this keep what they have now.
+  `
+  ALTER TABLE variants ADD COLUMN original_doc TEXT;
+  UPDATE variants SET original_doc = doc;
+  `,
 ];
 
 export class Db {

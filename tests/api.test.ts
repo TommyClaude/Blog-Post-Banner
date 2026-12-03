@@ -1,6 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AdminUserDto, BannerDetailDto, StyleDto } from '../shared/api';
+import type { AdminUserDto, BannerDetailDto, StyleDto, VariantDto } from '../shared/api';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, Session, startTestApp, type TestApp } from './helpers/app';
 
 let app: TestApp;
@@ -269,6 +269,22 @@ describe('banners', () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([600, 314]);
     // An administrator may look at any user's banner.
     expect((await admin.request('GET', `/api/variants/${banner.currentVariantId}/thumb`)).status).toBe(200);
+  });
+
+  it('resets a variant to the design it was made with', async () => {
+    const original = (await alice.json<{ banner: BannerDetailDto }>('GET', `/api/banners/${banner.id}`)).data.banner.variants[0].doc;
+    // A copy starts from the variant as it is now, and that is what a reset of the copy returns to.
+    const copy = await alice.json<{ variant: VariantDto }>('POST', `/api/banners/${banner.id}/variants`, { fromVariantId: banner.currentVariantId });
+    const edited = structuredClone(original);
+    edited.background = '#123456';
+    await alice.json('PUT', `/api/banners/${banner.id}/variants/${copy.data.variant.id}`, { doc: edited });
+    const reset = await alice.json<{ variant: VariantDto }>('POST', `/api/banners/${banner.id}/variants/${copy.data.variant.id}/reset`, {});
+    expect(reset.status).toBe(200);
+    expect(reset.data.variant.doc).toEqual(original);
+    const stranger = new Session(app.url);
+    expect((await stranger.request('POST', `/api/banners/${banner.id}/variants/${copy.data.variant.id}/reset`, {})).status).toBe(401);
+    await alice.json('DELETE', `/api/banners/${banner.id}/variants/${copy.data.variant.id}`);
+    await alice.json('PATCH', `/api/banners/${banner.id}`, { currentVariantId: banner.currentVariantId });
   });
 
   it('duplicates, switches and deletes variants', async () => {

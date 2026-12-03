@@ -530,6 +530,13 @@ td > .tag:first-child {
   right: 0;
   left: auto;
 }
+/* A variant's menu, placed on the screen above its button (see VariantMenu). */
+.menu.variant-menu {
+  position: fixed;
+  top: auto;
+  left: auto;
+  min-width: 190px;
+}
 .menu > button:not(.asset-tile) {
   display: flex;
   align-items: center;
@@ -546,6 +553,13 @@ td > .tag:first-child {
 }
 .menu > button:not(.asset-tile):hover {
   background: var(--hover);
+}
+/* After the rules above, which it overrides at the same specificity. */
+.menu > button.is-danger:not(.asset-tile) {
+  color: var(--danger);
+}
+.menu > button.is-danger:not(.asset-tile):hover {
+  background: var(--danger-soft);
 }
 .menu-note {
   margin-bottom: 4px;
