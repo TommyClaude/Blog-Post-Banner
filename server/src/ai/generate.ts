@@ -22,7 +22,7 @@ import { generatePicture, placePicture } from './artworks';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
 import type { ProviderId, StyleDto } from '../../../shared/api';
-import { brandsCoveredBy, detectBrands, findBrandLogo, resolveBrandLogo } from '../brands';
+import { brandKey, brandsCoveredBy, detectBrands, findBrandLogo, productNamesIn, resolveBrandLogo } from '../brands';
 import { PROVIDERS } from '../settings';
 
 export const GenerateBody = z.strictObject({
@@ -218,9 +218,19 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     const used = usedBackgrounds(db, bannerId);
 
     // The logos of the brands the article names, so the model can show the real ones next to the artwork.
-    const brands = detectBrands(db, article, brandsCoveredBy(config))
+    const covered = brandsCoveredBy(config);
+    const known = detectBrands(db, article, covered)
       .map((name) => findBrandLogo(db, deps.files, name))
       .filter((b): b is NonNullable<typeof b> => b !== null);
+    // Product names in the title the tool does not know yet (a plugin such as YayMail) are looked up on WordPress.org before the model starts.
+    const fresh = await Promise.all(
+      productNamesIn(article.title)
+        .filter((n) => !covered.has(brandKey(n)) && !known.some((b) => brandKey(b.name) === brandKey(n)))
+        .map((n) => resolveBrandLogo(db, deps.files, n)),
+    );
+    const brands = [...known, ...fresh.filter((b): b is NonNullable<typeof b> => b !== null)]
+      .filter((b, i, all) => all.findIndex((o) => o.asset.key === b.asset.key) === i)
+      .slice(0, 3);
     const markConfig = { ...config, assets: [...config.assets, ...brands.map((b) => b.asset)] };
     const request: AutoRequest = {
       article,
@@ -230,7 +240,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
       titleColor,
       badgeFill: badge?.type === 'badge' ? badge.fill : null,
       badgeText: badge?.type === 'badge' ? badge.color : null,
-      brandLogos: brands.map((b) => ({ key: b.asset.key, description: b.asset.description, width: b.asset.width, height: b.asset.height })),
+      brandLogos: brands.map((b) => ({ key: b.asset.key, description: b.asset.description, width: b.asset.width, height: b.asset.height, color: b.color })),
       previousConcepts: previousConcepts(db, bannerId),
       fixedText: keepText && title?.type === 'text' ? { titleLines: title.text.split('\n'), category: badge?.type === 'badge' ? badge.text : null } : null,
     };
@@ -266,7 +276,16 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
         },
         serverMeasurer,
       );
-      return { doc: BannerDoc.parse(doc), concept: output.concept.replace(/\s+/g, ' ').trim().slice(0, 600), colours: contentColours(output, titleColor) };
+      // The colours of the brands' own logos join the model's colours, after them, for one-click backgrounds.
+      const colours = contentColours(output, titleColor);
+      // An answer without colours keeps the banner's earlier ones, so nothing is added then either.
+      for (const b of colours.length ? brands : []) {
+        // A brand the model already gave a colour for (by name) keeps the model's colour.
+        if (!b.color || colours.length >= 4 || colours.some((c) => c.name.toLowerCase().includes(b.name.toLowerCase()))) continue;
+        const hex = readableBackground(b.color, titleColor);
+        if (!colours.some((c) => c.hex === hex)) colours.push({ hex, name: b.name });
+      }
+      return { doc: BannerDoc.parse(doc), concept: output.concept.replace(/\s+/g, ' ').trim().slice(0, 600), colours };
     };
 
     const result = await askDesigner(

@@ -6,7 +6,7 @@ import { createApp, DEV_CLIENT_PORT, hasBuiltClient } from './app';
 import { loadConfig } from './config';
 import { openDb } from './db';
 import { FileStore } from './files';
-import { backfillCosts, seedAdmin, seedStyles, upgradeBuiltInStyles } from './seed';
+import { backfillCosts, refreshPluginIcons, seedAdmin, seedStyles, upgradeBuiltInStyles } from './seed';
 import { Settings } from './settings';
 
 const config = loadConfig();
@@ -17,6 +17,8 @@ const settings = new Settings(db, config.dataDir);
 seedStyles(db, files, config);
 upgradeBuiltInStyles(db, settings, files, config);
 backfillCosts(db, settings);
+// In the background: a slow or unreachable WordPress.org must not hold up the server's start.
+void refreshPluginIcons(db, settings, files);
 
 // Node reads NODE_USE_ENV_PROXY before it loads an --env-file, so a value that only lives in .env never takes effect.
 if (process.env.NODE_USE_ENV_PROXY === '1' && !envProxyActive()) {

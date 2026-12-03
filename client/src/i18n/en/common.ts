@@ -1,5 +1,9 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const COMMON: Record<string, string> = {
+  // Pagination
+  'Phân trang': 'Pagination',
+  'Trang trước': 'Previous page',
+  'Trang sau': 'Next page',
   // components/ui.tsx
   'Chuyển sang giao diện sáng': 'Switch to light mode',
   'Chuyển sang giao diện tối': 'Switch to dark mode',

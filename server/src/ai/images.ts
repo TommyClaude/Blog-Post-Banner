@@ -146,7 +146,11 @@ export async function testImageKey(id: ImageProviderId, apiKey: string): Promise
 // Cleaning up a returned picture
 
 /** How far a channel may be from the background colour and still count as background. */
-const BACKGROUND_TOLERANCE = 30;
+const BACKGROUND_TOLERANCE = 34;
+/** From this distance to the background colour on, an edge pixel is fully artwork. */
+const SOLID_DISTANCE = 120;
+/** Width, in pixels, of the band along the cut whose pixels are partly background. */
+const EDGE_BAND = 3;
 const MAX_SIDE = 1024;
 
 export interface CleanImage {
@@ -211,15 +215,38 @@ export async function cleanImage(data: Buffer): Promise<CleanImage> {
       if (i >= w) push(i - w);
       if (i < w * (h - 1)) push(i + w);
     }
-    // The pixels on the cut edge are a blend of artwork and background. Dropping that one-pixel rim keeps
-    // a fringe of the old background colour from showing when the banner's colour changes.
-    const rim: number[] = [];
-    for (let i = 0; i < w * h; i++) {
-      if (seen[i]) continue;
-      const x = i % w;
-      if ((x > 0 && seen[i - 1]) || (x < w - 1 && seen[i + 1]) || (i >= w && seen[i - w]) || (i < w * (h - 1) && seen[i + w])) rim.push(i);
+    // The pixels along the cut are a blend of artwork and background (anti-aliasing, soft shadows, compression
+    // noise). Within a few pixels of the cut, each pixel keeps only the part that is artwork: its opacity follows
+    // how far its colour is from the background, and the background's share is taken out of its colour, so no
+    // fringe of the old background shows on another banner colour.
+    const near = new Uint8Array(w * h);
+    let edge: number[] = [];
+    for (let i = 0; i < w * h; i++) if (seen[i]) edge.push(i);
+    for (let step = 0; step < EDGE_BAND && edge.length; step++) {
+      const next: number[] = [];
+      for (const i of edge) {
+        const x = i % w;
+        for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < w * (h - 1) ? i + w : -1]) {
+          if (n >= 0 && !seen[n] && !near[n]) {
+            near[n] = 1;
+            next.push(n);
+          }
+        }
+      }
+      edge = next;
     }
-    for (const i of rim) px[i * 4 + 3] = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (!near[i]) continue;
+      const d = Math.max(Math.abs(px[i * 4] - ref[0]), Math.abs(px[i * 4 + 1] - ref[1]), Math.abs(px[i * 4 + 2] - ref[2]));
+      const a = Math.min(1, Math.max(0, (d - BACKGROUND_TOLERANCE) / (SOLID_DISTANCE - BACKGROUND_TOLERANCE)));
+      if (a >= 1) continue;
+      if (a <= 0.04) {
+        px[i * 4 + 3] = 0;
+        continue;
+      }
+      for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.max(0, Math.min(255, Math.round((px[i * 4 + c] - (1 - a) * ref[c]) / a)));
+      px[i * 4 + 3] = Math.round(px[i * 4 + 3] * a);
+    }
   }
 
   let minX = w, minY = h, maxX = -1, maxY = -1;

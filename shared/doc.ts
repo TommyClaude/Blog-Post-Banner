@@ -119,10 +119,22 @@ export function contrastRatio(a: string, b: string): number {
 /** Contrast below which text of `textColor` stops reading on a banner background. */
 const MIN_BACKGROUND_CONTRAST = 1.9;
 
-/** Darken a background (or lighten it, under dark text) until text of `textColor` reads on it. */
+/** Title colour used on a light background in a style whose titles are white. */
+export const DARK_TITLE = '#22252e';
+
+/** A light colour on which white text does not read but dark text does well: it keeps its colour and takes a dark title. */
+function wantsDarkTitle(background: string, textColor: string): boolean {
+  return luminance(textColor) > 0.5 && contrastRatio(background, textColor) < MIN_BACKGROUND_CONTRAST && contrastRatio(background, DARK_TITLE) >= 4.5;
+}
+
+/**
+ * Darken a background (or lighten it, under dark text) until text of `textColor` reads on it. A light colour
+ * that dark text reads well on (a brand yellow) is left as it is: it takes a dark title instead (paletteForBackground).
+ */
 export function readableBackground(background: string, textColor: string): string {
   const towards = luminance(textColor) > 0.5 ? '#000000' : '#ffffff';
   let out = background.slice(0, 7).toLowerCase();
+  if (wantsDarkTitle(out, textColor)) return out;
   for (let i = 0; i < 12 && contrastRatio(out, textColor) < MIN_BACKGROUND_CONTRAST; i++) out = mixHex(out, towards, 0.08);
   return out;
 }
@@ -159,6 +171,8 @@ export function paletteForBackground(background: string, palettes: Palette[], ti
   // A style whose category label has no box (its fill is the background) pairs a pale background with a deep accent of the same hue.
   const boxless = palettes.length > 0 && palettes.every((p) => p.badgeFill.toLowerCase() === p.background.toLowerCase());
   if (boxless) return { background: bg, title: titleColor, badgeFill: bg, badgeText: accentOf(bg) };
+  // A light brand colour keeps its colour: the title turns dark and the badge is white with a dark label.
+  if (wantsDarkTitle(bg, titleColor)) return { background: bg, title: DARK_TITLE, badgeFill: '#ffffff', badgeText: DARK_TITLE };
   const light = luminance(titleColor) > 0.5;
   return { background: bg, title: titleColor, badgeFill: mixHex(bg, light ? '#ffffff' : '#000000', 0.9), badgeText: bg };
 }

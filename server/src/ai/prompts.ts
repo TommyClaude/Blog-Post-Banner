@@ -55,7 +55,7 @@ const WORDING_RULES = `## Title and category
 
 ## Colours
 
-- content_colours: up to three colours a reader associates with what the article is about, most fitting first. These are the brand colours of the main products, platforms or companies in it: an article about moving a shop from Shopify to WooCommerce gives the WooCommerce purple and the Shopify green. Give each as #rrggbb with a short name ("WooCommerce purple"). Give the colour in the tone the style's palette backgrounds have: where those are saturated, the brand's real colour (deepened if the title would not read on it); where those are pale pastels, a pale tint of the brand colour of the same lightness. Return an empty list when the subject has no colour of its own. Never invent one.
+- content_colours: up to three colours a reader associates with what the article is about, most fitting first. These are the brand colours of the main products, platforms or companies in it: an article about moving a shop from Shopify to WooCommerce gives the WooCommerce purple and the Shopify green. Give each as #rrggbb with a short name ("WooCommerce purple"). Give the colour in the tone the style's palette backgrounds have: where those are saturated, the brand's real colour, even a light one such as a brand yellow (the tool gives a light background a dark title); where those are pale pastels, a pale tint of the brand colour of the same lightness. For a brand under <brand_logos> that comes with a main colour, that colour is the brand's colour. Return an empty list when the subject has no colour of its own. Never invent one.
 - background: the banner's background colour, as #rrggbb. When the request says the colour is fixed, return that colour. Otherwise take the first content colour the banner has not used yet. With no content colour left, take one of the style's palette backgrounds that suits the topic and has not been used yet.
 - Decide the background before you draw: the illustration must work on it (see the drawing rules).`;
 
@@ -222,7 +222,7 @@ export interface AutoRequest {
   /** Language of the user's interface; the concept is written in it. */
   language?: 'vi' | 'en';
   /** Logos of the brands the article is about, found for this request. */
-  brandLogos?: Array<{ key: string; description: string; width: number; height: number }>;
+  brandLogos?: Array<{ key: string; description: string; width: number; height: number; color?: string | null }>;
   titleColor: string | null;
   badgeFill: string | null;
   badgeText: string | null;
@@ -263,7 +263,7 @@ export function autoRequestText(req: AutoRequest): string {
   parts.push(`<interface_language>${req.language === 'en' ? 'English' : 'Vietnamese'}</interface_language>`);
   parts.push(
     req.brandLogos?.length
-      ? `<brand_logos>\nOfficial logos of brands this article names, usable as marks:\n${req.brandLogos.map((b) => `- ${b.key} (${b.width}×${b.height}): ${b.description}`).join('\n')}\n</brand_logos>`
+      ? `<brand_logos>\nOfficial logos of brands this article names, usable as marks:\n${req.brandLogos.map((b) => `- ${b.key} (${b.width}×${b.height}): ${b.description}${b.color ? ` Main colour of the logo: ${b.color}.` : ''}`).join('\n')}\n</brand_logos>`
       : '<brand_logos>\nNo brand logos were found for this article; only the style\'s marks are available.\n</brand_logos>',
   );
   if (req.note?.trim()) parts.push(`<designer_note>\nThe user asks this of the illustration: ${req.note.trim()}\n</designer_note>`);

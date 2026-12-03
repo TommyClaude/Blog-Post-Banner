@@ -14,6 +14,8 @@ import { cleanImage, generateGeminiImage, generateOpenAiImage, imagePrompt, type
 /** Clear space kept between the title and a placed picture. */
 const TITLE_GAP = 28;
 const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Space kept between two logos placed side by side. */
+const MARK_GAP = 12;
 
 export interface Picture {
   fileId: string;
@@ -84,11 +86,37 @@ export function placePicture(doc: BannerDoc, config: StyleConfig, picture: Pictu
     h: r2(picture.height * frame.scale),
     src: fileUrl(picture.fileId),
   };
-  // A secondary logo stays on the banner; it moves to the picture's top-left corner, where it overlaps the picture as it did the old artwork.
+  // Secondary logos stay on the banner and keep their arrangement: each keeps its place relative to the
+  // illustration, moved and scaled with it, so two logos that sat side by side do not end up on top of each other.
+  const old = index >= 0 ? doc.elements[index] : null;
+  const oldBox = old && 'w' in old && 'h' in old && old.w > 0 && old.h > 0 ? { x: old.x, y: old.y, w: old.w, h: old.h } : null;
+  let row = 0;
   const elements = doc.elements.map((el) => {
     if (el.role !== 'mark' || el.type !== 'image') return el;
-    return { ...el, x: r2(Math.max(config.illustration.x - el.w * 0.5, element.x - el.w * 0.35)), y: r2(Math.max(0, element.y - el.h * 0.25)) };
+    if (oldBox) {
+      const cx = element.x + ((el.x + el.w / 2 - oldBox.x) / oldBox.w) * element.w;
+      const cy = element.y + ((el.y + el.h / 2 - oldBox.y) / oldBox.h) * element.h;
+      return { ...el, x: r2(cx - el.w / 2), y: r2(cy - el.h / 2) };
+    }
+    // Without an earlier illustration the logos line up along the picture's top edge.
+    const x = element.x + row;
+    row += el.w + MARK_GAP;
+    return { ...el, x: r2(x), y: r2(Math.max(0, element.y - el.h * 0.25)) };
   });
+  // A picture narrower than the old artwork draws the logos' centres closer together; any two that would
+  // now touch are moved apart, the right one further right.
+  const marks = elements
+    .map((el, i) => ({ el, i }))
+    .filter(({ el }) => el.role === 'mark' && el.type === 'image')
+    .sort((p, q) => p.el.x - q.el.x);
+  for (let n = 1; n < marks.length; n++) {
+    for (let k = 0; k < n; k++) {
+      const cur = elements[marks[n].i] as ImageElement;
+      const prev = elements[marks[k].i] as ImageElement;
+      const touch = cur.x < prev.x + prev.w + MARK_GAP && prev.x < cur.x + cur.w && cur.y < prev.y + prev.h && prev.y < cur.y + cur.h;
+      if (touch) elements[marks[n].i] = { ...cur, x: r2(prev.x + prev.w + MARK_GAP) };
+    }
+  }
   if (index >= 0) elements[index] = element;
   else elements.unshift(element);
   return { ...doc, elements };

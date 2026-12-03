@@ -1,0 +1,96 @@
+// Plugin icons (rounded corners, colours), cut-out edges, light backgrounds and logos beside a picture.
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
+import { placePicture } from '../server/src/ai/artworks';
+import { cleanImage } from '../server/src/ai/images';
+import { serverMeasurer } from '../server/src/render';
+import { yayConfig } from './helpers/style';
+import { productNamesIn, roundIcon } from '../server/src/brands';
+
+async function pixel(png: Buffer, x: number, y: number) {
+  const image = await loadImage(png);
+  const canvas = createCanvas(image.width, image.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  return [...ctx.getImageData(x, y, 1, 1).data];
+}
+
+describe('plugin icons', () => {
+  it('rounds the corners of a square icon and leaves a round one as it is', async () => {
+    const square = createCanvas(200, 200);
+    const s = square.getContext('2d');
+    s.fillStyle = '#ffcb0a';
+    s.fillRect(0, 0, 200, 200);
+    const rounded = await roundIcon(square.toBuffer('image/png'));
+    expect((await pixel(rounded, 2, 2))[3]).toBe(0);
+    expect((await pixel(rounded, 100, 100))[3]).toBe(255);
+
+    const round = createCanvas(200, 200);
+    const r = round.getContext('2d');
+    r.fillStyle = '#3d80fd';
+    r.beginPath();
+    r.arc(100, 100, 100, 0, Math.PI * 2);
+    r.fill();
+    const png = round.toBuffer('image/png');
+    expect(await roundIcon(png)).toBe(png);
+  });
+
+  it('finds product names written in camel case in a title', () => {
+    expect(productNamesIn('How to Customize WooCommerce Emails with YayMail')).toEqual(['WooCommerce', 'YayMail']);
+    expect(productNamesIn('The Best Email Plugins')).toEqual([]);
+  });
+});
+
+describe('cut-out pictures', () => {
+  it('leaves no fringe of the old background along the edge', async () => {
+    // A dark square on a pale background, with a soft blended rim between them.
+    const canvas = createCanvas(120, 120);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(0, 0, 120, 120);
+    ctx.fillStyle = '#c9c4b8';
+    ctx.fillRect(38, 38, 44, 44);
+    ctx.fillStyle = '#20307a';
+    ctx.fillRect(40, 40, 40, 40);
+    const clean = await cleanImage(canvas.toBuffer('image/png'));
+    const image = await loadImage(clean.png);
+    const out = createCanvas(image.width, image.height);
+    const o = out.getContext('2d');
+    o.drawImage(image, 0, 0);
+    const px = o.getImageData(0, 0, image.width, image.height).data;
+    // Every pixel left visible is either the artwork or, on the rim, mostly transparent: none is a solid pale pixel.
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 200) expect(px[i] + px[i + 1] + px[i + 2]).toBeLessThan(400);
+    }
+  });
+});
+
+describe('light backgrounds', () => {
+  it('keeps a bright yellow and gives it a dark title', () => {
+    expect(readableBackground('#ffcb0a', '#ffffff')).toBe('#ffcb0a');
+    const palette = paletteForBackground('#ffcb0a', [], '#ffffff');
+    expect(palette.title).toBe(DARK_TITLE);
+    expect(contrastRatio(palette.background, palette.title)).toBeGreaterThanOrEqual(4.5);
+    // A deeper gold keeps the white title.
+    expect(paletteForBackground('#d08c00', [], '#ffffff').title).toBe('#ffffff');
+  });
+});
+
+describe('logos beside a picture', () => {
+  it('keeps two logos side by side when a picture replaces the artwork', () => {
+    const doc = {
+      ...yayConfig.template,
+      elements: [
+        ...yayConfig.template.elements,
+        { id: 'illustration', type: 'image' as const, role: 'illustration' as const, name: 'Art', x: 640, y: 110, w: 460, h: 400, src: '/api/files/a' },
+        { id: 'm1', type: 'image' as const, role: 'mark' as const, name: 'Woo', x: 620, y: 100, w: 120, h: 70, src: '/api/files/w' },
+        { id: 'm2', type: 'image' as const, role: 'mark' as const, name: 'YayMail', x: 760, y: 100, w: 80, h: 80, src: '/api/files/y' },
+      ],
+    };
+    const placed = placePicture(doc, yayConfig, { fileId: 'p', width: 1024, height: 1024, provider: 'openai' }, serverMeasurer);
+    const [a, b] = placed.elements.filter((e) => e.role === 'mark') as Array<{ x: number; y: number; w: number; h: number }>;
+    const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    expect(overlapX).toBeLessThanOrEqual(0);
+  });
+});

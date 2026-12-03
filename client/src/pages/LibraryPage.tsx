@@ -1,15 +1,18 @@
 // "Banner của tôi": every banner of the signed-in user, and the dialog that starts a new one.
 import { ImagePlus, Images, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { variantThumbUrl, type BannerDetailDto, type BannerSummaryDto, type StyleDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { DocPreview } from '../components/DocPreview';
-import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatDate, IconButton, Modal, Spinner, toast } from '../components/ui';
+import { Button, confirmDialog, cx, EmptyState, ErrorNote, Field, formatDate, IconButton, Modal, Pagination, Spinner, toast } from '../components/ui';
 import { t } from '../i18n';
 
 /** The name the server gives a banner nobody has named yet; only its display is translated. */
 const DEFAULT_BANNER_NAME = 'Banner chưa đặt tên';
+
+/** Banners per page: four rows of the widest grid. */
+const PAGE_SIZE = 24;
 
 const displayName = (banner: BannerSummaryDto) => (banner.name === DEFAULT_BANNER_NAME ? t(DEFAULT_BANNER_NAME) : banner.name);
 
@@ -130,6 +133,20 @@ export function LibraryPage() {
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<BannerSummaryDto | null>(null);
   const [query, setQuery] = useState('');
+  // The style filter and the page live in the address, so going back from a banner returns to the same view.
+  const [params, setParams] = useSearchParams();
+  const styleFilter = Number(params.get('style')) || null;
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const setView = (next: { style?: number | null; page?: number }) => {
+    const out = new URLSearchParams(params);
+    const style = next.style !== undefined ? next.style : styleFilter;
+    if (style) out.set('style', String(style));
+    else out.delete('style');
+    const p = next.page ?? 1;
+    if (p > 1) out.set('page', String(p));
+    else out.delete('page');
+    setParams(out, { replace: next.page === undefined });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -148,10 +165,30 @@ export function LibraryPage() {
     };
   }, []);
 
-  const shown = useMemo(() => {
+  // The styles the user's banners use, with how many banners each has; the filter shows only with two or more.
+  const usedStyles = useMemo(() => {
+    const counts = new Map<number, { id: number; name: string; count: number }>();
+    for (const b of banners ?? []) {
+      const entry = counts.get(b.styleId) ?? { id: b.styleId, name: b.styleName, count: 0 };
+      entry.count++;
+      counts.set(b.styleId, entry);
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [banners]);
+  const activeStyle = usedStyles.some((s) => s.id === styleFilter) ? styleFilter : null;
+
+  const matching = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? (banners ?? []).filter((b) => displayName(b).toLowerCase().includes(q)) : (banners ?? []);
-  }, [banners, query]);
+    return (banners ?? []).filter((b) => (activeStyle === null || b.styleId === activeStyle) && (!q || displayName(b).toLowerCase().includes(q)));
+  }, [banners, query, activeStyle]);
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const shown = matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+
+  const goTo = (n: number) => {
+    setView({ page: n });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const remove = async (banner: BannerSummaryDto) => {
     const [before, after] = t('Banner {name} cùng {n} mẫu và hội thoại với AI của nó sẽ bị xóa. Thao tác này không hoàn tác được.', { n: banner.variantCount }).split('{name}');
@@ -188,7 +225,16 @@ export function LibraryPage() {
           {banners && banners.length > 0 && (
             <div className="input-icon search">
               <Search size={15} />
-              <input className="input" placeholder={t('Tìm theo tên…')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Tìm banner theo tên')} />
+              <input
+                className="input"
+                placeholder={t('Tìm theo tên…')}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (current > 1) setView({});
+                }}
+                aria-label={t('Tìm banner theo tên')}
+              />
             </div>
           )}
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
@@ -211,7 +257,19 @@ export function LibraryPage() {
           </Button>
         </EmptyState>
       )}
-      {banners && banners.length > 0 && shown.length === 0 && <p className="muted">{t('Không có banner nào khớp với “{query}”.', { query: query.trim() })}</p>}
+      {usedStyles.length > 1 && (
+        <div className="chips library-filter" role="group" aria-label={t('Lọc theo style')}>
+          <button type="button" className={cx('chip', activeStyle === null && 'is-active')} aria-pressed={activeStyle === null} onClick={() => setView({ style: null })}>
+            {t('Tất cả')} <span className="chip-count">{banners?.length}</span>
+          </button>
+          {usedStyles.map((s) => (
+            <button key={s.id} type="button" className={cx('chip', activeStyle === s.id && 'is-active')} aria-pressed={activeStyle === s.id} onClick={() => setView({ style: s.id })}>
+              {s.name} <span className="chip-count">{s.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {banners && banners.length > 0 && matching.length === 0 && query.trim() && <p className="muted">{t('Không có banner nào khớp với “{query}”.', { query: query.trim() })}</p>}
 
       <div className="banner-grid">
         {shown.map((banner) => (
@@ -238,6 +296,13 @@ export function LibraryPage() {
           </article>
         ))}
       </div>
+
+      <Pagination page={current} pages={pages} onChange={goTo} />
+      {pages > 1 && (
+        <p className="muted pagination-note">
+          {t('{from}–{to} trên {total} banner', { from: (current - 1) * PAGE_SIZE + 1, to: (current - 1) * PAGE_SIZE + shown.length, total: matching.length })}
+        </p>
+      )}
 
       {creating && <CreateDialog styles={styles} onClose={() => setCreating(false)} />}
       {renaming && <RenameDialog banner={renaming} onClose={() => setRenaming(null)} onRenamed={(next) => setBanners((list) => (list ?? []).map((b) => (b.id === next.id ? next : b)))} />}

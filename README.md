@@ -120,7 +120,9 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 2. Nếu thư viện chưa có: biểu tượng tự tạo từ bộ Simple Icons (khoảng 3.400 thương hiệu, dữ liệu CC0), vẽ thành ô vuông bo góc màu thương hiệu như icon ứng dụng. Một số thương hiệu (Amazon, Canva, Magento…) không có trong bộ này và cần thêm vào thư viện.
 3. Nếu vẫn chưa có: icon của plugin trên thư mục WordPress.org (YayMail, FileBird, Yoast SEO…). AI chỉ cần nêu tên sản phẩm; công cụ tìm plugin có đúng tên đó, tải icon về và lưu vào thư viện để lần sau dùng ngay. Không cần khai báo trước. Ô **Nhập hàng loạt** trên trang thư viện nạp sẵn nhiều tên một lúc nếu muốn xem trước.
 
-Với icon dạng ảnh động (GIF) trên WordPress.org, công cụ lấy khung hình đầu tiên; nếu khung đó không phải logo, hãy tải logo chính thức lên thư viện để thay.
+Với icon dạng ảnh động (GIF) trên WordPress.org, công cụ lấy khung hình cuối (nơi hoạt ảnh dừng lại ở logo). Icon vuông được bo tròn góc như icon ứng dụng; icon tròn hoặc có hình dạng riêng giữ nguyên. Tên sản phẩm viết kiểu CamelCase trong tiêu đề (YayMail, FileBird…) được tra trước khi AI vẽ, và màu chủ đạo của logo được gửi cho AI để chọn màu nền theo đúng thương hiệu.
+
+Màu nền sáng (như vàng YayMail) được giữ nguyên màu: tiêu đề tự chuyển sang màu tối và badge thành nền trắng, vì chữ trắng trên vàng sáng gần như không đọc được. Style YayCommerce có thêm các tông vàng: vàng nghệ, vàng mù tạt, vàng đồng (giữ chữ trắng) và vàng YayCommerce, vàng chanh nhạt (chữ tối).
 
 Ô "AI sẽ dùng logo nào?" cho biết trước logo AI sẽ lấy cho một tên thương hiệu. Ở tab "Chat với AI", có thể nhờ "thêm logo Stripe" và AI tự tìm logo. Logo thương hiệu thuộc về chủ sở hữu của nó; hãy dùng theo hướng dẫn thương hiệu của họ.
 

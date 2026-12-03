@@ -11,6 +11,7 @@ import { NINJA_ASSETS, NINJA_REFERENCES, NINJA_SAMPLE_LAYOUT, ninjaTeamConfig } 
 import { YAY_ASSETS, YAY_REFERENCES, YAY_SAMPLE_LAYOUT, yayCommerceConfig, yayPalettes } from './seed/yaycommerce';
 import type { Settings } from './settings';
 import { createStyle } from './store';
+import { fetchPluginLogo } from './brands';
 
 export async function seedAdmin(db: Db, config: Config, log: (message: string) => void = console.log): Promise<void> {
   const { n } = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users')!;
@@ -48,7 +49,7 @@ export function seedStyles(db: Db, files: FileStore, config: Config): void {
  * Each step runs once, so what an administrator removes afterwards stays removed.
  */
 export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStore, config: Config): void {
-  if (settings.get('seed_palettes') !== '2') {
+  if (settings.get('seed_palettes') !== '3') {
     for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
       const style = JSON.parse(row.config) as StyleConfig;
       // The YayCommerce style is the one that uses its seeded files.
@@ -59,7 +60,7 @@ export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStor
       style.palettes = [...style.palettes, ...missing].slice(0, 40);
       db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
     }
-    settings.set('seed_palettes', '2');
+    settings.set('seed_palettes', '3');
   }
 
   if (settings.get('seed_ninjateam') !== '1') {
@@ -123,6 +124,22 @@ export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStor
       if (JSON.stringify(style) !== before) db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
     }
     settings.set('seed_balance', '1');
+  }
+}
+
+/**
+ * Plugin icons fetched from WordPress.org before icons were rounded (and before GIFs gave their last frame)
+ * are fetched again, once, so the library matches what a fresh lookup gives.
+ */
+export async function refreshPluginIcons(db: Db, settings: Settings, files: FileStore): Promise<void> {
+  if (settings.get('plugin_icons') === '2') return;
+  settings.set('plugin_icons', '2');
+  const rows = db.all<{ id: number; name: string; aliases: string; file_id: string; created_at: string }>(`SELECT id, name, aliases, file_id, created_at FROM brand_logos WHERE source = 'wordpress.org'`);
+  for (const row of rows) {
+    db.run('DELETE FROM brand_logos WHERE id = ?', row.id);
+    const fresh = await fetchPluginLogo(db, files, row.name).catch(() => null);
+    // Keep the old icon when WordPress.org cannot be reached now.
+    if (!fresh) db.run(`INSERT INTO brand_logos (id, name, aliases, file_id, source, created_at) VALUES (?, ?, ?, ?, 'wordpress.org', ?)`, row.id, row.name, row.aliases, row.file_id, row.created_at);
   }
 }
 

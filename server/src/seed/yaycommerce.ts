@@ -111,10 +111,23 @@ export const EXTRA_PALETTES: Array<[string, string, string]> = [
   ['#f08c00', '#fff4e0', 'Cam hổ phách'],
 ];
 
+/**
+ * Yellows. White text reads only on the deeper golds; a bright yellow (the YayCommerce and YayMail yellow)
+ * takes a dark title and a white badge instead, as white on it would barely show.
+ */
+export const YELLOW_PALETTES: Palette[] = [
+  { name: 'Vàng nghệ', background: '#e8a400', title: '#ffffff', badgeFill: '#fff6dc', badgeText: '#9a6a00' },
+  { name: 'Vàng mù tạt', background: '#d08c00', title: '#ffffff', badgeFill: '#fff3d6', badgeText: '#d08c00' },
+  { name: 'Vàng đồng', background: '#b8860b', title: '#ffffff', badgeFill: '#fbf1d9', badgeText: '#b8860b' },
+  { name: 'Vàng YayCommerce', background: '#ffc933', title: '#22252e', badgeFill: '#ffffff', badgeText: '#22252e' },
+  { name: 'Vàng chanh nhạt', background: '#ffe066', title: '#22252e', badgeFill: '#ffffff', badgeText: '#22252e' },
+];
+
 export function yayPalettes(): Palette[] {
   return [
     ...PALETTE_PAIRS.map(([background, badgeFill]) => ({ background, title: '#ffffff', badgeFill, badgeText: background })),
     ...EXTRA_PALETTES.map(([background, badgeFill, name]) => ({ name, background, title: '#ffffff', badgeFill, badgeText: background })),
+    ...YELLOW_PALETTES,
   ];
 }
 

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type VariantDto } from '../shared/api';
-import { contrastRatio, paletteForBackground, readableBackground } from '../shared/doc';
+import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { briefForPictures, cleanImage, imagePrompt } from '../server/src/ai/images';
 import { MIGRATIONS, openDb } from '../server/src/db';
@@ -189,13 +189,17 @@ describe('background from the content', () => {
     expect(second.variant.doc.elements.find((e) => e.role === 'title')).toMatchObject({ color: '#ffffff' });
   });
 
-  it('deepens a colour the white title would not read on, and keeps the colour when asked', async () => {
+  it('keeps a light brand colour with a dark title, and keeps the colour when asked', async () => {
     const banner = await newBanner();
     mock.reply({ blocks: [answer({ background: '#ffe45c', content_colours: [{ hex: '#ffe45c', name: 'Snapchat yellow' }, { hex: 'nonsense', name: 'Broken' }] })] });
     const first = variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE })).events);
-    expect(first.variant.doc.background).not.toBe('#ffe45c');
-    expect(contrastRatio(first.variant.doc.background, '#ffffff')).toBeGreaterThanOrEqual(1.9);
-    expect(first.contentColors).toEqual([{ hex: first.variant.doc.background, name: 'Snapchat yellow' }]);
+    // White would barely show on this yellow: the colour stays and the title turns dark.
+    expect(first.variant.doc.background).toBe('#ffe45c');
+    expect(first.variant.doc.elements.find((e) => e.role === 'title')).toMatchObject({ color: DARK_TITLE });
+    expect(contrastRatio(first.variant.doc.background, DARK_TITLE)).toBeGreaterThanOrEqual(4.5);
+    // The invalid colour is dropped; the colours of the brands' logos in the article follow the model's.
+    expect(first.contentColors[0]).toEqual({ hex: '#ffe45c', name: 'Snapchat yellow' });
+    expect(first.contentColors.map((c) => c.name)).not.toContain('Broken');
 
     mock.reply({ blocks: [answer({ background: '#123456', content_colours: [] })] });
     const kept = variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { keepPalette: true })).events);
@@ -427,7 +431,7 @@ describe('upgrading an existing installation', () => {
     db.run(`DELETE FROM settings WHERE key = 'seed_palettes'`);
     upgradeBuiltInStyles(db, s, files, config);
     const upgraded = getStyle(db, 1).config.palettes;
-    expect(upgraded).toHaveLength(22);
+    expect(upgraded).toHaveLength(27);
     expect(upgraded.slice(0, 12)).toEqual(old.palettes);
     expect(upgraded.map((p) => p.name)).toContain('Xanh lá Shopify');
 

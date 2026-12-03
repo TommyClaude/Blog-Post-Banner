@@ -6,13 +6,15 @@
 //     tile: the brand's glyph on a rounded square of the brand colour;
 //  3. the WordPress.org plugin directory, for WordPress plugins (YayMail, FileBird…):
 //     the plugin's own icon, fetched once and kept in the library.
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas, Image, loadImage } from '@napi-rs/canvas';
+import { decompressFrames, parseGIF } from 'gifuct-js';
 import * as simpleIcons from 'simple-icons';
 import type { BrandLogoDto } from '../../shared/api';
 import { fileUrl, type StyleAsset, type StyleConfig } from '../../shared/schema';
 import { now, type Db } from './db';
 import type { FileStore } from './files';
 import { badRequest } from './http';
+import { rasterizeSvg, sanitizeSvg } from './svg';
 
 interface SimpleIcon {
   title: string;
@@ -92,6 +94,8 @@ export function deleteBrandLogo(db: Db, files: FileStore, id: number): void {
 export interface BrandLogo {
   /** The brand's name as the source spells it. */
   name: string;
+  /** The logo's main colour, as #rrggbb; null for a logo without a clear one. */
+  color: string | null;
   source: 'library' | 'simple-icons' | 'wordpress.org';
   asset: StyleAsset;
 }
@@ -125,6 +129,7 @@ export function findBrandLogo(db: Db, files: FileStore, name: string): BrandLogo
     const fileId = own.url.slice('/api/files/'.length);
     return {
       name: own.name,
+      color: logoColor(files, fileId),
       source: own.source === 'wordpress.org' ? 'wordpress.org' : 'library',
       asset: {
         key: `brand-${brandKey(own.name)}`.slice(0, 40),
@@ -145,6 +150,7 @@ export function findBrandLogo(db: Db, files: FileStore, name: string): BrandLogo
   const tile = iconTile(files, icon);
   return {
     name: icon.title,
+    color: `#${icon.hex.toLowerCase()}`,
     source: 'simple-icons',
     asset: {
       key: `brand-${icon.slug}`.slice(0, 40),
@@ -249,6 +255,66 @@ async function findPlugin(name: string): Promise<WpPlugin | null> {
 }
 
 /** Download a plugin icon, the largest there is, as PNG (an animated GIF gives its first frame) or as SVG. */
+/** A GIF's last frame, composed over the frames before it: animated plugin icons end on the logo. */
+function lastGifFrame(data: Buffer): Buffer | null {
+  try {
+    const gif = parseGIF(data.buffer.slice(data.byteOffset, data.byteOffset + data.length) as ArrayBuffer);
+    const frames = decompressFrames(gif, true);
+    if (!frames.length) return null;
+    const { width, height } = gif.lsd;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    let saved: ReturnType<typeof ctx.getImageData> | null = null;
+    for (const [n, frame] of frames.entries()) {
+      const { left, top, width: fw, height: fh } = frame.dims;
+      if (frame.disposalType === 3) saved = ctx.getImageData(0, 0, width, height);
+      const patch = createCanvas(fw, fh);
+      const patchCtx = patch.getContext('2d');
+      const imageData = patchCtx.createImageData(fw, fh);
+      imageData.data.set(frame.patch);
+      patchCtx.putImageData(imageData, 0, 0);
+      ctx.drawImage(patch, left, top);
+      if (n === frames.length - 1) break;
+      if (frame.disposalType === 2) ctx.clearRect(left, top, fw, fh);
+      else if (frame.disposalType === 3 && saved) ctx.putImageData(saved, 0, 0);
+    }
+    return canvas.toBuffer('image/png');
+  } catch {
+    return null;
+  }
+}
+
+/** Share of the icon's side used as the corner radius: a soft, app-icon rounding. */
+const ICON_RADIUS = 0.22;
+
+/**
+ * Round the corners of a square plugin icon whose corners are filled (most are drawn as a full square),
+ * as app icons are. An icon with transparent corners already has its own shape and is left as it is.
+ */
+export async function roundIcon(png: Buffer): Promise<Buffer> {
+  const image = await loadImage(png);
+  const { width: w, height: h } = image;
+  const canvas = createCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  // A point a little inside each corner, on the diagonal: filled for a square icon, and for one whose own
+  // rounding is smaller than ours; empty for a round or freely shaped one, which is left as it is.
+  const d = Math.max(1, Math.round(Math.min(w, h) * 0.06));
+  const filled = [[d, d], [w - 1 - d, d], [d, h - 1 - d], [w - 1 - d, h - 1 - d]].every(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3] >= 200);
+  if (!filled || Math.abs(w - h) > Math.max(w, h) * 0.05) return png;
+  const out = createCanvas(w, h);
+  const o = out.getContext('2d');
+  const r = Math.min(w, h) * ICON_RADIUS;
+  o.beginPath();
+  o.roundRect(0, 0, w, h, r);
+  o.clip();
+  // Drawn a little larger, so a thin border some icons have along their edge (or a pale anti-aliasing rim) is cut off.
+  const k = Math.min(w, h) * 0.015;
+  o.drawImage(image, -k, -k, w + 2 * k, h + 2 * k);
+  return out.toBuffer('image/png');
+}
+
+/** Download a plugin icon, the largest there is, as PNG (an animated GIF gives its last frame) or as SVG. */
 async function downloadIcon(icons: Record<string, string>): Promise<Buffer | null> {
   for (const size of ['svg', '2x', '1x', 'default']) {
     const url = icons[size];
@@ -264,12 +330,17 @@ async function downloadIcon(icons: Record<string, string>): Promise<Buffer | nul
     if (!res.ok) continue;
     const data = Buffer.from(await res.arrayBuffer());
     if (data.length > 4 * 1024 * 1024) continue;
-    if (size === 'svg' || data.subarray(0, 512).toString('utf8').includes('<svg')) return data;
     try {
-      const image = await loadImage(data);
-      const canvas = createCanvas(image.width, image.height);
-      canvas.getContext('2d').drawImage(image, 0, 0);
-      return canvas.toBuffer('image/png');
+      let png: Buffer | null;
+      if (size === 'svg' || data.subarray(0, 512).toString('utf8').includes('<svg')) png = rasterizeSvg(sanitizeSvg(data.toString('utf8')).svg, 512).png();
+      else if (data.subarray(0, 3).toString('latin1') === 'GIF') png = lastGifFrame(data);
+      else {
+        const image = await loadImage(data);
+        const canvas = createCanvas(image.width, image.height);
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        png = canvas.toBuffer('image/png');
+      }
+      if (png) return await roundIcon(png);
     } catch {
       continue;
     }
@@ -311,4 +382,72 @@ export async function fetchPluginLogo(db: Db, files: FileStore, name: string): P
 /** The logo of a brand from any source: the library, Simple Icons, then WordPress.org. */
 export async function resolveBrandLogo(db: Db, files: FileStore, name: string): Promise<BrandLogo | null> {
   return findBrandLogo(db, files, name) ?? (await fetchPluginLogo(db, files, name));
+}
+
+// ---------------------------------------------------------------------------
+// Colours and names
+
+const colorCache = new Map<string, string | null>();
+
+/**
+ * The main colour of a logo: the most common saturated hue among its opaque pixels (white, black and greys
+ * are left out), averaged. Computed once per file.
+ */
+export function logoColor(files: FileStore, fileId: string): string | null {
+  if (colorCache.has(fileId)) return colorCache.get(fileId)!;
+  let color: string | null = null;
+  try {
+    const file = files.read(fileId);
+    if (file) {
+      const size = 64;
+      const png = file.mime === 'image/svg+xml' ? rasterizeSvg(file.data.toString('utf8'), size).png() : file.data;
+      color = dominantColor(png, size);
+    }
+  } catch {
+    color = null;
+  }
+  colorCache.set(fileId, color);
+  return color;
+}
+
+function dominantColor(data: Buffer, size: number): string | null {
+  // loadImage is asynchronous; decoding a small PNG synchronously goes through a canvas Image instead.
+  const image = new Image();
+  image.src = data;
+  const scale = size / Math.max(image.width, image.height);
+  const w = Math.max(1, Math.round(image.width * scale));
+  const h = Math.max(1, Math.round(image.height * scale));
+  const canvas = createCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 200) continue;
+    const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (max - min < 60 || max < 50) continue;
+    const d = max - min;
+    const hue = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const key = Math.floor(hue * 4);
+    const bucket = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+    bucket.n++;
+    bucket.r += r;
+    bucket.g += g;
+    bucket.b += b;
+    buckets.set(key, bucket);
+  }
+  const best = [...buckets.values()].sort((a, b) => b.n - a.n)[0];
+  if (!best || best.n < 20) return null;
+  return `#${[best.r, best.g, best.b].map((v) => Math.round(v / best.n).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Words of a title that look like product names the icon set and the library may not know yet: names written
+ * in camel case or with inner capitals (YayMail, FileBird, WPForms). They are worth a lookup in the plugin directory.
+ */
+export function productNamesIn(title: string): string[] {
+  const words = title.match(/[A-Za-z][A-Za-z0-9]+/g) ?? [];
+  return [...new Set(words.filter((w) => /^[A-Z]/.test(w) && /[a-z]/.test(w) && /[a-z][A-Z]|^[A-Z]{2,}[a-z]/.test(w)))].slice(0, 3);
 }

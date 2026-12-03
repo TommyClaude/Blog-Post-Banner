@@ -72,7 +72,7 @@ describe('YayCommerce style', () => {
 
   it('is a valid style definition', () => {
     expect(() => StyleConfig.parse(yayConfig)).not.toThrow();
-    expect(yayConfig.palettes).toHaveLength(22);
+    expect(yayConfig.palettes).toHaveLength(27);
     expect(yayConfig.references).toHaveLength(12);
     expect(yayConfig.assets.filter((a) => a.kind === 'mark').map((a) => a.key)).toEqual(['woo-1', 'woo-2', 'woo-3', 'woo-3-white']);
     for (const asset of yayConfig.assets) expect(yayFiles.read(asset.fileId), asset.key).not.toBeNull();

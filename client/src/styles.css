@@ -2158,3 +2158,56 @@ textarea.brief {
 .logo-subhead { margin: 18px 0 8px; font-size: 14px; font-weight: 600; }
 .logo-bulk { display: grid; gap: 8px; }
 .logo-bulk-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Library: style filter and pages */
+.library-filter {
+  margin-bottom: 18px;
+}
+.library-filter .chip {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.chip-count {
+  margin-left: 4px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin-top: 28px;
+}
+.pagination-page {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pagination-page:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.pagination-page.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.pagination-gap {
+  padding: 0 4px;
+  color: var(--text-soft);
+}
+.pagination-note {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+}

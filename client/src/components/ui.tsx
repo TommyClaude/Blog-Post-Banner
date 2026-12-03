@@ -1,5 +1,5 @@
 // Small building blocks used across the pages: buttons, form fields, dialogs, toasts.
-import { Info, LoaderCircle, Moon, Sun, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, LoaderCircle, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { normalizeHex } from '../../../shared/doc';
@@ -214,6 +214,39 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
         </button>
       ))}
     </div>
+  );
+}
+
+/** Page numbers to show: the first, the last, and the pages around the current one, with gaps as null. */
+function pageList(page: number, pages: number): Array<number | null> {
+  const out: Array<number | null> = [];
+  for (let n = 1; n <= pages; n++) {
+    if (n === 1 || n === pages || Math.abs(n - page) <= 1) out.push(n);
+    else if (out.at(-1) !== null) out.push(null);
+  }
+  return out;
+}
+
+export function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange(page: number): void }) {
+  if (pages <= 1) return null;
+  return (
+    <nav className="pagination" aria-label={t('Phân trang')}>
+      <IconButton label={t('Trang trước')} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft size={16} />
+      </IconButton>
+      {pageList(page, pages).map((n, i) =>
+        n === null ? (
+          <span key={`gap${i}`} className="pagination-gap">…</span>
+        ) : (
+          <button key={n} type="button" className={cx('pagination-page', n === page && 'is-active')} aria-current={n === page ? 'page' : undefined} onClick={() => onChange(n)}>
+            {n}
+          </button>
+        ),
+      )}
+      <IconButton label={t('Trang sau')} disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        <ChevronRight size={16} />
+      </IconButton>
+    </nav>
   );
 }
 

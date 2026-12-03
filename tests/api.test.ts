@@ -153,7 +153,7 @@ describe('styles', () => {
     const style = data.styles[0];
     expect(style.name).toBe('YayCommerce');
     expect(style.config).toMatchObject({ width: 1200, height: 628, fontFamily: 'Poppins', padding: { top: 108, right: 80, bottom: 53, left: 80 } });
-    expect(style.config.palettes).toHaveLength(22);
+    expect(style.config.palettes).toHaveLength(27);
     expect(style.config.references).toHaveLength(12);
     for (const asset of style.config.assets) {
       const res = await alice.request('GET', `/api/files/${asset.fileId}`);
