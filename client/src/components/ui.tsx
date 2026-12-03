@@ -1,5 +1,5 @@
 // Small building blocks used across the pages: buttons, form fields, dialogs, toasts.
-import { LoaderCircle, Moon, Sun, X } from 'lucide-react';
+import { Info, LoaderCircle, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { normalizeHex } from '../../../shared/doc';
@@ -40,6 +40,37 @@ export function IconButton({ label, active, className, children, type, ...rest }
     <button type={type ?? 'button'} className={cx('icon-btn', active && 'is-active', className)} title={label} aria-label={label} {...rest}>
       {children}
     </button>
+  );
+}
+
+const TIP_WIDTH = 248;
+
+/** A small "i" that shows an explanation on hover or keyboard focus. */
+export function Tip({ text }: { text: string }) {
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    // The bubble is positioned against the window, so a scrolling panel cannot clip it; it is kept inside the window.
+    setAt({ left: Math.max(8, Math.min(r.left - 10, window.innerWidth - TIP_WIDTH - 8)), top: r.bottom + 6 });
+  };
+  return (
+    <span
+      className="tip"
+      tabIndex={0}
+      role="note"
+      aria-label={text}
+      onMouseEnter={(e) => show(e.currentTarget)}
+      onFocus={(e) => show(e.currentTarget)}
+      onMouseLeave={() => setAt(null)}
+      onBlur={() => setAt(null)}
+    >
+      <Info size={13} />
+      {at && (
+        <span className="tip-bubble" style={{ left: at.left, top: at.top, maxWidth: TIP_WIDTH }}>
+          {text}
+        </span>
+      )}
+    </span>
   );
 }
 

@@ -2088,3 +2088,25 @@ textarea.brief {
 .login .theme-toggle { position: absolute; top: 16px; right: 16px; }
 .login { position: relative; }
 .key-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); white-space: nowrap; }
+
+/* ---- Tooltip ---- */
+.tip { display: inline-grid; place-items: center; margin-left: 5px; color: var(--muted); vertical-align: -2px; cursor: help; }
+.tip:hover, .tip:focus-visible { color: var(--text); }
+.tip-bubble {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--toast);
+  color: var(--toast-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}

@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, ExternalLink, KeyRound, Trash2 } from 'lucid
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AiSettingsDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
-import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, toast } from '../components/ui';
+import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, Tip, toast } from '../components/ui';
 
 const usd = (value: number) => {
   // Small amounts keep more decimals so a single request does not read as $0.00.
@@ -119,9 +119,9 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
           label="Khóa API"
           hint={
             <>
-              {provider.keySource === 'saved' ? 'Để trống nếu không đổi khóa. ' : ''}Khóa được mã hóa khi lưu và không bao giờ hiển thị lại.{' '}
+              {provider.keySource === 'saved' ? 'Để trống nếu không đổi. ' : ''}Được mã hóa khi lưu, không hiển thị lại.{' '}
               <a className="key-link" href={provider.keyUrl} target="_blank" rel="noreferrer noopener">
-                Tạo khóa API của {provider.label} <ExternalLink size={12} />
+                Tạo khóa API <ExternalLink size={12} />
               </a>
             </>
           }
@@ -140,7 +140,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
             />
           </div>
         </Field>
-        <Field label="Model" hint={model === provider.defaultModel ? 'Đang chọn model khuyên dùng.' : `Model khuyên dùng: ${provider.defaultModel}. Bấm Lưu để áp dụng.`}>
+        <Field label="Model">
           <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
             {provider.models.map((m) => (
               <option key={m.id} value={m.id}>
@@ -149,13 +149,34 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
             ))}
           </select>
         </Field>
-        <Field label="Hạn mức mỗi tháng (USD)" hint={`Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định $${provider.defaultBudgetUsd}.`}>
+        <Field
+          label={
+            <>
+              Hạn mức mỗi tháng (USD)
+              <Tip text={`Chạm hạn mức thì công cụ ngừng gọi nhà cung cấp này đến hết tháng. Để trống để dùng mặc định $${provider.defaultBudgetUsd}.`} />
+            </>
+          }
+        >
           <input className="input budget-input" inputMode="decimal" placeholder={String(provider.defaultBudgetUsd)} value={budget} onChange={(e) => setBudget(e.target.value)} />
         </Field>
-        <Field label="Giá đầu vào (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định của model.' : `Đang dùng giá mặc định của model: ${provider.priceIn}`}>
+        <Field
+          label={
+            <>
+              Giá đầu vào (USD / 1 triệu token)
+              <Tip text="Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model." />
+            </>
+          }
+        >
           <input className="input" inputMode="decimal" placeholder={String(provider.priceIn)} value={priceIn} onChange={(e) => setPriceIn(e.target.value)} />
         </Field>
-        <Field label="Giá đầu ra (USD / 1 triệu token)" hint={provider.customPrice ? 'Để trống để dùng lại giá mặc định của model.' : `Đang dùng giá mặc định của model: ${provider.priceOut}`}>
+        <Field
+          label={
+            <>
+              Giá đầu ra (USD / 1 triệu token)
+              <Tip text="Dùng để ước tính chi phí. Để trống để dùng giá mặc định của model." />
+            </>
+          }
+        >
           <input className="input" inputMode="decimal" placeholder={String(provider.priceOut)} value={priceOut} onChange={(e) => setPriceOut(e.target.value)} />
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -241,7 +262,7 @@ export function AdminAiPage() {
       <div className="page-head">
         <div>
           <h1>Cài đặt AI</h1>
-          <p>Khóa API của các nhà cung cấp AI, model đang dùng và chi phí đã phát sinh từ công cụ này.</p>
+          <p>Khóa API, model và chi phí của từng nhà cung cấp AI.</p>
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -270,12 +291,7 @@ export function AdminAiPage() {
               <span>Chi phí ước tính từ trước đến nay</span>
             </div>
           </div>
-          <p className="note">
-            <span>
-              Chi phí là số ước tính: công cụ ghi lại số token của từng lần gọi rồi nhân với giá ở dưới. Các nhà cung cấp không cho xem số dư tài khoản qua khóa API, nên "còn lại" được tính từ hạn mức tháng ở dưới (tháng dương lịch, giờ UTC), không phải số dư
-              thật. Chi phí của các lượt gọi trước khi có trang này được tính lại theo giá hiện tại nên có thể cao hơn thực tế một chút.
-            </span>
-          </p>
+          <p className="muted">Chi phí là số ước tính từ số token của từng lần gọi. “Còn lại” tính theo hạn mức tháng, không phải số dư thật.</p>
           <div className="provider-tabs" role="tablist" aria-label="Nhà cung cấp AI">
             {settings.providers.map((provider) => (
               <button

@@ -3,7 +3,7 @@
 import { ArrowRight, Bot, ClipboardPaste, Eraser, Link as LinkIcon, RefreshCw, Send, Sparkles, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ArticleDto, ArtProviderDto, ChatMessageDto, ProviderId } from '../../../shared/api';
-import { Button, cx, ErrorNote, Field, IconButton, Spinner } from '../components/ui';
+import { Button, cx, ErrorNote, Field, IconButton, Spinner, Tip } from '../components/ui';
 
 /** Body of POST /api/banners/:id/generate. */
 export interface GenerateRequest {
@@ -49,17 +49,9 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
   const [paste, setPaste] = useState(false);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const [keepText, setKeepText] = useState(hasGenerated);
   const imageModels = providers.filter((p) => p.kind === 'image' && p.configured);
   const [pictures, setPictures] = useState<ProviderId[]>(imageModels.map((p) => p.id));
   const [hint, setHint] = useState<string | null>(null);
-
-  // Once the first banner exists, "another one" keeps the wording unless the user says otherwise.
-  const generatedBefore = useRef(hasGenerated);
-  useEffect(() => {
-    if (hasGenerated && !generatedBefore.current) setKeepText(true);
-    generatedBefore.current = hasGenerated;
-  }, [hasGenerated]);
 
   // The server keeps the article it was given, so the pasted text is folded away once it has arrived.
   useEffect(() => {
@@ -81,14 +73,15 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
       setHint(paste ? 'Hãy dán nội dung bài viết vào ô bên dưới.' : 'Hãy nhập link bài viết.');
       return;
     }
-    if (hasGenerated) request.keepText = keepText;
+    // Another variant of the same article keeps the wording (the user may have edited it); a new article gets new wording.
+    if (hasGenerated && !request.text && (!link || link === (sourceUrl ?? ''))) request.keepText = true;
     if (pictures.length) request.pictures = pictures;
     onGenerate(request);
   };
 
   return (
     <form className="ai-panel" onSubmit={submit}>
-      <p className="panel-intro">Dán link bài viết, AI sẽ đọc nội dung rồi viết tiêu đề, chọn category và vẽ hình minh họa theo đúng style.</p>
+      <p className="panel-intro">Dán link bài viết để AI tạo banner theo style.</p>
       {!aiConfigured && <AiUnavailable />}
 
       <Field label="Link bài viết">
@@ -114,15 +107,12 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
       )}
 
       <div className="options">
-        {hasGenerated && (
-          <label className="check">
-            <input type="checkbox" checked={keepText} onChange={(e) => setKeepText(e.target.checked)} disabled={running} />
-            <span>Giữ tiêu đề và badge hiện tại</span>
-          </label>
-        )}
         {imageModels.length > 0 && (
           <>
-            <span className="field-label">Tạo thêm mẫu với hình của</span>
+            <span className="field-label">
+              Tạo thêm mẫu với hình của
+              <Tip text="Claude luôn tạo một mẫu với hình vector. Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề, hình của model đó và một màu nền khác hợp nội dung." />
+            </span>
             {imageModels.map((p) => (
               <label key={p.id} className="check">
                 <input
@@ -134,7 +124,6 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
                 <span>{p.label}</span>
               </label>
             ))}
-            <span className="field-hint">Claude luôn tạo một mẫu với hình vector. Mỗi model được chọn thêm một mẫu nữa: cùng tiêu đề, hình do model đó vẽ và một màu nền khác hợp với nội dung.</span>
           </>
         )}
       </div>
@@ -154,23 +143,16 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
           </Button>
         </div>
       ) : (
-        <Button type="submit" variant="primary" icon={hasGenerated ? <RefreshCw size={16} /> : <Sparkles size={16} />} disabled={!aiConfigured} className="btn-block">
+        <Button
+          type="submit"
+          variant="primary"
+          icon={hasGenerated ? <RefreshCw size={16} /> : <Sparkles size={16} />}
+          disabled={!aiConfigured}
+          className="btn-block"
+          title={hasGenerated ? 'Thêm mẫu mới với ý tưởng và màu nền khác; các mẫu cũ vẫn được giữ' : undefined}
+        >
           {hasGenerated ? 'Tạo mẫu khác' : 'Tạo banner'}
         </Button>
-      )}
-      {!running && hasGenerated && <p className="field-hint">Mỗi lần tạo là mẫu mới với ý tưởng và màu nền khác, do AI chọn theo nội dung bài viết; các mẫu cũ vẫn còn ở dải “Các mẫu” bên dưới banner.</p>}
-
-      {article && (
-        <div className="article-card">
-          <span className="eyebrow">Bài viết đã đọc</span>
-          <strong>{article.title}</strong>
-          {article.excerpt && <p>{article.excerpt}</p>}
-          {article.url && (
-            <a href={article.url} target="_blank" rel="noreferrer noopener">
-              {article.url}
-            </a>
-          )}
-        </div>
       )}
       {concept && (
         <div className="article-card">
@@ -180,10 +162,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
       )}
       {hasGenerated && !running && (
         <button type="button" className="handoff" onClick={onOpenChat}>
-          <span>
-            <strong>Muốn chỉnh chi tiết hơn?</strong>
-            Chuyển mẫu đang mở sang chế độ chat để trao đổi với AI.
-          </span>
+          <strong>Chỉnh chi tiết hơn bằng chat với AI</strong>
           <ArrowRight size={18} />
         </button>
       )}
@@ -239,7 +218,7 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
         {messages.length === 0 && !pending && (
           <div className="chat-empty">
             <Bot size={26} />
-            <p>Nói cho AI biết bạn muốn đổi gì trên banner đang mở: chữ, màu, vị trí hay vẽ lại hình minh họa. AI nhìn thấy banner hiện tại và sửa trực tiếp trên đó.</p>
+            <p>Nói cho AI biết bạn muốn đổi gì trên banner đang mở.</p>
             <div className="chips">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" className="chip" onClick={() => onDraft(s)}>

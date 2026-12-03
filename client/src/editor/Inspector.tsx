@@ -5,7 +5,7 @@ import { applyPalette, matchPalette, paletteForBackground, replaceSvgColor, svgC
 import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
 import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
-import { Button, ColorInput, cx, Field, IconButton, NumberInput, Segmented, toast } from '../components/ui';
+import { Button, ColorInput, cx, Field, IconButton, NumberInput, Segmented, toast, Tip } from '../components/ui';
 import { loadFamily } from '../lib/assets';
 import { elementLabel, useEditor, useEditorStore } from './store';
 
@@ -18,10 +18,15 @@ const ROLE_LABELS: Record<Role, string> = {
   accent: 'Chi tiết nhấn (theo màu nhãn category)',
 };
 
-export function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, tip, children }: { title?: string; tip?: string; children: ReactNode }) {
   return (
     <section className="insp-section">
-      {title && <h4>{title}</h4>}
+      {title && (
+        <h4>
+          {title}
+          {tip && <Tip text={tip} />}
+        </h4>
+      )}
       {children}
     </section>
   );
@@ -105,7 +110,7 @@ function TextFields({ el }: { el: TextElement }) {
     <>
       <Section title="Nội dung">
         <textarea className="input" rows={3} value={el.text} onChange={(e) => patch(el.id, { text: e.target.value }, `text:${el.id}`)} />
-        <span className="field-hint">Mỗi lần xuống dòng là một dòng trên banner. Nhấp đúp vào chữ trên banner để sửa trực tiếp.</span>
+        <span className="field-hint">Mỗi dòng ở đây là một dòng trên banner.</span>
       </Section>
       <Section title="Kiểu chữ">
         <FontFields el={el} />
@@ -258,7 +263,7 @@ function SvgFields({ el }: { el: SvgElement }) {
             <ColorInput key={i} value={color} onChange={(next) => next.length === 7 && next !== color && patch(el.id, { svg: replaceSvgColor(el.svg, color, next) }, `svg:${el.id}:${i}`)} />
           ))}
         </div>
-        <span className="field-hint">Muốn đổi nội dung hình, hãy nhờ AI vẽ lại trong tab “Chat với AI”.</span>
+        <span className="field-hint">Đổi nội dung hình: nhờ AI ở tab “Chat với AI”.</span>
       </Section>
     </>
   );
@@ -384,7 +389,7 @@ function ElementInspector({ el }: { el: BannerElement }) {
               </option>
             ))}
           </select>
-          <span className="field-hint">AI và bảng màu dựa vào vai trò để biết đâu là tiêu đề, badge, logo.</span>
+          <span className="field-hint">Giúp AI và bảng màu nhận ra tiêu đề, badge, logo.</span>
         </Section>
       )}
     </div>
@@ -412,7 +417,7 @@ function BannerInspector() {
         </span>
       </div>
       {contentColors.length > 0 && (
-        <Section title="Màu theo nội dung bài viết">
+        <Section title="Màu theo nội dung" tip="AI gợi ý từ màu thương hiệu của chủ đề bài viết.">
           <div className="content-colors">
             {contentColors.map((c) => (
               <button
@@ -427,10 +432,9 @@ function BannerInspector() {
               </button>
             ))}
           </div>
-          <span className="field-hint">AI gợi ý từ màu thương hiệu của chủ đề bài viết.</span>
         </Section>
       )}
-      <Section title="Bảng màu của style">
+      <Section title="Bảng màu của style" tip="Đổi một lần cả màu nền, tiêu đề và badge.">
         <div className="palette-grid">
           {palettes.map((p, i) => (
             <button
@@ -447,7 +451,6 @@ function BannerInspector() {
             </button>
           ))}
         </div>
-        <span className="field-hint">Đổi một lần cả màu nền, tiêu đề và badge.</span>
       </Section>
       <Section title="Màu nền">
         <ColorInput value={doc.background} onChange={(background) => store.getState().change((d) => ({ ...d, background }), 'background')} />
@@ -455,9 +458,9 @@ function BannerInspector() {
       <Section>
         <label className="check">
           <input type="checkbox" checked={showGuides} onChange={(e) => store.getState().setShowGuides(e.target.checked)} />
-          <span>Luôn hiện khung căn lề và vùng hình minh họa</span>
+          <span>Luôn hiện khung căn lề</span>
         </label>
-        <p className="insp-text">Nhấp vào một phần tử trên banner để chỉnh, nhấp đúp vào chữ để sửa trực tiếp. Khi kéo, khung căn lề hiện ra và phần tử bắt dính vào các cạnh; giữ Alt để tắt bắt dính.</p>
+        <p className="insp-text">Nhấp để chọn, nhấp đúp vào chữ để sửa. Giữ Alt khi kéo để tắt bắt dính.</p>
       </Section>
     </div>
   );
