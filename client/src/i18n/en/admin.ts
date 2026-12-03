@@ -1,5 +1,9 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const ADMIN: Record<string, string> = {
+  'Model thứ 2 để so sánh': 'Second model to compare',
+  'Khi chọn, tab “Tự động” có thêm lựa chọn tạo một mẫu bằng model này bên cạnh model chính, để so sánh kết quả. Mỗi mẫu tính chi phí riêng.':
+    'When set, the Auto tab offers to make a variant with this model next to the main one, so you can compare the results. Each variant is billed on its own.',
+  'Không dùng': 'None',
   'Số ảnh': 'Images',
   // Users (AdminUsersPage)
   'Tên không được để trống.': 'Name can’t be empty.',

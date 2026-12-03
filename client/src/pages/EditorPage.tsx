@@ -3,10 +3,10 @@
 import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
+import { modelName, variantSource, variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, LangToggle, ThemeToggle, toast } from '../components/ui';
-import { AutoPanel, ChatPanel, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
+import { AutoPanel, ChatPanel, MAX_ATTACHMENTS, type ChatAttachment, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
 import { Autosaver, type SaveState } from '../editor/autosave';
 import { Inspector } from '../editor/Inspector';
 import { InsertBar, Layers, useEditorShortcuts } from '../editor/Layers';
@@ -106,6 +106,8 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const [pendingChat, setPendingChat] = useState<PendingChat | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatDraft, setChatDraft] = useState('');
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
 
@@ -268,11 +270,31 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     }
   };
 
+  const attach = async (files: File[]) => {
+    const room = MAX_ATTACHMENTS - attachments.length;
+    if (files.length > room) toast(t('Mỗi tin nhắn đính kèm tối đa {n} hình.', { n: MAX_ATTACHMENTS }), 'error');
+    const take = files.slice(0, Math.max(0, room));
+    if (!take.length) return;
+    setUploading(true);
+    try {
+      for (const file of take) {
+        const uploaded = await api.upload(file);
+        setAttachments((list) => [...list, { id: uploaded.id, url: uploaded.url, name: uploaded.name }]);
+      }
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const sendChat = async (text: string) => {
     if (busy) return;
+    const sent = attachments;
     setChatError(null);
     setChatDraft('');
-    setPendingChat({ user: text, reply: '', status: t('Đang gửi yêu cầu…') });
+    setAttachments([]);
+    setPendingChat({ user: text, images: sent.map((a) => a.url), reply: '', status: t('Đang gửi yêu cầu…') });
     store.getState().setBusy(true);
     const abort = new AbortController();
     abortRef.current = abort;
@@ -283,7 +305,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       await saver.flush();
       await api.stream<ChatEvent>(
         `/api/banners/${bannerId}/chat`,
-        { message: text },
+        { message: text, images: sent.map((a) => a.id) },
         (event) => {
           switch (event.type) {
             case 'status':
@@ -320,7 +342,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       store.getState().setBusy(false);
       setPendingChat(null);
       // A message the server did not keep goes back into the box, ready to be sent again.
-      if (!stored) setChatDraft((draft) => draft || text);
+      if (!stored) {
+        setChatDraft((draft) => draft || text);
+        setAttachments((list) => (list.length ? list : sent));
+      }
     }
   };
 
@@ -430,6 +455,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
               messages={chat}
               pending={pendingChat}
               error={chatError}
+              attachments={attachments}
+              uploading={uploading}
+              onAttach={(files) => void attach(files)}
+              onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
               aiConfigured={aiConfigured}
               draft={chatDraft}
               onDraft={setChatDraft}
@@ -458,7 +487,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                   </button>
                   <div className="variant-meta">
                     <span title={variantTooltip(variant)}>
-                      {t('Mẫu {n} · {source}', { n: index + 1, source: t(variantSource(variant)) })}
+                      {t('Mẫu {n} · {source}', { n: index + 1, source: sourceLabel(variant, variants) })}
                     </span>
                     <IconButton label={t('Tạo bản sao của mẫu này')} onClick={() => void duplicateVariant(variant)}>
                       <Copy size={13} />
@@ -489,6 +518,13 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       </div>
     </div>
   );
+}
+
+/** Who made a variant; the model is named when the banner has variants by two models of the same AI. */
+function sourceLabel(variant: VariantDto, all: VariantDto[]): string {
+  const source = t(variantSource(variant));
+  const sameMaker = all.filter((v) => v.provider && v.provider === variant.provider && v.model);
+  return variant.model && new Set(sameMaker.map((v) => v.model)).size > 1 ? `${source} ${modelName(variant.model)}` : source;
 }
 
 /** Tooltip of a variant: who made it (with the model), then what its artwork shows. */

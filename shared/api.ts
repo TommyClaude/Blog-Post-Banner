@@ -210,6 +210,21 @@ export type ChatEvent =
 
 const MAKERS: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 
+/**
+ * A short name for a model id, for labels: "claude-fable-5-2" → "Fable 5.2", "gpt-image-2.6-sunburst" → "Image 2.6 Sunburst",
+ * "gemini-nano-banana-2.1" → "Nano Banana 2.1". Dated snapshots lose their date.
+ */
+export function modelName(id: string): string {
+  const words = id.replace(/^(claude|gpt|gemini)-/, '').replace(/-\d{8}$|-\d{4}-\d{2}-\d{2}$/, '').split('-');
+  const out: string[] = [];
+  for (const w of words) {
+    // Claude ids write versions as separate numbers ("5-2"); join them with a dot.
+    if (/^\d+$/.test(w) && out.length && /^\d+(\.\d+)?$/.test(out[out.length - 1]) && !out[out.length - 1].includes('.')) out[out.length - 1] += `.${w}`;
+    else out.push(/^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1));
+  }
+  return out.join(' ');
+}
+
 /** Short label of where a variant came from: the AI that made it, or how else it came about. */
 export function variantSource(variant: Pick<VariantMetaDto, 'origin' | 'provider'>): string {
   if (variant.provider) return MAKERS[variant.provider] ?? variant.provider;

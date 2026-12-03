@@ -1,5 +1,15 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const EDITOR: Record<string, string> = {
+  'Tạo thêm mẫu bằng': 'Also make variants with',
+  'Claude luôn tạo một mẫu. Mỗi lựa chọn được tích tạo thêm một mẫu: model vẽ ảnh dùng cùng tiêu đề, hình của nó và một màu nền khác; model thứ 2 của Claude tự làm cả một thiết kế để bạn so sánh.':
+    "Claude always makes one variant. Each ticked option adds another: an image model keeps the title and adds its own picture on a different background; Claude's second model makes a whole design of its own for you to compare.",
+  'Bỏ hình này': 'Remove this image',
+  'Hình tham khảo': 'Reference image',
+  'Nhập yêu cầu cho AI, có thể dán hoặc kéo hình vào đây…': 'Ask the AI. You can paste or drop images here…',
+  'Đính kèm hình để AI tham khảo': 'Attach images for the AI to reference',
+  'Mỗi tin nhắn đính kèm tối đa {n} hình.': 'You can attach up to {n} images per message.',
+  'Đã cập nhật banner.': 'Banner updated.',
+  'Tôi chưa có phản hồi cho yêu cầu này. Bạn thử diễn đạt lại giúp tôi nhé.': "I don't have a reply to that yet. Could you try saying it another way?",
   // ---- AI panels (editor/AiPanels.tsx) ----
   'Tính năng AI chưa được bật.': 'AI features are not turned on.',
   'Quản trị viên cần nhập API key của Anthropic trong mục “Cài đặt AI”. Trong lúc đó bạn vẫn chỉnh sửa banner bằng tay được.':

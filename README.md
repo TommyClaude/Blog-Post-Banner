@@ -10,6 +10,7 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 - **Màu nền theo nội dung**: ở chế độ tự động, AI nhận ra màu thương hiệu của chủ đề bài viết (ví dụ tím WooCommerce và xanh lá Shopify cho bài "Migrate from Shopify to WooCommerce") rồi lấy làm màu nền; các màu còn lại hiện ở cột "Thuộc tính" để đổi bằng một cú nhấp.
 - **Mẫu từ nhiều model**: ngoài mẫu Claude vẽ, mỗi lần tạo có thể thêm một mẫu với hình của ChatGPT (OpenAI) và một mẫu với hình của Gemini; mỗi mẫu có màu nền riêng hợp với nội dung, và bạn chọn mẫu ưng nhất ở dải "Các mẫu".
 - **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
+- **Tiếng Việt và tiếng Anh**: nút VI / EN ở góc trên bên phải đổi ngôn ngữ giao diện, kể cả thông báo của máy chủ và mô tả hình AI viết. Lần đầu theo ngôn ngữ của trình duyệt.
 - **Giao diện sáng và tối**: nút mặt trăng / mặt trời ở góc trên bên phải chuyển giữa hai chế độ; lựa chọn được nhớ trên trình duyệt, lần đầu theo cài đặt của hệ điều hành.
 - **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập API key của các nhà cung cấp AI và xem chi phí đã dùng.
 
@@ -105,7 +106,9 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Mẫu từ nhiều model.** Khi quản trị viên đã nhập API key của OpenAI hoặc Gemini, tab "Tự động" có thêm các ô chọn "Tạo thêm mẫu với hình của…". Claude luôn tạo một mẫu với hình vector (đổi màu được từng mảng). Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề và category, hình do model đó vẽ (đã tách nền) và một màu nền khác lấy từ các màu hợp nội dung. Mọi mẫu nằm ở dải "Các mẫu" bên dưới banner; bấm vào mẫu để chọn.
 
-**Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở.
+**So sánh hai model.** Trong "Cài đặt AI", mỗi nhà cung cấp có ô **Model thứ 2 để so sánh**. Khi chọn, tab "Tự động" có thêm lựa chọn tạo mẫu bằng model đó; với Claude, model thứ 2 tự làm cả một thiết kế từ cùng bài viết. Nhãn dưới mẫu ghi rõ model (ví dụ "Claude Opus 5.5" và "Claude Fable 5.2"), và mỗi mẫu tính chi phí theo model của nó.
+
+**Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở. Muốn AI làm theo một hình có sẵn, bấm biểu tượng hình bên dưới ô nhập, dán (Ctrl+V) hoặc kéo hình vào ô chat; mỗi tin nhắn đính kèm tối đa 4 hình.
 
 **Xuất ảnh.** Nút **Xuất ảnh** cho PNG đúng kích thước, PNG nét gấp đôi và JPG.
 

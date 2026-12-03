@@ -51,6 +51,7 @@ function UsageRow({ label, usage }: { label: string; usage: UsageDto }) {
 function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettingsDto; hidden: boolean; onChange(settings: AiSettingsDto): void }) {
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState(provider.model);
+  const [compareModel, setCompareModel] = useState(provider.compareModel ?? '');
   const [priceIn, setPriceIn] = useState(provider.customPrice ? String(provider.priceIn) : '');
   const [priceOut, setPriceOut] = useState(provider.customPrice ? String(provider.priceOut) : '');
   const [budget, setBudget] = useState(provider.customBudget ? String(provider.budgetUsd) : '');
@@ -71,6 +72,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
       const settings = await api.put<AiSettingsDto>(`/api/admin/ai/${provider.id}`, {
         ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
         model: model.trim() && model.trim() !== provider.defaultModel ? model.trim() : null,
+        compareModel: compareModel && compareModel !== model ? compareModel : null,
         priceIn: numberOrNull(priceIn),
         priceOut: numberOrNull(priceOut),
         budgetUsd: numberOrNull(budget),
@@ -157,6 +159,25 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
                 {modelLabel(m.label)}
               </option>
             ))}
+          </select>
+        </Field>
+        <Field
+          label={
+            <>
+              {t('Model thứ 2 để so sánh')}
+              <Tip text={t('Khi chọn, tab “Tự động” có thêm lựa chọn tạo một mẫu bằng model này bên cạnh model chính, để so sánh kết quả. Mỗi mẫu tính chi phí riêng.')} />
+            </>
+          }
+        >
+          <select className="input" value={compareModel === model ? '' : compareModel} onChange={(e) => setCompareModel(e.target.value)}>
+            <option value="">{t('Không dùng')}</option>
+            {provider.models
+              .filter((m) => m.id !== model)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {modelLabel(m.label)}
+                </option>
+              ))}
           </select>
         </Field>
         <Field
@@ -350,7 +371,7 @@ export function AdminAiPage() {
           {/* Every panel stays mounted, so what was typed in one is still there after a look at another. */}
           {settings.providers.map((provider) => (
             <ProviderCard
-              key={`${provider.id}:${provider.model}:${provider.priceIn}:${provider.priceOut}:${provider.budgetUsd}`}
+              key={`${provider.id}:${provider.model}:${provider.compareModel}:${provider.priceIn}:${provider.priceOut}:${provider.budgetUsd}`}
               provider={provider}
               hidden={provider.id !== active}
               onChange={setSettings}

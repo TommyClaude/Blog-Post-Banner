@@ -1,8 +1,8 @@
 // The two AI modes of the editor: "auto" (article link in, banner out) and
 // "manual" (a conversation in which the AI edits the banner).
-import { ArrowRight, Bot, ClipboardPaste, Eraser, Link as LinkIcon, RefreshCw, Send, Sparkles, Square } from 'lucide-react';
+import { ArrowRight, Bot, ClipboardPaste, Eraser, ImagePlus, Link as LinkIcon, RefreshCw, Send, Sparkles, Square, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ArticleDto, ArtProviderDto, ChatMessageDto, ProviderId } from '../../../shared/api';
+import { modelName, type ArticleDto, type ArtProviderDto, type ChatMessageDto, type ProviderId } from '../../../shared/api';
 import { Button, cx, ErrorNote, Field, IconButton, Spinner, Tip } from '../components/ui';
 import { t } from '../i18n';
 
@@ -12,8 +12,8 @@ export interface GenerateRequest {
   text?: string;
   title?: string;
   keepText?: boolean;
-  /** Image models that each add one more variant with their own picture. */
-  pictures?: ProviderId[];
+  /** Extra variants: an image model's picture, or a complete design by Claude's comparison model. */
+  pictures?: Array<{ provider: ProviderId; model: string }>;
 }
 
 export function AiUnavailable() {
@@ -50,8 +50,13 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
   const [paste, setPaste] = useState(false);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const imageModels = providers.filter((p) => p.kind === 'image' && p.configured);
-  const [pictures, setPictures] = useState<ProviderId[]>(imageModels.map((p) => p.id));
+  // Every extra variant that can be made: image models, and the second model of any provider set up for comparison.
+  const extraOptions = providers.filter((p) => p.configured && (p.kind === 'image' || p.compare));
+  const optionKey = (p: ArtProviderDto) => `${p.id}:${p.model}`;
+  // The model is named when it tells two options of one provider apart, or Claude's second model from the first.
+  const optionLabel = (p: ArtProviderDto) =>
+    p.compare || extraOptions.filter((o) => o.id === p.id).length > 1 ? `${p.label} · ${modelName(p.model)}` : p.label;
+  const [chosen, setChosen] = useState<string[]>(extraOptions.map(optionKey));
   const [hint, setHint] = useState<string | null>(null);
 
   // The server keeps the article it was given, so the pasted text is folded away once it has arrived.
@@ -76,6 +81,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
     }
     // Another variant of the same article keeps the wording (the user may have edited it); a new article gets new wording.
     if (hasGenerated && !request.text && (!link || link === (sourceUrl ?? ''))) request.keepText = true;
+    const pictures = extraOptions.filter((p) => chosen.includes(optionKey(p))).map((p) => ({ provider: p.id, model: p.model }));
     if (pictures.length) request.pictures = pictures;
     onGenerate(request);
   };
@@ -108,23 +114,26 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
       )}
 
       <div className="options">
-        {imageModels.length > 0 && (
+        {extraOptions.length > 0 && (
           <>
             <span className="field-label">
-              {t('Tạo thêm mẫu với hình của')}
-              <Tip text={t('Claude luôn tạo một mẫu với hình vector. Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề, hình của model đó và một màu nền khác hợp nội dung.')} />
+              {t('Tạo thêm mẫu bằng')}
+              <Tip text={t('Claude luôn tạo một mẫu. Mỗi lựa chọn được tích tạo thêm một mẫu: model vẽ ảnh dùng cùng tiêu đề, hình của nó và một màu nền khác; model thứ 2 của Claude tự làm cả một thiết kế để bạn so sánh.')} />
             </span>
-            {imageModels.map((p) => (
-              <label key={p.id} className="check">
-                <input
-                  type="checkbox"
-                  checked={pictures.includes(p.id)}
-                  disabled={running}
-                  onChange={(e) => setPictures(e.target.checked ? [...pictures, p.id] : pictures.filter((id) => id !== p.id))}
-                />
-                <span>{p.label}</span>
-              </label>
-            ))}
+            {extraOptions.map((p) => {
+              const key = optionKey(p);
+              return (
+                <label key={key} className="check" title={p.model}>
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(key)}
+                    disabled={running}
+                    onChange={(e) => setChosen(e.target.checked ? [...chosen, key] : chosen.filter((k) => k !== key))}
+                  />
+                  <span>{optionLabel(p)}</span>
+                </label>
+              );
+            })}
           </>
         )}
       </div>
@@ -171,8 +180,33 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, aiConfigu
   );
 }
 
+/** Reference images one chat message can carry (the server allows the same number). */
+export const MAX_ATTACHMENTS = 4;
+
+/** An image uploaded for the next chat message. */
+export interface ChatAttachment {
+  id: string;
+  url: string;
+  name: string;
+}
+
+/** Images shown in a chat bubble; each opens full size in a new tab. */
+function BubbleImages({ urls }: { urls: string[] }) {
+  return (
+    <div className="bubble-images">
+      {urls.map((url) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer noopener">
+          <img src={url} alt={t('Hình tham khảo')} loading="lazy" />
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export interface PendingChat {
   user: string;
+  /** URLs of the images sent with the message. */
+  images: string[];
   reply: string;
   status: string;
 }
@@ -182,6 +216,11 @@ interface ChatPanelProps {
   /** The exchange that is in progress. */
   pending: PendingChat | null;
   error: string | null;
+  /** Images waiting to go with the next message. */
+  attachments: ChatAttachment[];
+  uploading: boolean;
+  onAttach(files: File[]): void;
+  onRemoveAttachment(id: string): void;
   aiConfigured: boolean;
   /** Text to put back into the box (a message that could not be sent). */
   draft: string;
@@ -214,8 +253,11 @@ function actionLabel(action: string): string {
   return t('Xóa {name}', { name });
 }
 
-export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDraft, onSend, onCancel, onClear }: ChatPanelProps) {
+export function ChatPanel({ messages, pending, error, attachments, uploading, onAttach, onRemoveAttachment, aiConfigured, draft, onDraft, onSend, onCancel, onClear }: ChatPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const imagesIn = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
   const running = pending !== null;
 
   useEffect(() => {
@@ -225,7 +267,7 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
 
   const send = () => {
     const text = draft.trim();
-    if (!text || running || !aiConfigured) return;
+    if ((!text && attachments.length === 0) || running || uploading || !aiConfigured) return;
     onSend(text);
   };
 
@@ -247,7 +289,9 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
         )}
         {messages.map((m) => (
           <div key={m.id} className={cx('bubble', m.role === 'user' ? 'bubble-user' : 'bubble-ai')}>
-            <p>{m.content}</p>
+            {m.images.length > 0 && <BubbleImages urls={m.images} />}
+            {/* The server's own short replies are fixed texts that have a translation; the AI's own words do not. */}
+            {m.content && <p>{m.role === 'assistant' ? t(m.content) : m.content}</p>}
             {m.actions.length > 0 && (
               <div className="bubble-actions">
                 {m.actions.map((a) => (
@@ -260,7 +304,8 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
         {pending && (
           <>
             <div className="bubble bubble-user">
-              <p>{pending.user}</p>
+              {pending.images.length > 0 && <BubbleImages urls={pending.images} />}
+              {pending.user && <p>{pending.user}</p>}
             </div>
             <div className="bubble bubble-ai">
               {pending.reply && <p>{pending.reply}</p>}
@@ -275,11 +320,49 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
       </div>
 
       {!aiConfigured && <AiUnavailable />}
-      <div className="chat-box">
+      <div
+        className={cx('chat-box', dragging && 'is-dragging')}
+        onDragOver={(e) => {
+          if (!aiConfigured || ![...e.dataTransfer.items].some((i) => i.kind === 'file')) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          setDragging(false);
+          const files = imagesIn(e.dataTransfer.files);
+          if (!files.length || !aiConfigured) return;
+          e.preventDefault();
+          onAttach(files);
+        }}
+      >
+        {(attachments.length > 0 || uploading) && (
+          <div className="chat-attachments">
+            {attachments.map((a) => (
+              <div key={a.id} className="chat-attachment">
+                <img src={a.url} alt={a.name} />
+                <button type="button" aria-label={t('Bỏ hình này')} title={t('Bỏ hình này')} onClick={() => onRemoveAttachment(a.id)} disabled={running}>
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            {uploading && (
+              <div className="chat-attachment is-loading">
+                <Spinner size={16} />
+              </div>
+            )}
+          </div>
+        )}
         <textarea
+          onPaste={(e) => {
+            const files = imagesIn(e.clipboardData?.files);
+            if (!files.length || !aiConfigured) return;
+            e.preventDefault();
+            onAttach(files);
+          }}
           className="input"
           rows={3}
-          placeholder={t('Nhập yêu cầu cho AI…')}
+          placeholder={t('Nhập yêu cầu cho AI, có thể dán hoặc kéo hình vào đây…')}
           value={draft}
           disabled={!aiConfigured}
           onChange={(e) => onDraft(e.target.value)}
@@ -291,6 +374,21 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
           }}
         />
         <div className="chat-box-row">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = imagesIn(e.target.files);
+              e.target.value = '';
+              if (files.length) onAttach(files);
+            }}
+          />
+          <IconButton label={t('Đính kèm hình để AI tham khảo')} disabled={!aiConfigured || running || attachments.length >= MAX_ATTACHMENTS} onClick={() => fileRef.current?.click()}>
+            <ImagePlus size={16} />
+          </IconButton>
           <span className="field-hint">{t('Enter để gửi, Shift+Enter để xuống dòng')}</span>
           {messages.length > 0 && !running && (
             <IconButton label={t('Xóa hội thoại')} onClick={onClear}>
@@ -302,7 +400,7 @@ export function ChatPanel({ messages, pending, error, aiConfigured, draft, onDra
               {t('Dừng')}
             </Button>
           ) : (
-            <Button size="sm" variant="primary" icon={<Send size={14} />} disabled={!aiConfigured || !draft.trim()} onClick={send}>
+            <Button size="sm" variant="primary" icon={<Send size={14} />} disabled={!aiConfigured || uploading || (!draft.trim() && attachments.length === 0)} onClick={send}>
               {t('Gửi')}
             </Button>
           )}
