@@ -77,11 +77,11 @@ export const api = {
     return ((await res.json()) as { file: FileDto }).file;
   },
 
-  /** Make a PNG smaller (fewer colours, as TinyPNG does); answers the smaller PNG. */
-  async compressPng(png: Blob): Promise<Blob> {
+  /** Encode a lossless PNG as a small file: a PNG with fewer colours (as TinyPNG does), or a mozjpeg JPG. */
+  async compress(png: Blob, format: 'png' | 'jpg'): Promise<Blob> {
     let res: Response;
     try {
-      res = await fetch('/api/compress/png', {
+      res = await fetch(`/api/compress/${format}`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'image/png', 'X-Lang': currentLang() },

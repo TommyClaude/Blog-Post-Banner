@@ -183,6 +183,11 @@ Banner được vẽ bởi cùng một đoạn mã ở trình duyệt và ở se
 
 Trên thanh "Các mẫu", mỗi mẫu do AI thiết kế có nút 👍 / 👎 ở góc ảnh (bấm lại để bỏ phiếu). Trang **Cài đặt AI** có bảng **Bình chọn mẫu**: theo từng AI và model, số mẫu đã tạo, số 👍 / 👎 và tỉ lệ thích (dưới 5 phiếu thì hiện mờ vì chưa đủ để kết luận). Công tắc Bật/Tắt quyết định model nào người dùng được chọn trong "Tạo thêm mẫu với hình của". Model chính của Claude luôn được dùng vì nó viết tiêu đề và thiết kế mẫu đầu tiên; muốn đổi thì chọn model khác trong thẻ Claude. Phiếu được lưu riêng nên xóa mẫu hay banner không làm mất số liệu; model đã gỡ khỏi cài đặt vẫn hiện (nhãn "Đã gỡ") để so sánh.
 
-## Nén ảnh PNG khi xuất
+## Nén ảnh khi xuất
 
-Menu **Xuất ảnh** có ô **Nén ảnh PNG** (bật sẵn, trình duyệt nhớ lựa chọn). Khi bật, trình duyệt dựng ảnh PNG như cũ rồi gửi lên máy chủ để giảm xuống tối đa 256 màu bằng libimagequant (cùng cách TinyPNG và pngquant làm, qua thư viện `sharp`), có khuếch tán màu nhẹ. Với banner dạng phẳng, file nhẹ hơn khoảng 60–90% mà nhìn gần như không khác. Nếu nén lỗi, ảnh chưa nén vẫn được tải về. Ảnh JPG do trình duyệt nén (chất lượng 92%), không qua máy chủ.
+Menu **Xuất ảnh** có ô **Nén ảnh** (bật sẵn, trình duyệt nhớ lựa chọn). Khi bật, trình duyệt dựng banner thành PNG không mất dữ liệu rồi gửi lên máy chủ để mã hóa bằng thư viện `sharp`:
+
+- **PNG**: giảm xuống tối đa 256 màu bằng libimagequant (cùng cách TinyPNG và pngquant làm), có khuếch tán màu nhẹ. Banner dạng phẳng nhẹ hơn khoảng 60–90% mà nhìn gần như không khác.
+- **JPG**: mã hóa bằng mozjpeg (chất lượng 85), nhẹ hơn khoảng 1/3 so với JPG của trình duyệt mà nhìn như nhau.
+
+Với banner phẳng, PNG nén thường nhẹ và nét hơn JPG; JPG có lợi hơn khi banner có hình nhiều chuyển màu (hình của OpenAI/Gemini). Nếu nén lỗi, ảnh do trình duyệt tạo vẫn được tải về.

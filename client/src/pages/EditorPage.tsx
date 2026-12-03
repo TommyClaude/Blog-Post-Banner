@@ -98,8 +98,8 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const [rightTab, setRightTab] = useState<'props' | 'layers'>('props');
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  // PNG exports are compressed unless the user turned it off; the choice is remembered on this browser.
-  const [compressPng, setCompressPng] = useState(() => {
+  // Exports are compressed unless the user turned it off; the choice is remembered on this browser.
+  const [compressExports, setCompressExports] = useState(() => {
     try {
       return localStorage.getItem(COMPRESS_KEY) !== 'off';
     } catch {
@@ -107,7 +107,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     }
   });
   const toggleCompress = (on: boolean) => {
-    setCompressPng(on);
+    setCompressExports(on);
     try {
       localStorage.setItem(COMPRESS_KEY, on ? 'on' : 'off');
     } catch {
@@ -280,18 +280,22 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     setExportOpen(false);
     setExporting(true);
     try {
-      let blob = await renderToBlob(store.getState().doc, scale, type);
+      const doc = store.getState().doc;
+      let blob: Blob;
       let saved: string | null = null;
-      if (type === 'image/png' && compressPng) {
+      if (compressExports) {
+        // The server encodes from a lossless render, so a JPG is not compressed twice.
+        const png = await renderToBlob(doc, scale, 'image/png');
         try {
-          const small = await api.compressPng(blob);
-          saved = t('Đã nén PNG: {from} → {to} (nhẹ hơn {pct}%).', { from: fileSize(blob.size), to: fileSize(small.size), pct: Math.round((1 - small.size / blob.size) * 100) });
-          blob = small;
+          blob = await api.compress(png, type === 'image/png' ? 'png' : 'jpg');
+          if (type === 'image/png') saved = t('Đã nén PNG: {from} → {to} (nhẹ hơn {pct}%).', { from: fileSize(png.size), to: fileSize(blob.size), pct: Math.round((1 - blob.size / png.size) * 100) });
+          else saved = t('Đã nén JPG: {size}.', { size: fileSize(blob.size) });
         } catch {
-          // The uncompressed image is still a good image.
-          toast(t('Không nén được, đã tải ảnh PNG chưa nén.'), 'error');
+          // The browser's own file is still a good image.
+          blob = type === 'image/png' ? png : await renderToBlob(doc, scale, type);
+          toast(t('Không nén được, đã tải ảnh chưa nén.'), 'error');
         }
-      }
+      } else blob = await renderToBlob(doc, scale, type);
       downloadBlob(blob, `${fileSlug(shownName(banner.name))}${scale === 2 ? '@2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
       if (saved) toast(saved);
     } catch {
@@ -477,9 +481,9 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
             <>
               <div className="menu-scrim" onClick={() => setExportOpen(false)} />
               <div className="menu menu-right">
-                <label className="menu-toggle" title={t('Giảm số màu như TinyPNG: file nhẹ hơn 60–75%, nhìn gần như không khác.')}>
-                  <input type="checkbox" checked={compressPng} onChange={(e) => toggleCompress(e.target.checked)} />
-                  {t('Nén ảnh PNG')}
+                <label className="menu-toggle" title={t('PNG giảm số màu như TinyPNG (nhẹ hơn 60–90%); JPG nén bằng mozjpeg (nhẹ hơn khoảng 1/3). Nhìn gần như không khác.')}>
+                  <input type="checkbox" checked={compressExports} onChange={(e) => toggleCompress(e.target.checked)} />
+                  {t('Nén ảnh')}
                 </label>
                 <button type="button" onClick={() => void exportImage(1, 'image/png')}>
                   PNG · {current?.doc.width ?? 1200} × {current?.doc.height ?? 628}

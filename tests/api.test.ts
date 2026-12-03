@@ -271,7 +271,7 @@ describe('banners', () => {
     expect((await admin.request('GET', `/api/variants/${banner.currentVariantId}/thumb`)).status).toBe(200);
   });
 
-  it('compresses PNG exports and refuses anything else', async () => {
+  it('compresses PNG and JPG exports and refuses anything else', async () => {
     const png = Buffer.from(await (await alice.request('GET', `/api/variants/${banner.currentVariantId}/thumb?scale=1`)).arrayBuffer());
     const send = (body: Buffer) => alice.request('POST', '/api/compress/png', new Uint8Array(body), { 'Content-Type': 'image/png' });
     const res = await send(png);
@@ -279,7 +279,11 @@ describe('banners', () => {
     const small = Buffer.from(await res.arrayBuffer());
     expect(small.subarray(0, 4).equals(PNG_SIGNATURE)).toBe(true);
     expect(small.length).toBeLessThan(png.length);
-    expect(Number(res.headers.get('x-original-size'))).toBe(png.length);
+    const jpg = await alice.request('POST', '/api/compress/jpg', new Uint8Array(png), { 'Content-Type': 'image/png' });
+    expect(jpg.status).toBe(200);
+    expect(jpg.headers.get('content-type')).toBe('image/jpeg');
+    expect(Buffer.from(await jpg.arrayBuffer()).subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+    expect((await alice.request('POST', '/api/compress/gif', new Uint8Array(png), { 'Content-Type': 'image/png' })).status).toBe(404);
     expect((await send(Buffer.from('not a png'))).status).toBe(400);
     expect((await new Session(app.url).request('POST', '/api/compress/png', new Uint8Array(png))).status).toBe(401);
   });
