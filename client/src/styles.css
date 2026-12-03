@@ -157,6 +157,12 @@ textarea {
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
+/* The label can hold an icon of its own (a menu arrow); it is centred on the text, not set on its baseline. */
+.btn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .btn-sm {
   height: 30px;
   padding: 0 10px;
