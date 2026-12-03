@@ -42,6 +42,7 @@ export function aiRoutes(deps: Deps): Router {
 
   router.post('/:id/chat', async (req, res) => {
     const user = requireUser(req);
+    if (!deps.settings.chatEnabled()) throw new HttpError(403, 'Quản trị viên đã tắt tính năng Chat với AI', 'chat_disabled');
     const bannerId = idParam(req);
     const body = parse(ChatBody, req.body);
     await admit(user.id, bannerId);

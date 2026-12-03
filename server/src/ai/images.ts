@@ -12,7 +12,7 @@ export type ImageProviderId = Exclude<ProviderId, 'anthropic'>;
  * What can draw, for the editor's choice list: each provider with its main model and, when an
  * administrator set one, its second model for comparison.
  */
-export function artProviders(settings: Settings, anthropicConfigured: boolean, anthropicModel: string, withOff = false): ArtProviderDto[] {
+export function artProviders(settings: Settings, anthropicConfigured: boolean, anthropicModel: string): ArtProviderDto[] {
   const out: ArtProviderDto[] = [];
   for (const id of PROVIDER_IDS) {
     const kind = id === 'anthropic' ? 'svg' : 'image';
@@ -22,8 +22,7 @@ export function artProviders(settings: Settings, anthropicConfigured: boolean, a
     const compare = settings.compareModel(id, main);
     if (compare) out.push({ id, label: PROVIDERS[id].label, model: compare, compare: true, kind, configured });
   }
-  // Claude's main model always designs the first variant; any other model an administrator switched off is not offered.
-  return withOff ? out : out.filter((o) => (o.id === 'anthropic' && !o.compare) || settings.artEnabled(o.id, o.model));
+  return out;
 }
 
 export interface GeneratedImage {

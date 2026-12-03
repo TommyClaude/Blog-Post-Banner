@@ -140,7 +140,7 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
     });
   }
   const banners = (from: string) => db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM generations WHERE kind = 'auto' AND status = 'ok' AND created_at >= ?`, from)!.n;
-  return { providers, bannersMonth: banners(since), bannersTotal: banners('') };
+  return { providers, bannersMonth: banners(since), bannersTotal: banners(''), chatEnabled: settings.chatEnabled() };
 }
 
 /**
@@ -160,23 +160,21 @@ function modelVotes({ db, ai, settings }: Deps): ModelVotesDto[] {
 
   const out: ModelVotesDto[] = [];
   const seen = new Set<string>();
-  const add = (provider: ProviderId, model: string, state: ModelVotesDto['state']) => {
+  const add = (provider: ProviderId, model: string, removed: boolean) => {
     const k = key(provider, model);
     if (seen.has(k)) return;
     seen.add(k);
-    out.push({ provider, model, generated: made.get(k) ?? 0, up: votes.get(k)?.up ?? 0, down: votes.get(k)?.down ?? 0, state });
+    out.push({ provider, model, generated: made.get(k) ?? 0, up: votes.get(k)?.up ?? 0, down: votes.get(k)?.down ?? 0, removed });
   };
-  for (const o of artProviders(settings, true, ai.model, true)) {
-    add(o.id, o.model, o.id === 'anthropic' && !o.compare ? 'always' : settings.artEnabled(o.id, o.model) ? 'on' : 'off');
-  }
+  for (const o of artProviders(settings, true, ai.model)) add(o.id, o.model, false);
   for (const k of new Set([...made.keys(), ...votes.keys()])) {
     const [provider, model] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
-    if (model && (PROVIDER_IDS as readonly string[]).includes(provider)) add(provider as ProviderId, model, 'removed');
+    if (model && (PROVIDER_IDS as readonly string[]).includes(provider)) add(provider as ProviderId, model, true);
   }
   return out;
 }
 
-const SwitchModel = z.strictObject({ provider: z.enum(['anthropic', 'openai', 'gemini']), model: z.string().trim().min(1).max(100), enabled: z.boolean() });
+const Features = z.strictObject({ chat: z.boolean() });
 
 export function adminRoutes(deps: Deps): Router {
   const { db, files } = deps;
@@ -280,19 +278,17 @@ export function adminRoutes(deps: Deps): Router {
 
   // -- AI providers: keys, models, prices, budgets and what has been spent
 
-  // How users voted on each model's designs, and which models users may pick.
-  // Registered before '/ai/:provider', which would otherwise take 'votes' for a provider.
+  // How users voted on each model's designs.
   router.get('/ai/votes', (_req, res) => {
     res.json({ models: modelVotes(deps) });
   });
 
-  router.put('/ai/votes', (req, res) => {
-    const body = parse(SwitchModel, req.body);
-    const row = modelVotes(deps).find((m) => m.provider === body.provider && m.model === body.model);
-    if (!row || row.state === 'removed') throw badRequest('Model này không còn được cài đặt');
-    if (row.state === 'always') throw badRequest('Model chính của Claude luôn được dùng: nó viết tiêu đề và thiết kế mẫu đầu tiên');
-    deps.settings.setArtEnabled(body.provider, body.model, body.enabled);
-    res.json({ models: modelVotes(deps) });
+  // Registered before PUT '/ai/:provider', which would otherwise take 'features' for a provider.
+  // Features of the editor an administrator can switch off for everyone.
+  router.put('/ai/features', async (req, res) => {
+    const body = parse(Features, req.body);
+    deps.settings.setChatEnabled(body.chat);
+    res.json(await aiSettings(deps));
   });
 
   router.get('/ai', async (_req, res) => {

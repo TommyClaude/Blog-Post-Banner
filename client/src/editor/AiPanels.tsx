@@ -44,7 +44,8 @@ interface AutoPanelProps {
   notices: string[];
   onGenerate(request: GenerateRequest): void;
   onCancel(): void;
-  onOpenChat(): void;
+  /** Opens the chat; absent when an administrator switched chat off. */
+  onOpenChat?: () => void;
 }
 
 export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes, aiConfigured, providers, running, status, error, notices, onGenerate, onCancel, onOpenChat }: AutoPanelProps) {
@@ -178,7 +179,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes,
           {t('Mẫu nào đẹp? Bấm 👍 hoặc 👎 trên ảnh mẫu bên dưới để quản trị viên biết AI nào thiết kế tốt hơn.')}
         </p>
       )}
-      {hasGenerated && !running && (
+      {hasGenerated && !running && onOpenChat && (
         <button type="button" className="handoff" onClick={onOpenChat}>
           <strong>{t('Chỉnh chi tiết hơn bằng chat với AI')}</strong>
           <ArrowRight size={18} />

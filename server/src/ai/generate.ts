@@ -187,7 +187,7 @@ function chosenExtras(deps: Deps, body: GenerateBody): Array<{ provider: Provide
     const main = provider === 'anthropic' ? deps.ai.model : deps.settings.model(provider);
     const model = typeof item === 'string' ? main : item.model;
     const allowed = provider === 'anthropic' ? [deps.settings.compareModel('anthropic', main)] : [main, deps.settings.compareModel(provider, main)];
-    if (!allowed.includes(model) || !deps.settings.artEnabled(provider, model) || out.some((o) => o.provider === provider && o.model === model)) continue;
+    if (!allowed.includes(model) || out.some((o) => o.provider === provider && o.model === model)) continue;
     out.push({ provider, model });
   }
   return out;

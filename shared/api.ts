@@ -60,11 +60,8 @@ export interface ModelVotesDto {
   generated: number;
   up: number;
   down: number;
-  /**
-   * always: Claude's main model, which writes every banner's title and first design;
-   * on / off: an option users can (or no longer can) pick; removed: no longer set up, kept for its history.
-   */
-  state: 'always' | 'on' | 'off' | 'removed';
+  /** No longer set up in the AI settings; kept for its history. */
+  removed: boolean;
 }
 
 export interface VariantDto extends VariantMetaDto {
@@ -169,6 +166,8 @@ export interface AppInfoDto {
   model: string;
   /** Providers that can draw an illustration. */
   artProviders: ArtProviderDto[];
+  /** Whether an administrator left "Chat with AI" on. */
+  chatEnabled: boolean;
 }
 
 export interface UsageDto {
@@ -220,6 +219,8 @@ export interface AiSettingsDto {
   /** Banners generated in auto mode. */
   bannersMonth: number;
   bannersTotal: number;
+  /** "Chat with AI" in the editor; off hides it from every user. */
+  chatEnabled: boolean;
 }
 
 export interface ApiErrorBody {

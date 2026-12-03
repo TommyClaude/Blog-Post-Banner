@@ -2370,6 +2370,27 @@ textarea.brief {
   color: var(--accent);
 }
 
+/* Admin: a feature switched on or off for everyone */
+.feature-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 16px 0 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.feature-row strong {
+  font-weight: 600;
+}
+.feature-row p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* Admin: votes per AI model */
 .votes-card {
   display: grid;

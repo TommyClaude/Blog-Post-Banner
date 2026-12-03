@@ -561,7 +561,7 @@ describe('upgrading an existing installation', () => {
 describe('votes on AI designs', () => {
   const votes = async () => (await admin.json<{ models: ModelVotesDto[] }>('GET', '/api/admin/ai/votes')).data.models;
 
-  it('records votes per model, keeps them when a variant goes, and switches models off', async () => {
+  it('records votes per model and keeps them when a variant goes', async () => {
     const banner = await newBanner();
     mock.reply({ blocks: [answer()] });
     await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['openai'] });
@@ -573,8 +573,8 @@ describe('votes on AI designs', () => {
 
     const before = await votes();
     const row = (list: ModelVotesDto[], id: string) => list.find((m) => m.provider === id && m.model === (id === 'openai' ? openai.model : claude.model))!;
-    expect(row(before, 'anthropic').state).toBe('always');
-    expect(row(before, 'openai').state).toBe('on');
+    expect(row(before, 'anthropic').removed).toBe(false);
+    expect(row(before, 'openai').removed).toBe(false);
 
     expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${openai.id}/vote`, { vote: 1 })).status).toBe(200);
     expect((await admin.json('PUT', `/api/banners/${banner.id}/variants/${claude.id}/vote`, { vote: -1 })).status).toBe(200);
@@ -592,19 +592,21 @@ describe('votes on AI designs', () => {
     // Taking a vote back.
     await admin.json('PUT', `/api/banners/${banner.id}/variants/${claude.id}/vote`, { vote: 0 });
     expect(row(await votes(), 'anthropic').down).toBe(row(before, 'anthropic').down);
+  });
+});
 
-    // Claude's main model cannot be switched off; an image model can, and then is neither offered nor drawn with.
-    expect((await admin.json('PUT', '/api/admin/ai/votes', { provider: 'anthropic', model: claude.model, enabled: false })).status).toBe(400);
-    const off = await admin.json<{ models: ModelVotesDto[] }>('PUT', '/api/admin/ai/votes', { provider: 'openai', model: openai.model, enabled: false });
-    expect(row(off.data.models, 'openai').state).toBe('off');
-    const info = (await admin.json<AppInfoDto>('GET', '/api/info')).data;
-    expect(info.artProviders.some((p) => p.id === 'openai' && p.model === openai.model)).toBe(false);
-    images.requests.length = 0;
-    mock.reply({ blocks: [answer()] });
-    await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { pictures: ['openai'] });
-    expect(images.requests).toHaveLength(0);
-
-    await admin.json('PUT', '/api/admin/ai/votes', { provider: 'openai', model: openai.model, enabled: true });
-    expect(row(await votes(), 'openai').state).toBe('on');
+describe('switching Chat with AI off', () => {
+  it('hides chat from the app and refuses chat requests until it is on again', async () => {
+    expect((await admin.json<AppInfoDto>('GET', '/api/info')).data.chatEnabled).toBe(true);
+    const off = await admin.json<AiSettingsDto>('PUT', '/api/admin/ai/features', { chat: false });
+    expect(off.data.chatEnabled).toBe(false);
+    expect((await admin.json<AppInfoDto>('GET', '/api/info')).data.chatEnabled).toBe(false);
+    const banner = await newBanner();
+    const refused = await admin.events(`/api/banners/${banner.id}/chat`, { text: 'Đổi màu nền sang xanh' });
+    expect(refused.status).toBe(403);
+    expect(refused.error.error.code).toBe('chat_disabled');
+    expect((await admin.json('PUT', '/api/admin/ai/features', { chat: 'no' })).status).toBe(400);
+    await admin.json('PUT', '/api/admin/ai/features', { chat: true });
+    expect((await admin.json<AppInfoDto>('GET', '/api/info')).data.chatEnabled).toBe(true);
   });
 });

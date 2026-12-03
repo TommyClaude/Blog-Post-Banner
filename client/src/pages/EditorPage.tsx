@@ -94,7 +94,8 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const [chat, setChat] = useState<ChatMessageDto[]>(loaded.banner.chat);
   const [name, setName] = useState(loaded.banner.name);
   const [saveState, setSaveState] = useState<SaveState>('saved');
-  const [leftTab, setLeftTab] = useState<'auto' | 'chat'>(loaded.banner.chat.length > 0 ? 'chat' : 'auto');
+  const chatEnabled = loaded.info.chatEnabled;
+  const [leftTab, setLeftTab] = useState<'auto' | 'chat'>(chatEnabled && loaded.banner.chat.length > 0 ? 'chat' : 'auto');
   const [rightTab, setRightTab] = useState<'props' | 'layers'>('props');
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -502,14 +503,16 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
 
       <div className="editor-body">
         <aside className="side side-left">
-          <div className="tabs">
-            <button type="button" className={cx(leftTab === 'auto' && 'is-active')} onClick={() => setLeftTab('auto')}>
-              <WandSparkles size={15} /> {t('Tự động')}
-            </button>
-            <button type="button" className={cx(leftTab === 'chat' && 'is-active')} onClick={() => setLeftTab('chat')}>
-              <MessageSquare size={15} /> {t('Chat với AI')}
-            </button>
-          </div>
+          {chatEnabled && (
+            <div className="tabs">
+              <button type="button" className={cx(leftTab === 'auto' && 'is-active')} onClick={() => setLeftTab('auto')}>
+                <WandSparkles size={15} /> {t('Tự động')}
+              </button>
+              <button type="button" className={cx(leftTab === 'chat' && 'is-active')} onClick={() => setLeftTab('chat')}>
+                <MessageSquare size={15} /> {t('Chat với AI')}
+              </button>
+            </div>
+          )}
           <div className={cx('side-scroll', leftTab !== 'auto' && 'is-hidden')}>
             <AutoPanel
               sourceUrl={banner.sourceUrl}
@@ -525,26 +528,28 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
               notices={autoNotices}
               onGenerate={(request) => void generate(request)}
               onCancel={cancelAi}
-              onOpenChat={() => setLeftTab('chat')}
+              onOpenChat={chatEnabled ? () => setLeftTab('chat') : undefined}
             />
           </div>
-          <div className={cx('side-fill', leftTab !== 'chat' && 'is-hidden')}>
-            <ChatPanel
-              messages={chat}
-              pending={pendingChat}
-              error={chatError}
-              attachments={attachments}
-              uploading={uploading}
-              onAttach={(files) => void attach(files)}
-              onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
-              aiConfigured={aiConfigured}
-              draft={chatDraft}
-              onDraft={setChatDraft}
-              onSend={(text) => void sendChat(text)}
-              onCancel={cancelAi}
-              onClear={() => void clearChat()}
-            />
-          </div>
+          {chatEnabled && (
+            <div className={cx('side-fill', leftTab !== 'chat' && 'is-hidden')}>
+              <ChatPanel
+                messages={chat}
+                pending={pendingChat}
+                error={chatError}
+                attachments={attachments}
+                uploading={uploading}
+                onAttach={(files) => void attach(files)}
+                onRemoveAttachment={(id) => setAttachments((list) => list.filter((a) => a.id !== id))}
+                aiConfigured={aiConfigured}
+                draft={chatDraft}
+                onDraft={setChatDraft}
+                onSend={(text) => void sendChat(text)}
+                onCancel={cancelAi}
+                onClear={() => void clearChat()}
+              />
+            </div>
+          )}
         </aside>
 
         <main className="editor-main">

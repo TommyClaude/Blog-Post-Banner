@@ -297,14 +297,41 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   );
 }
 
+/** "Chat with AI" on or off for every user. */
+function ChatSwitch({ on, onChange }: { on: boolean; onChange(settings: AiSettingsDto): void }) {
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      onChange(await api.put<AiSettingsDto>('/api/admin/ai/features', { chat: !on }));
+      toast(on ? t('Đã tắt Chat với AI.') : t('Đã bật Chat với AI.'));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="feature-row">
+      <div>
+        <strong>{t('Chat với AI')}</strong>
+        <p>{t('Khi tắt, trình chỉnh sửa chỉ còn phần tạo banner tự động: ẩn tab Chat với AI và nút chuyển sang chat.')}</p>
+      </div>
+      <label className="switch">
+        <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={() => void toggle()} />
+        <span className="switch-track" aria-hidden="true" />
+        <span>{on ? t('Bật') : t('Tắt')}</span>
+      </label>
+    </div>
+  );
+}
+
 /** Votes under this many say little yet; the rate is shown faded. */
 const FEW_VOTES = 5;
 
 function ModelVotes({ refreshKey }: { refreshKey: string }) {
   const [models, setModels] = useState<ModelVotesDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
   // Loaded again when a provider's models change, so a new comparison model shows up.
   useEffect(() => {
     api
@@ -313,25 +340,11 @@ function ModelVotes({ refreshKey }: { refreshKey: string }) {
       .catch((err) => setError(errorMessage(err)));
   }, [refreshKey]);
 
-  const toggle = async (m: ModelVotesDto) => {
-    const k = `${m.provider}:${m.model}`;
-    setBusy(k);
-    try {
-      const res = await api.put<{ models: ModelVotesDto[] }>('/api/admin/ai/votes', { provider: m.provider, model: m.model, enabled: m.state === 'off' });
-      setModels(res.models);
-      toast(m.state === 'off' ? t('Đã bật {model}.', { model: modelName(m.model) }) : t('Đã tắt {model}.', { model: modelName(m.model) }));
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(null);
-    }
-  };
-
   return (
     <section className="votes-card">
       <div className="votes-head">
         <h2>{t('Bình chọn mẫu')}</h2>
-        <p>{t('Người dùng bấm 👍 / 👎 trên các mẫu AI thiết kế. Tắt model ít được thích; model tắt không còn hiện trong mục "Tạo thêm mẫu với hình của".')}</p>
+        <p>{t('Người dùng bấm 👍 / 👎 trên các mẫu AI thiết kế. Dựa vào đó để chọn model trong cài đặt của từng AI ở trên.')}</p>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!models && !error && <Spinner />}
@@ -349,19 +362,22 @@ function ModelVotes({ refreshKey }: { refreshKey: string }) {
                   <ThumbsDown size={13} aria-label={t('Không thích')} />
                 </th>
                 <th>{t('Tỉ lệ thích')}</th>
-                <th>{t('Trạng thái')}</th>
               </tr>
             </thead>
             <tbody>
               {models.map((m) => {
                 const votes = m.up + m.down;
                 const rate = votes ? m.up / votes : null;
-                const k = `${m.provider}:${m.model}`;
                 return (
-                  <tr key={k} className={cx(m.state === 'off' && 'is-off', m.state === 'removed' && 'is-removed')}>
+                  <tr key={`${m.provider}:${m.model}`} className={cx(m.removed && 'is-removed')}>
                     <td>
                       <strong>
                         {MAKERS[m.provider]} {modelName(m.model)}
+                        {m.removed && (
+                          <span className="tag" title={t('Model này không còn được cài đặt; số liệu được giữ để so sánh.')}>
+                            {t('Đã gỡ')}
+                          </span>
+                        )}
                       </strong>
                       <small className="votes-model">{m.model}</small>
                     </td>
@@ -378,23 +394,6 @@ function ModelVotes({ refreshKey }: { refreshKey: string }) {
                           </span>
                           {Math.round(rate * 100)}%
                         </span>
-                      )}
-                    </td>
-                    <td>
-                      {m.state === 'always' ? (
-                        <span className="tag" title={t('Model chính của Claude viết tiêu đề và thiết kế mẫu đầu tiên; đổi nó trong thẻ Claude ở trên.')}>
-                          {t('Luôn dùng')}
-                        </span>
-                      ) : m.state === 'removed' ? (
-                        <span className="tag" title={t('Model này không còn được cài đặt; số liệu được giữ để so sánh.')}>
-                          {t('Đã gỡ')}
-                        </span>
-                      ) : (
-                        <label className="switch">
-                          <input type="checkbox" role="switch" checked={m.state === 'on'} disabled={busy === k} onChange={() => void toggle(m)} />
-                          <span className="switch-track" aria-hidden="true" />
-                          <span>{m.state === 'on' ? t('Bật') : t('Tắt')}</span>
-                        </label>
                       )}
                     </td>
                   </tr>
@@ -457,6 +456,7 @@ export function AdminAiPage() {
               <span>{t('Chi phí ước tính từ trước đến nay')}</span>
             </div>
           </div>
+          <ChatSwitch on={settings.chatEnabled} onChange={setSettings} />
           <p className="muted">{t('Chi phí là số ước tính từ số token của từng lần gọi. “Còn lại” tính theo hạn mức tháng, không phải số dư thật.')}</p>
           <div className="provider-tabs" role="tablist" aria-label={t('Nhà cung cấp AI')}>
             {settings.providers.map((provider) => (
