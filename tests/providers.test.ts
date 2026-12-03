@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type VariantDto } from '../shared/api';
 import { contrastRatio, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
-import { cleanImage } from '../server/src/ai/images';
+import { briefForPictures, cleanImage, imagePrompt } from '../server/src/ai/images';
 import { MIGRATIONS, openDb } from '../server/src/db';
 import { backfillCosts, upgradeBuiltInStyles } from '../server/src/seed';
 import { YAY_SAMPLE_LAYOUT } from '../server/src/seed/yaycommerce';
@@ -358,6 +358,16 @@ describe('cleaning a returned picture', () => {
     const clean = await cleanImage(samplePicture(null, 400));
     expect(clean.removedBackground).toBe(false);
     expect(clean.width).toBeLessThanOrEqual(223);
+  });
+
+  it('tells image models to keep the picture simple and to draw no logo', () => {
+    const prompt = imagePrompt({ title: 'How to Migrate from Shopify to WooCommerce', excerpt: '', brief: getStyle(app.deps.db, 1).config.brief, background: '#7f54b3' });
+    expect(prompt).toContain('Keep it simple');
+    expect(prompt).toContain('never draw the WooCommerce logo');
+    // The style's paragraph about placing the Woo logo is not passed on: image models would draw the logo themselves.
+    expect(prompt).not.toMatch(/Logo Woo:|logo YayCommerce/);
+    expect(prompt).toContain('Hình minh họa: vector phẳng');
+    expect(briefForPictures('A\n\nLogo Woo: put it here.\n\nB')).toBe('A\n\nB');
   });
 
   it('scales a large picture down and rejects an empty one', async () => {

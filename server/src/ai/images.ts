@@ -236,16 +236,30 @@ export async function cleanImage(data: Buffer): Promise<CleanImage> {
 }
 
 /** The request sent to an image model. */
+/**
+ * The style definition without what it says about logos. Image models draw any logo they are told about,
+ * in whatever version they remember (the old WooCommerce speech bubble, for one); the tool adds the real marks itself.
+ */
+export function briefForPictures(brief: string): string {
+  return brief
+    .split(/\n\s*\n/)
+    .filter((paragraph) => !/logo|woo|shopify|brand mark|thương hiệu/i.test(paragraph))
+    .join('\n\n')
+    .trim();
+}
+
 export function imagePrompt(input: { title: string; excerpt: string; brief: string; background: string; note?: string }): string {
+  const brief = briefForPictures(input.brief);
   const parts = [
     'Create one illustration for the header banner of a blog post. It will be cut out and placed on the right half of the banner, next to the title.',
     `Blog post: "${input.title}".${input.excerpt ? ` ${input.excerpt}` : ''}`,
     input.note ? `What the designer asks for: ${input.note}` : '',
-    input.brief ? `House style of the blog (follow what it says about illustrations; ignore what it says about layout, title, logo and badge):\n${input.brief}` : '',
-    'Look: modern flat vector illustration in the manner of SaaS and e-commerce websites. One main subject (for example a white rounded interface card, a storefront, a screen or a dashboard) with two to four small related details floating around it and slightly overlapping it. Large surfaces white or very light, soft pale shadows, a few saturated accent colours. Clean shapes, no outlines, no photo-realism, no people\'s faces.',
-    'Composition: a single compact group centred in a square frame, filling about 80% of it, with empty margin on all sides. Nothing may touch the edge of the frame.',
+    brief ? `House style of the blog (follow what it says about illustrations; ignore what it says about layout, title and badge):\n${brief}` : '',
+    'Keep it simple and calm. Exactly one main subject: a large white rounded card, browser window or storefront, drawn with only a few elements inside it (rounded grey bars for text, two to four simple flat icons or product shapes). Around it at most three small details (for example an arrow, a parcel, a check mark), nothing else. No crowds of small objects, no floating gears, documents, sparkles or confetti scattered around, no second scene. Generous empty space around and inside the subject.',
+    'Look: modern flat vector illustration in the manner of SaaS and e-commerce websites. Large surfaces white or very light, soft pale shadows, two or three saturated accent colours. Clean geometric shapes, no outlines, no gradients, no 3D rendering, no photo-realism, no people.',
+    'Composition: a single compact group centred in a square frame, filling about 75% of it, with empty margin on all sides. Nothing may touch the edge of the frame.',
     `Background: one perfectly flat, uniform colour ${input.background} covering the whole frame, with no gradient, texture, vignette, floor, frame or shadow on it. (If you can output transparency, make the background transparent instead.) The illustration must read clearly on ${input.background}; do not fill large shapes with that colour.`,
-    'Do not include any text, letters, numbers, logos, brand marks or watermarks.',
+    'No logos of any kind: never draw the WooCommerce logo (neither the purple speech bubble with "Woo" nor any "woo" lettering), the Shopify bag, WordPress or any other brand mark, and no app icons that stand for a brand. The banner adds the official logos itself. Also no text, letters, numbers, prices or watermarks.',
   ];
   return parts.filter(Boolean).join('\n\n');
 }
