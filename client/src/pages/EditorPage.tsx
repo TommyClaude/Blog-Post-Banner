@@ -1,13 +1,12 @@
 // The banner editor: canvas in the middle, the AI modes on the left, properties
 // and layers on the right, the banner's variants along the bottom.
-import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Images, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, Trash2, Undo2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Copy, Download, Layers as LayersIcon, MessageSquare, Redo2, SlidersHorizontal, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { variantThumbUrl, type AppInfoDto, type ArticleDto, type ArtworkDto, type ArtworkEvent, type ProviderId, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
-import type { BannerDoc } from '../../../shared/schema';
+import { variantThumbUrl, type AppInfoDto, type ArticleDto, type BannerDetailDto, type BannerSummaryDto, type ChatEvent, type ChatMessageDto, type GenerateEvent, type StyleDto, type VariantDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { Button, confirmDialog, cx, ErrorNote, IconButton, Spinner, toast } from '../components/ui';
-import { ArtworkPanel, AutoPanel, ChatPanel, type ArtworkRequest, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
+import { AutoPanel, ChatPanel, type GenerateRequest, type PendingChat } from '../editor/AiPanels';
 import { Autosaver, type SaveState } from '../editor/autosave';
 import { Inspector } from '../editor/Inspector';
 import { InsertBar, Layers, useEditorShortcuts } from '../editor/Layers';
@@ -91,7 +90,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const [chat, setChat] = useState<ChatMessageDto[]>(loaded.banner.chat);
   const [name, setName] = useState(loaded.banner.name);
   const [saveState, setSaveState] = useState<SaveState>('saved');
-  const [leftTab, setLeftTab] = useState<'auto' | 'art' | 'chat'>(loaded.banner.chat.length > 0 ? 'chat' : 'auto');
+  const [leftTab, setLeftTab] = useState<'auto' | 'chat'>(loaded.banner.chat.length > 0 ? 'chat' : 'auto');
   const [rightTab, setRightTab] = useState<'props' | 'layers'>('props');
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -99,18 +98,12 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   // AI runs.
   const [autoRun, setAutoRun] = useState<{ status: string } | null>(null);
   const [autoError, setAutoError] = useState<string | null>(null);
+  const [autoNotices, setAutoNotices] = useState<string[]>([]);
   const [pendingChat, setPendingChat] = useState<PendingChat | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatDraft, setChatDraft] = useState('');
   const abortRef = useRef<AbortController | null>(null);
 
-  // Illustration candidates.
-  const [artworks, setArtworks] = useState<ArtworkDto[]>(loaded.banner.artworks);
-  const [artProgress, setArtProgress] = useState<Partial<Record<ProviderId, string>> | null>(null);
-  const [artFailures, setArtFailures] = useState<Array<{ provider: ProviderId; message: string }>>([]);
-  const [artError, setArtError] = useState<string | null>(null);
-  const [placing, setPlacing] = useState<number | null>(null);
-  const artAbortRef = useRef<AbortController | null>(null);
 
   const currentId = useRef(banner.currentVariantId);
   currentId.current = banner.currentVariantId;
@@ -142,7 +135,6 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
       // Leaving the editor: send whatever is still unsaved.
       void saver.flush();
       abortRef.current?.abort();
-      artAbortRef.current?.abort();
     };
   }, [store, saver]);
 
@@ -240,6 +232,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
   const generate = async (request: GenerateRequest) => {
     if (busy) return;
     setAutoError(null);
+    setAutoNotices([]);
     setAutoRun({ status: 'Đang gửi yêu cầu…' });
     store.getState().setBusy(true);
     const abort = new AbortController();
@@ -253,6 +246,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
           if (event.type === 'status') setAutoRun({ status: event.message });
           else if (event.type === 'article') setArticle(event.article);
           else if (event.type === 'error') setAutoError(event.message);
+          else if (event.type === 'notice') setAutoNotices((list) => (list.includes(event.message) ? list : [...list, event.message]));
           else if (event.type === 'variant') {
             setVariants((list) => [...list, event.variant]);
             setName(event.banner.name);
@@ -328,63 +322,6 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
 
   const cancelAi = () => abortRef.current?.abort();
 
-  const generateArt = async (request: ArtworkRequest) => {
-    if (artProgress) return;
-    setArtError(null);
-    setArtFailures([]);
-    setArtProgress(Object.fromEntries(request.providers.map((p) => [p, 'đang gửi yêu cầu…'])));
-    const abort = new AbortController();
-    artAbortRef.current = abort;
-    const step = (provider: ProviderId, status: string) => setArtProgress((p) => p && { ...p, [provider]: status });
-    try {
-      // The models draw for the banner as it is saved.
-      await saver.flush();
-      await api.stream<ArtworkEvent>(
-        `/api/banners/${bannerId}/artworks`,
-        request,
-        (event) => {
-          if (event.type === 'status') step(event.provider, event.message);
-          else if (event.type === 'artwork') {
-            setArtworks((list) => [event.artwork, ...list]);
-            step(event.artwork.provider, 'done');
-          } else if (event.type === 'failed') {
-            setArtFailures((list) => [...list, { provider: event.provider, message: event.message }]);
-            step(event.provider, 'failed');
-          } else if (event.type === 'error') setArtError(event.message);
-        },
-        abort.signal,
-      );
-    } catch (err) {
-      if (!abort.signal.aborted) setArtError(errorMessage(err));
-    } finally {
-      setArtProgress(null);
-    }
-  };
-
-  const placeArtwork = async (artwork: ArtworkDto) => {
-    if (busy || placing !== null) return;
-    setPlacing(artwork.id);
-    try {
-      const { doc } = await api.post<{ doc: BannerDoc }>(`/api/banners/${bannerId}/artworks/${artwork.id}/place`, { doc: store.getState().doc });
-      // An ordinary edit: it can be undone and is saved like any other change.
-      store.getState().change(() => doc);
-      toast(`Đã chèn hình của ${artwork.providerLabel}. Bấm Ctrl+Z nếu muốn quay lại hình cũ.`);
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setPlacing(null);
-    }
-  };
-
-  const deleteArtwork = async (artwork: ArtworkDto) => {
-    try {
-      await api.delete(`/api/banners/${bannerId}/artworks/${artwork.id}`);
-      setArtworks((list) => list.filter((a) => a.id !== artwork.id));
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    }
-  };
-
   const clearChat = async () => {
     const ok = await confirmDialog({ title: 'Xóa hội thoại?', message: 'Toàn bộ tin nhắn với AI của banner này sẽ bị xóa. Banner không thay đổi.', confirmLabel: 'Xóa hội thoại', danger: true });
     if (!ok) return;
@@ -402,7 +339,6 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
     const art = s.doc.elements.find((e) => e.type === 'svg' && e.role === 'illustration');
     return art?.type === 'svg' ? (art.concept ?? null) : null;
   });
-  const background = useEditor((s) => s.doc.background);
   const busyLabel = autoRun?.status ?? pendingChat?.status ?? null;
 
   return (
@@ -462,9 +398,6 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
             <button type="button" className={cx(leftTab === 'auto' && 'is-active')} onClick={() => setLeftTab('auto')}>
               <WandSparkles size={15} /> Tự động
             </button>
-            <button type="button" className={cx(leftTab === 'art' && 'is-active')} onClick={() => setLeftTab('art')}>
-              <Images size={15} /> Hình AI
-            </button>
             <button type="button" className={cx(leftTab === 'chat' && 'is-active')} onClick={() => setLeftTab('chat')}>
               <MessageSquare size={15} /> Chat với AI
             </button>
@@ -476,27 +409,14 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
               concept={concept}
               hasGenerated={variants.some((v) => v.origin === 'auto')}
               aiConfigured={aiConfigured}
+              providers={loaded.info.artProviders}
               running={autoRun !== null}
               status={autoRun?.status ?? ''}
               error={autoError}
+              notices={autoNotices}
               onGenerate={(request) => void generate(request)}
               onCancel={cancelAi}
               onOpenChat={() => setLeftTab('chat')}
-            />
-          </div>
-          <div className={cx('side-scroll', leftTab !== 'art' && 'is-hidden')}>
-            <ArtworkPanel
-              providers={loaded.info.artProviders}
-              artworks={artworks}
-              background={background}
-              progress={artProgress}
-              failures={artFailures}
-              error={artError}
-              placing={placing}
-              onGenerate={(request) => void generateArt(request)}
-              onCancel={() => artAbortRef.current?.abort()}
-              onPlace={(artwork) => void placeArtwork(artwork)}
-              onDelete={(artwork) => void deleteArtwork(artwork)}
             />
           </div>
           <div className={cx('side-fill', leftTab !== 'chat' && 'is-hidden')}>

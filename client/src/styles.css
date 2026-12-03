@@ -2001,19 +2001,9 @@ textarea.brief {
 .provider-foot a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
 @media (max-width: 720px) { .provider-form { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---- Illustration candidates and content colours (editor) ---- */
+/* ---- Content colours and picture options (editor) ---- */
 .check small { display: block; color: var(--muted); font-size: 12px; }
 .check.is-off { opacity: 0.6; }
-.run-list { display: grid; gap: 8px; justify-items: start; }
-.run-dot { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--muted); }
-.art-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.art-tile { display: grid; gap: 4px; min-width: 0; }
-.art-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow: hidden; }
-.art-thumb:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
-.art-thumb img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
-.art-thumb .spinner { position: absolute; color: #fff; }
-.art-meta { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; color: var(--muted-strong); }
-.art-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .content-colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .content-color { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); font: inherit; font-size: 12.5px; cursor: pointer; }
 .content-color > span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.1); }

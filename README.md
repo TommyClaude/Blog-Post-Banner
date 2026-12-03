@@ -8,7 +8,7 @@ Công cụ thiết kế banner cho bài blog. Mỗi banner thuộc về một **
 - **Canvas**: chọn, kéo, đổi kích thước phần tử; sửa chữ ngay trên banner (nhấp đúp); đổi font, cỡ chữ, màu; đổi cả bảng màu bằng một cú nhấp; thêm chữ, hình khối, ảnh, logo; đổi màu từng mảng trong hình minh họa AI vẽ; hoàn tác và làm lại; xuất PNG, PNG nét gấp đôi hoặc JPG.
 - **Chế độ tự động**: dán link bài viết (hoặc dán nội dung nếu trang không đọc được). AI đọc bài, viết tiêu đề, chọn category và vẽ hình minh họa đúng style. Chưa ưng thì bấm **Tạo mẫu khác**; các mẫu cũ vẫn nằm ở dải "Các mẫu" bên dưới.
 - **Màu nền theo nội dung**: ở chế độ tự động, AI nhận ra màu thương hiệu của chủ đề bài viết (ví dụ tím WooCommerce và xanh lá Shopify cho bài "Migrate from Shopify to WooCommerce") rồi lấy làm màu nền; các màu còn lại hiện ở cột "Thuộc tính" để đổi bằng một cú nhấp.
-- **Hình minh họa từ nhiều model**: ở tab "Hình AI", cho Claude, ChatGPT (OpenAI) và Gemini cùng vẽ, xem các hình cạnh nhau rồi bấm vào hình ưng nhất để chèn vào banner.
+- **Mẫu từ nhiều model**: ngoài mẫu Claude vẽ, mỗi lần tạo có thể thêm một mẫu với hình của ChatGPT (OpenAI) và một mẫu với hình của Gemini; mỗi mẫu có màu nền riêng hợp với nội dung, và bạn chọn mẫu ưng nhất ở dải "Các mẫu".
 - **Chế độ chat**: trao đổi với AI về chính mẫu đang mở, kể cả mẫu vừa tạo ở chế độ tự động. AI sửa trực tiếp trên banner (đổi chữ, màu, vị trí, vẽ lại hình minh họa, thêm hoặc xóa phần tử); mỗi lượt chat hoàn tác được bằng một lần Ctrl+Z.
 - **Quản trị**: tạo, sửa, khóa, xóa người dùng; xem mỗi người đã tạo bao nhiêu banner, bao nhiêu ảnh, dùng AI bao nhiêu lượt, và xem từng ảnh của họ; tạo và chỉnh sửa style; nhập khóa API của các nhà cung cấp AI và xem chi phí đã dùng.
 
@@ -100,9 +100,9 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 
 **Chỉnh trên canvas.** Nhấp một phần tử để chỉnh ở cột "Thuộc tính"; nhấp đúp vào chữ để sửa trực tiếp. Khi kéo, khung căn lề (padding của style) hiện ra và phần tử bắt dính vào các cạnh; giữ Alt để tắt bắt dính. Phím tắt: Ctrl+Z hoàn tác, Ctrl+Shift+Z làm lại, Ctrl+D nhân bản, Delete xóa, phím mũi tên dịch 1px (giữ Shift: 10px). Mọi thay đổi được lưu tự động.
 
-**Chế độ tự động.** Ở tab "Tự động", dán link bài viết rồi bấm **Tạo banner**. Mỗi lần bấm **Tạo mẫu khác** sinh thêm một mẫu với ý tưởng và màu khác; có thể chọn giữ tiêu đề hoặc giữ màu nền hiện tại.
+**Chế độ tự động.** Ở tab "Tự động", dán link bài viết rồi bấm **Tạo banner**. Mỗi lần bấm **Tạo mẫu khác** sinh thêm một mẫu với ý tưởng và màu khác; có thể chọn giữ tiêu đề hiện tại. Màu nền luôn do AI chọn theo nội dung bài viết; đổi lại bằng bảng màu ở cột "Thuộc tính" nếu muốn.
 
-**Hình minh họa từ nhiều model.** Ở tab "Hình AI", chọn các model muốn dùng, ghi thêm yêu cầu nếu cần rồi bấm **Tạo hình minh họa**. Mỗi model trả về một hình: Claude vẽ hình vector (đổi màu được từng mảng), ChatGPT và Gemini trả về ảnh đã được tách nền. Bấm vào một hình để chèn vào banner; Ctrl+Z để quay lại hình cũ. Ảnh được tách nền theo màu nền banner lúc tạo, nên hãy chọn màu nền trước khi tạo ảnh.
+**Mẫu từ nhiều model.** Khi quản trị viên đã nhập khóa của OpenAI hoặc Gemini, tab "Tự động" có thêm các ô chọn "Tạo thêm mẫu với hình của…". Claude luôn tạo một mẫu với hình vector (đổi màu được từng mảng). Mỗi model được chọn tạo thêm một mẫu: cùng tiêu đề và category, hình do model đó vẽ (đã tách nền) và một màu nền khác lấy từ các màu hợp nội dung. Mọi mẫu nằm ở dải "Các mẫu" bên dưới banner; bấm vào mẫu để chọn.
 
 **Chế độ chat.** Ở tab "Chat với AI", mô tả điều muốn sửa, ví dụ "đổi nền sang tím, tiêu đề ngắn lại còn hai dòng" hoặc "vẽ lại hình minh họa theo hướng giỏ hàng và mã giảm giá". AI sửa trên mẫu đang mở.
 

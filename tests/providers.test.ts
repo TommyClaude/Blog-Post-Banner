@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AiSettingsDto, AppInfoDto, ArtworkEvent, BannerDetailDto, GenerateEvent } from '../shared/api';
+import type { AiSettingsDto, AppInfoDto, BannerDetailDto, GenerateEvent } from '../shared/api';
 import { contrastRatio, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { cleanImage } from '../server/src/ai/images';
@@ -94,7 +94,6 @@ describe('AI settings', () => {
     expect(provider(s, 'anthropic')).toMatchObject({ model: 'claude-opus-5-5', priceIn: 4, priceOut: 20 });
     const banner = await newBanner();
     expect((await admin.json('POST', `/api/banners/${banner.id}/generate`, { text: ARTICLE })).status).toBe(503);
-    expect((await admin.json('POST', `/api/banners/${banner.id}/artworks`, { providers: ['openai'] })).status).toBe(503);
   });
 
   it('is for administrators only', async () => {
@@ -205,110 +204,101 @@ describe('background from the content', () => {
   });
 });
 
-describe('illustration candidates', () => {
-  let banner: BannerDetailDto;
-  let doc: BannerDoc;
+describe('variants with pictures from image models', () => {
+  const variants = (events: GenerateEvent[]) => events.filter((e) => e.type === 'variant').map((e) => (e.type === 'variant' ? e.variant : null)!);
 
-  it('asks every chosen provider and keeps what each one drew', async () => {
-    banner = await newBanner();
+  it('adds one variant per chosen image model, each on its own fitting background', async () => {
+    const banner = await newBanner();
     mock.reply({ blocks: [answer()] });
-    doc = variantOf((await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE })).events).variant.doc;
-    mock.requests.length = 0;
-
-    mock.reply({ blocks: [answer({ concept: 'Hộp hàng bay giữa hai cửa hàng' })] });
-    const { status, events } = await admin.events<ArtworkEvent>(`/api/banners/${banner.id}/artworks`, { providers: ['anthropic', 'openai', 'gemini'], note: 'hộp hàng và mũi tên' });
+    const { status, events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['openai', 'gemini'] });
     expect(status).toBe(200);
     expect(events.at(-1)).toEqual({ type: 'done' });
-    const made = events.filter((e) => e.type === 'artwork').map((e) => (e.type === 'artwork' ? e.artwork : null)!);
-    expect(made.map((a) => `${a.provider}:${a.kind}`).sort()).toEqual(['anthropic:svg', 'gemini:image', 'openai:image']);
+    expect(events.filter((e) => e.type === 'notice')).toEqual([]);
+    const made = variants(events);
+    expect(made).toHaveLength(3);
 
-    // Claude draws for the banner as it is: same wording, same background.
-    const claude = mock.requests[0].body.messages[0].content.at(-1).text as string;
-    expect(claude).toContain('<fixed_text>');
-    expect(claude).toContain(`background (fixed by the user; return it as "background"): ${doc.background}`);
-    expect(claude).toContain('hộp hàng và mũi tên');
+    // The first is Claude's: vector artwork on the first colour of the subject.
+    const [claude, ...pictures] = made;
+    expect(claude.doc.background).toBe('#7f54b3');
+    expect(claude.doc.elements.find((e) => e.role === 'illustration')?.type).toBe('svg');
 
+    // The others share its wording and take the next fitting colours: the Shopify green, then a palette of the style.
+    const green = readableBackground('#96bf48', '#ffffff');
+    const palettes = getStyle(app.deps.db, 1).config.palettes.map((p) => p.background);
+    const backgrounds = pictures.map((v) => v.doc.background).sort();
+    expect(backgrounds).toContain(green);
+    expect(new Set([claude.doc.background, ...backgrounds]).size).toBe(3);
+    expect(palettes).toContain(backgrounds.find((b) => b !== green));
+    const zone = getStyle(app.deps.db, 1).config.illustration;
+    for (const v of pictures) {
+      expect(v.origin).toBe('auto');
+      expect(v.doc.elements.find((e) => e.role === 'title')).toMatchObject({ text: 'How to Migrate\nfrom Shopify to\nWooCommerce' });
+      expect(v.doc.elements.find((e) => e.role === 'badge')).toMatchObject({ text: 'TUTORIALS', color: v.doc.background });
+      expect(v.doc.elements.map((e) => e.role)).toEqual(claude.doc.elements.map((e) => e.role));
+      const el = v.doc.elements.find((e) => e.role === 'illustration')!;
+      if (el.type !== 'image') throw new Error('not a picture');
+      // Fitted like drawn artwork: on the area's right edge, centred vertically, inside the area.
+      expect(el.x + el.w).toBeCloseTo(zone.x + zone.w, 1);
+      expect(el.y + el.h / 2).toBeCloseTo(zone.y + zone.h / 2, 1);
+      expect(el.h).toBeLessThanOrEqual(zone.h + 0.01);
+      // The picture arrives cut out: transparent corners and no empty margin.
+      const px = await pixels(Buffer.from(await (await admin.request('GET', el.src)).arrayBuffer()));
+      expect(px.data[3]).toBe(0);
+      expect(px.width).toBeLessThan(160);
+    }
+    expect(pictures.map((v) => v.concept).sort()).toEqual(['Hình do ChatGPT (OpenAI) vẽ', 'Hình do Gemini (Google) vẽ']);
+    const saved = await reload(banner.id);
+    expect(saved.variants).toHaveLength(4);
+
+    // Each image model was asked once, for the background of its own variant.
     const openai = images.requests.find((r) => r.path === '/openai/images/generations')!;
     expect(openai.headers.authorization).toBe('Bearer sk-openai-key-11aa');
     expect(openai.body).toMatchObject({ model: 'gpt-image-2.6-flare', n: 1, size: '1024x1024', background: 'transparent', output_format: 'png' });
     expect(openai.body.prompt).toContain('How to Migrate from Shopify to WooCommerce');
-    expect(openai.body.prompt).toContain('hộp hàng và mũi tên');
     const gemini = images.requests.find((r) => r.path === '/gemini/interactions')!;
     expect(gemini.headers['x-goog-api-key']).toBe('AIza-gemini-key-22bb');
     expect(gemini.body).toMatchObject({ model: 'gemini-nano-banana-2.1', response_format: { type: 'image', aspect_ratio: '1:1' }, store: false });
-    expect(gemini.body.input[0].text).toContain(doc.background);
-
-    // Both pictures arrive cut out: transparent corners and no empty margin (the sample is a 128 px wide card with a dot).
-    for (const a of made.filter((x) => x.kind === 'image')) {
-      const file = await admin.request('GET', a.previewUrl);
-      const px = await pixels(Buffer.from(await file.arrayBuffer()));
-      expect(px.data[3], a.provider).toBe(0);
-      expect(px.width, a.provider).toBeLessThan(160);
-      expect(px.width, a.provider).toBeGreaterThan(120);
-    }
-    expect((await reload(banner.id)).artworks.map((a) => a.id).sort()).toEqual(made.map((a) => a.id).sort());
+    const geminiVariant = pictures.find((v) => v.concept?.includes('Gemini'))!;
+    expect(gemini.body.input[0].text).toContain(geminiVariant.doc.background);
 
     const s = await settings();
     expect(provider(s, 'openai').total).toMatchObject({ requests: 1, images: 1, inputTokens: 120, outputTokens: 1056 });
     expect(provider(s, 'openai').total.costUsd).toBeCloseTo((120 * 5 + 1056 * 30) / 1e6, 9);
     expect(provider(s, 'gemini').total.costUsd).toBeCloseTo((90 * 1.5 + 1120 * 30) / 1e6, 9);
     expect(provider(s, 'gemini').unitCostUsd).toBeCloseTo((90 * 1.5 + 1120 * 30) / 1e6, 9);
-    // Drawing candidates is not counted as generating a banner.
-    expect(app.deps.db.all<{ kind: string }>(`SELECT kind FROM generations WHERE banner_id = ? AND kind = 'art'`, banner.id)).toHaveLength(3);
   });
 
-  it('places the chosen candidate on the banner without saving it', async () => {
-    const { artworks } = await reload(banner.id);
-    const zone = getStyle(app.deps.db, 1).config.illustration;
-
-    const picture = artworks.find((a) => a.provider === 'gemini')!;
-    const placed = (await admin.json<{ doc: BannerDoc }>('POST', `/api/banners/${banner.id}/artworks/${picture.id}/place`, { doc })).data.doc;
-    const el = placed.elements.find((e) => e.role === 'illustration')!;
-    expect(el).toMatchObject({ type: 'image', id: doc.elements.find((e) => e.role === 'illustration')!.id, src: picture.previewUrl });
-    if (el.type !== 'image') throw new Error('not an image');
-    // Fitted like drawn artwork: on the area's right edge, centred vertically, inside the area.
-    expect(el.x + el.w).toBeCloseTo(zone.x + zone.w, 1);
-    expect(el.y + el.h / 2).toBeCloseTo(zone.y + zone.h / 2, 1);
-    expect(el.h).toBeLessThanOrEqual(zone.h + 0.01);
-    expect(placed.elements.map((e) => e.role)).toEqual(doc.elements.map((e) => e.role));
-    expect((await reload(banner.id)).variants.at(-1)!.doc).toEqual(doc);
-
-    const vector = artworks.find((a) => a.provider === 'anthropic')!;
-    const drawn = (await admin.json<{ doc: BannerDoc }>('POST', `/api/banners/${banner.id}/artworks/${vector.id}/place`, { doc: placed })).data.doc;
-    expect(drawn.elements.find((e) => e.role === 'illustration')).toMatchObject({ type: 'svg', concept: 'Hộp hàng bay giữa hai cửa hàng' });
-    expect(drawn.elements.some((e) => e.role === 'mark')).toBe(true);
-
-    expect((await admin.json('DELETE', `/api/banners/${banner.id}/artworks/${vector.id}`)).status).toBe(200);
-    expect((await admin.json('POST', `/api/banners/${banner.id}/artworks/${vector.id}/place`, { doc })).status).toBe(404);
-    // A picture that may already be on a banner keeps its file.
-    await admin.json('DELETE', `/api/banners/${banner.id}/artworks/${picture.id}`);
-    expect((await admin.request('GET', picture.previewUrl)).status).toBe(200);
-    const other = await newBanner();
-    expect((await admin.json('POST', `/api/banners/${other.id}/artworks/${artworks[0].id}/place`, { doc })).status).toBe(404);
-  });
-
-  it('reports a provider that fails and still returns the others', async () => {
+  it('reports an image model that fails and still returns the other variants', async () => {
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer()] });
     images.failNext('/gemini/interactions', 400, { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } });
     // This model does not take a transparent background: the request is sent again without it and the flat background is cut away.
     images.failNext('/openai/images/generations', 400, { error: { message: "Unknown parameter: 'background'.", type: 'invalid_request_error' } });
-    const { events } = await admin.events<ArtworkEvent>(`/api/banners/${banner.id}/artworks`, { providers: ['openai', 'gemini'] });
-    expect(events.find((e) => e.type === 'failed')).toMatchObject({ provider: 'gemini', message: expect.stringContaining('không hợp lệ') });
-    const ok = events.find((e) => e.type === 'artwork');
-    if (ok?.type !== 'artwork') throw new Error('no artwork');
-    expect(ok.artwork.provider).toBe('openai');
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['openai', 'gemini'] });
+    expect(events.filter((e) => e.type === 'notice')).toEqual([{ type: 'notice', message: expect.stringContaining('Gemini') }]);
+    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('không hợp lệ') });
+    expect(events.at(-1)).toEqual({ type: 'done' });
+    const made = variants(events);
+    expect(made).toHaveLength(2);
     const calls = images.requests.filter((r) => r.path === '/openai/images/generations');
     expect(calls.map((r) => r.body.background)).toEqual(['transparent', undefined]);
-    const px = await pixels(Buffer.from(await (await admin.request('GET', ok.artwork.previewUrl)).arrayBuffer()));
+    const el = made[1].doc.elements.find((e) => e.role === 'illustration')!;
+    if (el.type !== 'image') throw new Error('not a picture');
+    const px = await pixels(Buffer.from(await (await admin.request('GET', el.src)).arrayBuffer()));
     expect(px.data[3]).toBe(0);
     expect(provider(await settings(), 'gemini').total).toMatchObject({ requests: 2, failed: 1, images: 1 });
   });
 
-  it('refuses a provider without a key', async () => {
+  it('says so when a chosen image model has no key, and makes the banner anyway', async () => {
     await admin.json('PUT', '/api/admin/ai/gemini', { apiKey: null });
     expect(provider(await settings(), 'gemini').keySource).toBeNull();
-    const res = await admin.json('POST', `/api/banners/${banner.id}/artworks`, { providers: ['openai', 'gemini'] });
-    expect(res.status).toBe(503);
-    expect((await admin.json('POST', `/api/banners/${banner.id}/artworks`, { providers: [] })).status).toBe(400);
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer()] });
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['gemini'] });
+    expect(variants(events)).toHaveLength(1);
+    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('Chưa có khóa API của Gemini') });
+    expect((await admin.json('POST', `/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['anthropic'] })).status).toBe(400);
+    await admin.json('PUT', '/api/admin/ai/gemini', { apiKey: 'AIza-gemini-key-22bb' });
   });
 });
 
@@ -376,15 +366,18 @@ describe('upgrading an existing installation', () => {
     expect(refused.status).toBe(429);
     expect(refused.data.error).toMatchObject({ code: 'budget_exceeded', message: expect.stringContaining('hạn mức') });
     expect((await admin.json('POST', `/api/banners/${banner.id}/chat`, { message: 'đổi nền' })).status).toBe(429);
-    const { events } = await admin.events<ArtworkEvent>(`/api/banners/${banner.id}/artworks`, { providers: ['anthropic', 'openai'] });
-    expect(events.filter((e) => e.type === 'failed').map((e) => e.type === 'failed' && e.provider).sort()).toEqual(['anthropic', 'openai']);
-    expect(events.some((e) => e.type === 'failed' && e.message.includes('hạn mức'))).toBe(true);
     expect(mock.requests).toHaveLength(0);
+
+    // With Claude back under its limit, the image model over its own limit is skipped with a notice.
+    await admin.json('PUT', '/api/admin/ai/anthropic', { budgetUsd: null });
+    mock.reply({ blocks: [answer({ background: '#1f3a8a' })] });
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { pictures: ['openai'] });
+    expect(events.filter((e) => e.type === 'variant')).toHaveLength(1);
+    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('hạn mức') });
     expect(images.requests).toHaveLength(0);
     expect(provider(await settings(), 'openai')).toMatchObject({ customBudget: true, unitsLeft: 0 });
 
     // Back to the defaults: requests go through again.
-    await admin.json('PUT', '/api/admin/ai/anthropic', { budgetUsd: null });
     const back = provider((await admin.json<AiSettingsDto>('PUT', '/api/admin/ai/openai', { budgetUsd: null })).data, 'openai');
     expect(back).toMatchObject({ budgetUsd: 100, customBudget: false });
     mock.reply({ blocks: [answer({ background: '#0f5132' })] });
@@ -440,7 +433,6 @@ describe('upgrading an existing installation', () => {
     expect(db.get('SELECT provider, kind, input_tokens, output_tokens, cost_usd, images FROM generations')).toEqual({ provider: 'anthropic', kind: 'auto', input_tokens: 900, output_tokens: 70, cost_usd: 0, images: 0 });
     expect(db.get('SELECT content_colors FROM banners')).toEqual({ content_colors: null });
     db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, status, created_at) VALUES (1, 1, 'art', 'openai', 'ok', '2026-01-03')`);
-    expect(db.all('SELECT id FROM artworks')).toEqual([]);
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });

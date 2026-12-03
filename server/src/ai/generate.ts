@@ -18,9 +18,11 @@ import {
 import { SvgError } from '../svg';
 import { articleFromText, fetchArticle, normalizeArticleUrl } from './article';
 import { addUsage, AiError, describeAiError, finalMessageOrRetry, messageText, noUsage, type UsageTotals } from './client';
+import { generatePicture, placePicture } from './artworks';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
 import type { StyleDto } from '../../../shared/api';
+import { PROVIDERS } from '../settings';
 
 export const GenerateBody = z.strictObject({
   /** Link to the article. May be omitted when the banner already has an article or `text` is given. */
@@ -32,6 +34,8 @@ export const GenerateBody = z.strictObject({
   keepText: z.boolean().optional(),
   /** Keep the current colours. */
   keepPalette: z.boolean().optional(),
+  /** Image models that each add one more variant, with their own picture as the illustration. */
+  pictures: z.array(z.enum(['openai', 'gemini'])).max(2).optional(),
 });
 export type GenerateBody = z.infer<typeof GenerateBody>;
 
@@ -233,6 +237,42 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     const variant = addVariant(db, { bannerId, origin: 'auto', concept: result.concept || null, paletteIndex: paletteIndex >= 0 ? paletteIndex : null, doc: result.doc });
     logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
     sse.send({ type: 'variant', variant, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
+
+    // Each chosen image model adds a variant of its own: the same wording, its picture, and a background of its own
+    // from the colours that suit the article (the subject's colours first, then the style's palettes).
+    const providers = [...new Set(body.pictures ?? [])];
+    if (providers.length) {
+      const taken = new Set([...used, result.doc.background.toLowerCase()]);
+      const pool = [...colours.map((c) => c.hex), ...config.palettes.map((p) => p.background)].map((c) => c.toLowerCase());
+      const backgrounds = providers.map(() => {
+        const next = pool.find((c) => !taken.has(c)) ?? result.doc.background.toLowerCase();
+        taken.add(next);
+        return next;
+      });
+      const wording = result.doc.elements.find((e) => e.type === 'text' && e.role === 'title');
+      await Promise.all(
+        providers.map(async (provider, i) => {
+          const label = PROVIDERS[provider].label;
+          try {
+            sse.send({ type: 'status', message: `${providers.map((p) => PROVIDERS[p].label).join(' và ')} đang vẽ thêm mẫu…` });
+            const base = applyPalette(result.doc, paletteForBackground(backgrounds[i], config.palettes, titleColor));
+            const picture = await generatePicture(
+              deps, user, bannerId, provider,
+              { title: wording?.type === 'text' ? wording.text.replace(/\n/g, ' ') : article.title, excerpt: article.excerpt, brief: config.brief, background: base.background },
+              sse.signal,
+            );
+            const doc = BannerDoc.parse(placePicture(base, config, picture, serverMeasurer));
+            const extra = addVariant(db, { bannerId, origin: 'auto', concept: `Hình do ${label} vẽ`, paletteIndex: null, doc });
+            sse.send({ type: 'variant', variant: extra, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
+          } catch (err) {
+            const failure = describeAiError(err, deps.settings.model(provider));
+            if (failure.status === 'aborted') return;
+            if (!sse.closed) console.error(`[ai] picture by ${provider} failed for banner ${bannerId}: ${err instanceof Error ? err.message : String(err)}`);
+            sse.send({ type: 'notice', message: failure.message });
+          }
+        }),
+      );
+    }
     sse.send({ type: 'done' });
   } catch (err) {
     const { message, status } = describeAiError(err, ai.model);

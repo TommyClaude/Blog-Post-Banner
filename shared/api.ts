@@ -86,24 +86,9 @@ export interface ContentColorDto {
 
 export type ProviderId = 'anthropic' | 'openai' | 'gemini';
 
-/** An illustration candidate made by one of the AI providers. */
-export interface ArtworkDto {
-  id: number;
-  provider: ProviderId;
-  providerLabel: string;
-  model: string | null;
-  /** svg: vector artwork whose colours stay editable; image: a picture. */
-  kind: 'svg' | 'image';
-  /** Transparent PNG preview. */
-  previewUrl: string;
-  concept: string | null;
-  createdAt: string;
-}
-
 export interface BannerDetailDto extends BannerSummaryDto {
   article: ArticleDto | null;
   contentColors: ContentColorDto[];
-  artworks: ArtworkDto[];
   variants: VariantDto[];
   chat: ChatMessageDto[];
 }
@@ -193,14 +178,8 @@ export type GenerateEvent =
   | { type: 'status'; message: string }
   | { type: 'article'; article: ArticleDto }
   | { type: 'variant'; variant: VariantDto; banner: BannerSummaryDto; contentColors: ContentColorDto[] }
-  | { type: 'error'; message: string }
-  | { type: 'done' };
-
-/** Events streamed by POST /api/banners/:id/artworks. */
-export type ArtworkEvent =
-  | { type: 'status'; provider: ProviderId; message: string }
-  | { type: 'artwork'; artwork: ArtworkDto }
-  | { type: 'failed'; provider: ProviderId; message: string }
+  /** Something that did not stop the run, for example a picture provider that failed. */
+  | { type: 'notice'; message: string }
   | { type: 'error'; message: string }
   | { type: 'done' };
 
