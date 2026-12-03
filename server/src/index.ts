@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { envProxyActive } from './ai/article';
 import { AiService } from './ai/client';
-import { createApp } from './app';
+import { createApp, DEV_CLIENT_PORT, hasBuiltClient } from './app';
 import { loadConfig } from './config';
 import { openDb } from './db';
 import { FileStore } from './files';
@@ -22,7 +22,10 @@ if (process.env.NODE_USE_ENV_PROXY === '1' && !envProxyActive()) {
 const ai = new AiService(config.ai);
 const app = createApp({ db, files, config, ai });
 const server = app.listen(config.port, config.host, () => {
-  console.log(`Blog Post Banner đang chạy tại http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
+  const host = config.host === '0.0.0.0' ? 'localhost' : config.host;
+  // Without a built client the pages come from the Vite dev server, so that is the address to open.
+  if (hasBuiltClient(config)) console.log(`Blog Post Banner đang chạy tại http://${host}:${config.port}`);
+  else console.log(`Blog Post Banner: mở giao diện tại http://${host}:${DEV_CLIENT_PORT} (cổng ${config.port} chỉ phục vụ API)`);
   void ai.configured().then((ok) => {
     if (!ok) console.log('Chưa có thông tin đăng nhập Anthropic (ANTHROPIC_API_KEY): các tính năng AI đang tắt.');
   });

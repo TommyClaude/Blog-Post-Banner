@@ -19,6 +19,13 @@ import { fileRoutes } from './routes/files';
 import { styleRoutes } from './routes/styles';
 
 /** What the route modules need. */
+/** Port of the Vite dev server (vite.config.ts), which serves the pages during `npm run dev`. */
+export const DEV_CLIENT_PORT = 5173;
+
+export function hasBuiltClient(config: Config): boolean {
+  return fs.existsSync(path.join(config.clientDir, 'index.html'));
+}
+
 export interface Deps {
   db: Db;
   files: FileStore;
@@ -95,7 +102,7 @@ export function createApp(deps: Deps): Express {
 
   // The built client, when there is one. In development Vite serves it instead.
   const indexFile = path.join(config.clientDir, 'index.html');
-  if (fs.existsSync(indexFile)) {
+  if (hasBuiltClient(config)) {
     app.use(
       express.static(config.clientDir, {
         index: false,
@@ -111,6 +118,12 @@ export function createApp(deps: Deps): Express {
       res.sendFile(indexFile, (err) => {
         if (err) next(err);
       });
+    });
+  } else {
+    // No built client: this is `npm run dev`, where the pages come from Vite. Send a browser opened on the API port there.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/fonts/')) return next();
+      res.redirect(302, `${req.protocol}://${req.hostname}:${DEV_CLIENT_PORT}${req.originalUrl}`);
     });
   }
 
