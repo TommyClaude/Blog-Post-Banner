@@ -302,6 +302,15 @@ describe('variants with pictures from image models', () => {
     expect(provider(await settings(), 'gemini').total).toMatchObject({ requests: 2, failed: 1, images: 1 });
   });
 
+  it('explains a free tier that does not include the image model', async () => {
+    const banner = await newBanner();
+    mock.reply({ blocks: [answer()] });
+    images.failNext('/gemini/interactions', 429, { error: { code: 429, message: 'Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://ai.dev/rate-limit.', status: 'RESOURCE_EXHAUSTED' } });
+    const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['gemini'] });
+    expect(events.find((e) => e.type === 'notice')).toMatchObject({ message: expect.stringContaining('Gói miễn phí của Gemini (Google) không cho dùng model') });
+    expect(events.filter((e) => e.type === 'variant')).toHaveLength(1);
+  });
+
   it('says so when a chosen image model has no key, and makes the banner anyway', async () => {
     await admin.json('PUT', '/api/admin/ai/gemini', { apiKey: null });
     expect(provider(await settings(), 'gemini').keySource).toBeNull();

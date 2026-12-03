@@ -70,6 +70,10 @@ function failure(label: string, model: string, f: ApiFailure): AiError {
   }
   if (f.status === 403) return new AiError(`Tài khoản ${label} chưa được phép dùng model "${model}" (${f.message}).`, 'permission');
   if (f.status === 404) return new AiError(`${label} không có model "${model}". Quản trị viên cần kiểm tra tên model trong mục "Cài đặt AI".`, 'model_not_found');
+  // A limit of 0 is not usage running out: the account's tier does not include this model at all (Gemini's free tier has no image models).
+  if (f.status === 429 && /limit:\s*0\b/i.test(f.message)) {
+    return new AiError(`Gói miễn phí của ${label} không cho dùng model "${model}" để tạo ảnh. Quản trị viên cần bật thanh toán (billing) cho tài khoản, hoặc bỏ chọn ${label} khi tạo banner.`, 'tier');
+  }
   if (f.status === 429) return new AiError(`${label} đang giới hạn tần suất hoặc tài khoản đã hết hạn mức (${f.message}).`, 'rate_limited');
   if (f.status === 400) return new AiError(`${label} không chấp nhận yêu cầu này (${f.message}).`, 'bad_request');
   return new AiError(`${label} đang gặp sự cố (mã ${f.status}). Vui lòng thử lại sau.`, `api_${f.status}`);
