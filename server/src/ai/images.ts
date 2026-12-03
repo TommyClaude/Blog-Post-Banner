@@ -3,7 +3,7 @@
 // (background removed, empty margin trimmed).
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { ArtProviderDto, ProviderId } from '../../../shared/api';
-import { PROVIDER_IDS, PROVIDERS, type Settings } from '../settings';
+import { PROVIDER_IDS, PROVIDERS, type Settings, type ImageQuality } from '../settings';
 import { AiError } from './client';
 
 export type ImageProviderId = Exclude<ProviderId, 'anthropic'>;
@@ -86,9 +86,9 @@ function failure(label: string, model: string, f: ApiFailure): AiError {
   return new AiError(`${label} đang gặp sự cố (mã ${f.status}). Vui lòng thử lại sau.`, `api_${f.status}`);
 }
 
-export async function generateOpenAiImage(apiKey: string, model: string, prompt: string, signal?: AbortSignal): Promise<GeneratedImage> {
+export async function generateOpenAiImage(apiKey: string, model: string, prompt: string, signal?: AbortSignal, quality: ImageQuality = 'standard'): Promise<GeneratedImage> {
   const label = PROVIDERS.openai.label;
-  const body = { model, prompt, n: 1, size: '1024x1024', quality: 'medium', output_format: 'png', background: 'transparent' as string | undefined };
+  const body = { model, prompt, n: 1, size: '1024x1024', quality: quality === 'high' ? 'high' : 'medium', output_format: 'png', background: 'transparent' as string | undefined };
   const headers = { Authorization: `Bearer ${apiKey}` };
   let res = await postJson(`${openAiBase()}/images/generations`, headers, body, signal);
   // Not every image model takes a transparent background; an opaque one is removed afterwards.
@@ -102,13 +102,20 @@ export async function generateOpenAiImage(apiKey: string, model: string, prompt:
   return { data: Buffer.from(b64, 'base64'), inputTokens: Number(usage.input_tokens) || 0, outputTokens: Number(usage.output_tokens) || 0 };
 }
 
-export async function generateGeminiImage(apiKey: string, model: string, prompt: string, signal?: AbortSignal): Promise<GeneratedImage> {
+export async function generateGeminiImage(apiKey: string, model: string, prompt: string, signal?: AbortSignal, quality: ImageQuality = 'standard'): Promise<GeneratedImage> {
   const label = PROVIDERS.gemini.label;
   const res = await postJson(
     `${geminiBase()}/interactions`,
     { 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
     // No mime_type: the service only returns JPEG and rejects a request for anything else. The picture is converted when its background is cut away.
-    { model, input: [{ type: 'text', text: prompt }], response_format: { type: 'image', aspect_ratio: '1:1', image_size: '1K' }, store: false },
+    {
+      model,
+      input: [{ type: 'text', text: prompt }],
+      response_format: { type: 'image', aspect_ratio: '1:1', image_size: '1K' },
+      // Gemini's only quality control: how much it thinks before drawing. Left out, each model uses its default.
+      ...(quality === 'high' ? { generation_config: { thinking_level: 'high' } } : {}),
+      store: false,
+    },
     signal,
   );
   if (!res.ok) throw failure(label, model, res);

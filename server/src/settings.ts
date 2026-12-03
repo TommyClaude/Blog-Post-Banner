@@ -2,6 +2,7 @@
 // providers, their models, the prices used for cost estimates and budgets.
 // Keys are encrypted with a key file that lives next to the database, so a copy
 // of the database alone does not reveal them.
+import type { Effort } from './config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,9 +111,16 @@ export interface ProviderSettings {
   priceIn: number | null;
   priceOut: number | null;
   budgetUsd: number | null;
+  /** How hard an image model works on a picture; null is the default (standard). */
+  quality: ImageQuality | null;
+  /** Claude's effort; null uses AI_EFFORT. */
+  effort: Effort | null;
 }
 
-const EMPTY: ProviderSettings = { key: null, keyHint: null, model: null, compareModel: null, priceIn: null, priceOut: null, budgetUsd: null };
+/** "standard": the model's usual effort; "high": OpenAI's high quality, Gemini thinking hard before it draws. */
+export type ImageQuality = 'standard' | 'high';
+
+const EMPTY: ProviderSettings = { key: null, keyHint: null, model: null, compareModel: null, priceIn: null, priceOut: null, budgetUsd: null, quality: null, effort: null };
 
 export interface ProviderPatch {
   /** A new key; null removes the saved one. */
@@ -122,6 +130,8 @@ export interface ProviderPatch {
   priceIn?: number | null;
   priceOut?: number | null;
   budgetUsd?: number | null;
+  quality?: ImageQuality | null;
+  effort?: Effort | null;
 }
 
 export interface TokenCounts {
@@ -214,6 +224,8 @@ export class Settings {
     if (patch.priceIn !== undefined) next.priceIn = patch.priceIn;
     if (patch.priceOut !== undefined) next.priceOut = patch.priceOut;
     if (patch.budgetUsd !== undefined) next.budgetUsd = patch.budgetUsd;
+    if (patch.quality !== undefined) next.quality = patch.quality;
+    if (patch.effort !== undefined) next.effort = patch.effort;
     const all = { ...this.all(), [id]: next };
     this.set('ai_providers', JSON.stringify(all));
     this.cache = all;
@@ -232,6 +244,16 @@ export class Settings {
 
   model(id: ProviderId, fallback = PROVIDERS[id].defaultModel): string {
     return this.provider(id).model ?? fallback;
+  }
+
+  /** The picture quality an image model is asked for; standard unless an administrator chose high. */
+  quality(id: ProviderId): ImageQuality {
+    return this.provider(id).quality ?? 'standard';
+  }
+
+  /** Claude's effort chosen on the settings page; null leaves the server's AI_EFFORT in force. */
+  effort(): Effort | null {
+    return this.provider('anthropic').effort;
   }
 
   /** The comparison model, unless it is unset or the same as the main one. */

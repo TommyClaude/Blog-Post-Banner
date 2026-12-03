@@ -61,6 +61,8 @@ const UpdateProvider = z.strictObject({
   priceIn: Price.optional(),
   priceOut: Price.optional(),
   budgetUsd: z.number().min(0).max(10_000_000).nullable().optional(),
+  quality: z.enum(['standard', 'high']).nullable().optional(),
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullable().optional(),
 });
 
 const ProviderParam = z.enum(['anthropic', 'openai', 'gemini']);
@@ -129,6 +131,8 @@ async function aiSettings({ db, ai, settings }: Deps): Promise<AiSettingsDto> {
       priceOut: prices.priceOut,
       customPrice: prices.custom,
       budgetUsd: settings.budget(id),
+      quality: settings.quality(id),
+      effort: id === 'anthropic' ? (settings.effort() ?? ai.effort) : null,
       defaultBudgetUsd: info.defaultBudgetUsd,
       customBudget: saved.budgetUsd !== null,
       month: month.get(id) ?? NO_USAGE,

@@ -83,7 +83,7 @@ Server đọc cấu hình từ file `.env` ở thư mục gốc và phục vụ 
 | `ANTHROPIC_API_KEY` | (trống) | API key của Anthropic, dùng khi chưa nhập API key trong mục "Cài đặt AI". Không có API key nào thì chế độ tự động và chat bị tắt, phần còn lại vẫn dùng được. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY` | (trống) | API key của OpenAI và Gemini, dùng khi chưa nhập trong mục "Cài đặt AI". |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Model đọc bài, viết tiêu đề và vẽ hình, dùng khi chưa đổi trong mục "Cài đặt AI". |
-| `AI_EFFORT` | `medium` | Mức suy luận: `low`, `medium`, `high`, `xhigh`, `max`; `none` để không gửi tham số này. |
+| `AI_EFFORT` | `medium` | Mức suy luận mặc định của Claude: `low`, `medium`, `high`, `xhigh`, `max`; `none` để không gửi tham số này. Mức chọn ở ô **Effort** trong trang Cài đặt AI được ưu tiên hơn. |
 | `AI_FALLBACKS` | `on` | Khi bộ lọc an toàn từ chối một yêu cầu, API tự thử lại bằng model do Anthropic đề xuất. Đặt `off` để nhận thông báo từ chối thay vì thử lại. |
 | `AI_HOURLY_LIMIT` | `60` | Số yêu cầu AI mỗi người dùng được gửi trong một giờ. |
 | `AI_MAX_REFERENCES` | `12` | Số banner mẫu của style được gửi cho model xem (0 đến 16). |
@@ -195,3 +195,10 @@ Menu **Xuất ảnh** có ô **Nén ảnh** (bật sẵn, trình duyệt nhớ l
 - **JPG**: mã hóa bằng mozjpeg (chất lượng 85), nhẹ hơn khoảng 1/3 so với JPG của trình duyệt mà nhìn như nhau.
 
 Với banner phẳng, PNG nén thường nhẹ và nét hơn JPG; JPG có lợi hơn khi banner có hình nhiều chuyển màu (hình của OpenAI/Gemini). Nếu nén lỗi, ảnh do trình duyệt tạo vẫn được tải về.
+
+## Chất lượng kết quả của AI
+
+Trong trang **Cài đặt AI**:
+
+- **Claude** có ô **Effort** (`low` → `max`, mặc định `medium`): Claude suy nghĩ kỹ đến đâu trước khi viết tiêu đề và vẽ hình. `high` trở lên thường cho bố cục và hình đẹp hơn nhưng chậm và tốn token hơn.
+- **ChatGPT** và **Gemini** có ô **Chất lượng hình** (Tiêu chuẩn / Chất lượng cao, mặc định Tiêu chuẩn). Chất lượng cao gửi `quality: "high"` cho OpenAI và `thinking_level: "high"` cho Gemini; kích thước hình không đổi. Hình đẹp hơn nhưng chậm và tốn hơn (OpenAI tốn hơn vài lần mỗi hình).

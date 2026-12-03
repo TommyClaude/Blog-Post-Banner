@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, ExternalLink, KeyRound, ThumbsDown, ThumbsUp
 import { useEffect, useState, type FormEvent } from 'react';
 import { MAKERS, modelName, type AiSettingsDto, type ModelVotesDto, type ProviderId, type ProviderSettingsDto, type UsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
-import { Button, confirmDialog, cx, ErrorNote, Field, Spinner, Tip, toast } from '../components/ui';
+import { Button, confirmDialog, cx, ErrorNote, Field, Segmented, Spinner, Tip, toast } from '../components/ui';
 import { locale, t } from '../i18n';
 
 const usd = (value: number) => {
@@ -25,6 +25,15 @@ const modelLabel = (label: string) => {
   const suffix = ' — đang dùng';
   return label.endsWith(suffix) ? `${label.slice(0, -suffix.length)} — ${t('đang dùng')}` : t(label);
 };
+
+/** Claude's effort levels, lowest first. Labels are Vietnamese, translated where they are shown. */
+const EFFORTS: Array<{ value: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; label: string }> = [
+  { value: 'low', label: 'low — nhanh và rẻ nhất' },
+  { value: 'medium', label: 'medium — cân bằng (mặc định)' },
+  { value: 'high', label: 'high — kỹ hơn, khuyên dùng khi cần hình đẹp' },
+  { value: 'xhigh', label: 'xhigh — rất kỹ' },
+  { value: 'max', label: 'max — kỹ nhất, chậm và tốn nhất' },
+];
 
 /** "" stands for "use the default", which the server stores as null. */
 const numberOrNull = (text: string): number | null => {
@@ -55,6 +64,8 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
   const [priceIn, setPriceIn] = useState(provider.customPrice ? String(provider.priceIn) : '');
   const [priceOut, setPriceOut] = useState(provider.customPrice ? String(provider.priceOut) : '');
   const [budget, setBudget] = useState(provider.customBudget ? String(provider.budgetUsd) : '');
+  const [quality, setQuality] = useState(provider.quality);
+  const [effort, setEffort] = useState(provider.effort ?? 'medium');
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
@@ -76,6 +87,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
         priceIn: numberOrNull(priceIn),
         priceOut: numberOrNull(priceOut),
         budgetUsd: numberOrNull(budget),
+        ...(perBanner ? { effort } : { quality }),
       });
       setApiKey('');
       onChange(settings);
@@ -180,6 +192,46 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
               ))}
           </select>
         </Field>
+        {perBanner ? (
+          <Field
+            className="span-2"
+            label={
+              <>
+                {t('Effort (mức suy nghĩ)')}
+                <Tip text={t('Claude suy nghĩ kỹ đến đâu trước khi viết tiêu đề và vẽ hình. Effort cao hơn thường cho bố cục và hình đẹp hơn, nhưng chậm hơn và tốn nhiều token hơn.')} />
+              </>
+            }
+          >
+            <select className="input" value={effort} onChange={(e) => setEffort(e.target.value as typeof effort)}>
+              {EFFORTS.map((e) => (
+                <option key={e.value} value={e.value}>
+                  {t(e.label)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <div className="field span-2">
+            <span className="field-label">
+              {t('Chất lượng hình')}
+              <Tip
+                text={
+                  provider.id === 'openai'
+                    ? t('Chất lượng cao: ChatGPT vẽ kỹ hơn (quality "high"), hình chi tiết và sạch hơn nhưng chậm hơn và tốn hơn vài lần mỗi hình. Không đổi kích thước hình.')
+                    : t('Chất lượng cao: Gemini suy nghĩ kỹ trước khi vẽ (thinking "high"), bố cục và độ gọn của hình tốt hơn nhưng chậm hơn và tốn thêm token suy nghĩ. Không đổi kích thước hình.')
+                }
+              />
+            </span>
+            <Segmented<'standard' | 'high'>
+              value={quality}
+              onChange={setQuality}
+              options={[
+                { value: 'standard', label: t('Tiêu chuẩn') },
+                { value: 'high', label: t('Chất lượng cao') },
+              ]}
+            />
+          </div>
+        )}
         <Field
           label={
             <>

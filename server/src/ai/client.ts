@@ -1,5 +1,6 @@
 // Thin wrapper around the Anthropic SDK: one place that knows the model, the
 // effort level, the refusal fallback and how API errors read to a user.
+import type { Effort } from '../config';
 import Anthropic from '@anthropic-ai/sdk';
 import { loadConfig as loadAnthropicProfile } from '@anthropic-ai/sdk/core/credentials';
 import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
@@ -84,12 +85,18 @@ export class AiService {
     return this.client;
   }
 
+  /** The effort sent with each request: the one chosen on the settings page, else AI_EFFORT. */
+  get effort(): Effort | null {
+    return this.settings?.effort() ?? this.config.effort;
+  }
+
   /**
    * Start a streaming request. The model, the effort level and the refusal
    * fallback come from the configuration; callers supply the prompt.
    */
   stream(params: Omit<StreamParams, 'model' | 'betas' | 'fallbacks'>, signal?: AbortSignal, modelOverride?: string): AiStream {
-    const { effort, fallbacks } = this.config;
+    const { fallbacks } = this.config;
+    const effort = this.effort;
     const model = modelOverride ?? this.model;
     const outputConfig = { ...(params.output_config ?? {}), ...(effort ? { effort } : {}) };
     return this.sdk().beta.messages.stream(

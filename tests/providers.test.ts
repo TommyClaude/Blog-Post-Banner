@@ -610,3 +610,38 @@ describe('switching Chat with AI off', () => {
     expect((await admin.json<AppInfoDto>('GET', '/api/info')).data.chatEnabled).toBe(true);
   });
 });
+
+describe('quality of the results', () => {
+  it('sends the picture quality and Claude effort chosen in the settings', async () => {
+    const s = await settings();
+    expect(provider(s, 'openai').quality).toBe('standard');
+    expect(provider(s, 'anthropic').effort).toBe('medium');
+
+    const banner = await newBanner();
+    images.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures: ['openai', 'gemini'] });
+    const openai = () => images.requests.find((r) => r.path.includes('images/generations'))!.body;
+    const gemini = () => images.requests.find((r) => r.path.includes('interactions'))!.body;
+    expect(openai().quality).toBe('medium');
+    expect(gemini().generation_config).toBeUndefined();
+
+    await admin.json('PUT', '/api/admin/ai/openai', { quality: 'high' });
+    await admin.json('PUT', '/api/admin/ai/gemini', { quality: 'high' });
+    const after = await admin.json<AiSettingsDto>('PUT', '/api/admin/ai/anthropic', { effort: 'high' });
+    expect(provider(after.data, 'anthropic').effort).toBe('high');
+    expect((await admin.json('PUT', '/api/admin/ai/anthropic', { effort: 'extreme' })).status).toBe(400);
+
+    images.requests.length = 0;
+    mock.requests.length = 0;
+    mock.reply({ blocks: [answer()] });
+    await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { pictures: ['openai', 'gemini'] });
+    expect(openai().quality).toBe('high');
+    expect(gemini().generation_config).toEqual({ thinking_level: 'high' });
+    expect(mock.requests[0].body.output_config.effort).toBe('high');
+
+    await admin.json('PUT', '/api/admin/ai/openai', { quality: null });
+    await admin.json('PUT', '/api/admin/ai/gemini', { quality: null });
+    await admin.json('PUT', '/api/admin/ai/anthropic', { effort: null });
+  });
+});

@@ -1,5 +1,18 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const ADMIN: Record<string, string> = {
+  // Picture quality of an image model (AdminAiPage)
+  'Chất lượng hình': 'Picture quality',
+  'Tiêu chuẩn': 'Standard',
+  'Chất lượng cao': 'High quality',
+  'Effort (mức suy nghĩ)': 'Effort',
+  'Claude suy nghĩ kỹ đến đâu trước khi viết tiêu đề và vẽ hình. Effort cao hơn thường cho bố cục và hình đẹp hơn, nhưng chậm hơn và tốn nhiều token hơn.': 'How much Claude thinks before it writes the title and draws. Higher effort usually gives better layouts and pictures, but is slower and uses more tokens.',
+  'low — nhanh và rẻ nhất': 'low — fastest and cheapest',
+  'medium — cân bằng (mặc định)': 'medium — balanced (default)',
+  'high — kỹ hơn, khuyên dùng khi cần hình đẹp': 'high — more careful, recommended for better pictures',
+  'xhigh — rất kỹ': 'xhigh — very careful',
+  'max — kỹ nhất, chậm và tốn nhất': 'max — most careful, slowest and most expensive',
+  'Chất lượng cao: ChatGPT vẽ kỹ hơn (quality "high"), hình chi tiết và sạch hơn nhưng chậm hơn và tốn hơn vài lần mỗi hình. Không đổi kích thước hình.': 'High quality: ChatGPT draws with more care (quality "high"): more detailed, cleaner pictures, but slower and several times the cost per picture. The picture size stays the same.',
+  'Chất lượng cao: Gemini suy nghĩ kỹ trước khi vẽ (thinking "high"), bố cục và độ gọn của hình tốt hơn nhưng chậm hơn và tốn thêm token suy nghĩ. Không đổi kích thước hình.': 'High quality: Gemini thinks it through before drawing (thinking "high"): better composition and tidier pictures, but slower, with thinking tokens on top. The picture size stays the same.',
   // Features switched on or off (AdminAiPage)
   'Khi tắt, trình chỉnh sửa chỉ còn phần tạo banner tự động: ẩn tab Chat với AI và nút chuyển sang chat.': 'When off, the editor keeps only automatic banner creation: the Chat with AI tab and the button that opens the chat are hidden.',
   'Đã tắt Chat với AI.': 'Chat with AI is off.',

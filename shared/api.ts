@@ -203,6 +203,10 @@ export interface ProviderSettingsDto {
   defaultBudgetUsd: number;
   /** Whether an administrator set the limit (otherwise it is the default). */
   customBudget: boolean;
+  /** How hard an image model works on a picture (not used for Anthropic). */
+  quality: 'standard' | 'high';
+  /** Claude's effort in use (Anthropic only; null when none is sent). */
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
   month: UsageDto;
   total: UsageDto;
   /** What one unit of work (a banner for Anthropic, a picture for the others) cost on average; null without data. */

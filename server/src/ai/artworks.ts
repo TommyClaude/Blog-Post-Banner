@@ -52,7 +52,8 @@ export async function generatePicture(
   let tokens = { inputTokens: 0, outputTokens: 0 };
   try {
     const prompt = imagePrompt({ ...brief, brief: brief.brief.trim().slice(0, 3000), background: brief.background.slice(0, 7) });
-    const image = provider === 'openai' ? await generateOpenAiImage(apiKey, model, prompt, signal) : await generateGeminiImage(apiKey, model, prompt, signal);
+    const quality = settings.quality(provider);
+    const image = provider === 'openai' ? await generateOpenAiImage(apiKey, model, prompt, signal, quality) : await generateGeminiImage(apiKey, model, prompt, signal, quality);
     tokens = { inputTokens: image.inputTokens, outputTokens: image.outputTokens };
     const clean = await cleanImage(image.data);
     const file = deps.files.create({ data: clean.png, name: `Hình minh họa (${label})`, ownerId: user.id, purpose: 'upload' });
