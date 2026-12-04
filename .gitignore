@@ -7,3 +7,4 @@ data/
 .DS_Store
 .vite/
 coverage/
+banner-data-export-*

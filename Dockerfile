@@ -16,6 +16,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY server/seed ./server/seed
+# Lets an administrator export the data from inside the container (see DEPLOY.md).
+COPY scripts/export-data.mjs ./scripts/export-data.mjs
 # The database and uploaded files live here; mount a volume to keep them.
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

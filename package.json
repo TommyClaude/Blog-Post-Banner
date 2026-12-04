@@ -14,7 +14,8 @@
     "build": "npm run typecheck && vite build && node scripts/build-server.mjs",
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning dist/server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "export-data": "node --disable-warning=ExperimentalWarning scripts/export-data.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
