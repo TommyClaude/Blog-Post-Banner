@@ -6,7 +6,7 @@ import type { MyUsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { roleName, useAuth } from '../auth';
 import { locale, t } from '../i18n';
-import { Button, cx, ErrorNote, Field, Modal, LangToggle, ThemeToggle, toast } from './ui';
+import { Button, Credit, cx, ErrorNote, Field, Modal, LangToggle, ThemeToggle, toast } from './ui';
 
 function PasswordDialog({ onClose }: { onClose(): void }) {
   const [current, setCurrent] = useState('');
@@ -155,6 +155,9 @@ export function Shell() {
       <main className="shell-main">
         <Outlet />
       </main>
+      <footer className="shell-footer">
+        <Credit />
+      </footer>
       {passwordOpen && <PasswordDialog onClose={() => setPasswordOpen(false)} />}
     </div>
   );

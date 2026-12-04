@@ -810,6 +810,34 @@ td > .tag:first-child {
 .shell-main {
   flex: 1;
 }
+.shell-footer {
+  padding: 8px 24px 28px;
+}
+/* The credit line: small, quiet, centred; its two halves stack on narrow screens. */
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  opacity: 0.75;
+}
+.credit strong {
+  color: var(--muted-strong);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .credit {
+    flex-direction: column;
+  }
+  .credit-sep {
+    display: none;
+  }
+}
 .page {
   max-width: 1240px;
   margin: 0 auto;
@@ -863,6 +891,8 @@ td > .tag:first-child {
 
 .login {
   display: grid;
+  /* The form in the middle of the screen, the credit line at the bottom. */
+  grid-template-rows: minmax(0, 1fr) auto;
   place-items: center;
   min-height: 100%;
   padding: 24px;

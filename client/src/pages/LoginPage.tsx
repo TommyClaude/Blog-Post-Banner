@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
-import { Button, ErrorNote, Field, LangToggle, ThemeToggle } from '../components/ui';
+import { Button, ErrorNote, Field, LangToggle, ThemeToggle, Credit } from '../components/ui';
 import { t } from '../i18n';
 
 export function LoginPage() {
@@ -34,7 +34,7 @@ export function LoginPage() {
   return (
     <div className="login">
       <LangToggle />
-        <ThemeToggle />
+      <ThemeToggle />
       <form className="login-card" onSubmit={(e) => void submit(e)}>
         <div className="brand">
           <img src="/favicon.svg" alt="" width={32} height={32} />
@@ -52,6 +52,7 @@ export function LoginPage() {
           {t('Đăng nhập')}
         </Button>
       </form>
+      <Credit />
     </div>
   );
 }

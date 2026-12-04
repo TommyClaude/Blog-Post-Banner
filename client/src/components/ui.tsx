@@ -250,6 +250,21 @@ export function Pagination({ page, pages, onChange }: { page: number; pages: num
   );
 }
 
+/** The quiet credit line under the pages and the sign-in form. */
+export function Credit() {
+  return (
+    <p className="credit">
+      <span>
+        Vibe coded by <strong>Tommy</strong> from YayCommerce
+      </span>
+      <span className="credit-sep" aria-hidden="true">
+        —
+      </span>
+      <span>no designers were harmed in the making of these banners.</span>
+    </p>
+  );
+}
+
 export function Modal({ title, onClose, children, footer, width = 480 }: { title: string; onClose(): void; children: ReactNode; footer?: ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
