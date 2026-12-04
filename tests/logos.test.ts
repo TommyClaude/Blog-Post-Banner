@@ -1,7 +1,7 @@
 // Plugin icons (rounded corners, colours), cut-out edges, light backgrounds and logos beside a picture.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
+import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground, withPlate } from '../shared/doc';
 import { placePicture } from '../server/src/ai/artworks';
 import { cleanImage } from '../server/src/ai/images';
 import { serverMeasurer } from '../server/src/render';
@@ -92,5 +92,30 @@ describe('logos beside a picture', () => {
     const [a, b] = placed.elements.filter((e) => e.role === 'mark') as Array<{ x: number; y: number; w: number; h: number }>;
     const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     expect(overlapX).toBeLessThanOrEqual(0);
+  });
+
+  it('puts logos on a white plate on a picture, and swaps a white logo for its coloured version', () => {
+    const doc = {
+      ...yayConfig.template,
+      elements: [
+        ...yayConfig.template.elements,
+        { id: 'illustration', type: 'image' as const, role: 'illustration' as const, name: 'Art', x: 640, y: 110, w: 460, h: 400, src: '/api/files/a' },
+        { id: 'm1', type: 'image' as const, role: 'mark' as const, name: 'Woo', x: 620, y: 100, w: 160, h: 41.56, src: '/api/files/yc-woo-3-white', assetKey: 'woo-3-white' },
+      ],
+    };
+    const placed = placePicture(doc, yayConfig, { fileId: 'p', width: 1024, height: 1024, provider: 'gemini' }, serverMeasurer);
+    const mark = placed.elements.find((e) => e.role === 'mark')!;
+    expect(mark).toMatchObject({ assetKey: 'woo-3', src: '/api/files/yc-woo-3', plate: { fill: '#ffffff' } });
+  });
+});
+
+describe('plates behind pictures', () => {
+  it('grows the box around the picture and shrinks it back', () => {
+    const logo: Parameters<typeof withPlate>[0] = { x: 100, y: 50, w: 160, h: 42 };
+    const on = withPlate(logo, true);
+    expect(on.plate).toMatchObject({ fill: '#ffffff', padding: 12 });
+    expect(on).toMatchObject({ x: 88, y: 38, w: 184, h: 66 });
+    expect(withPlate(on, false)).toEqual(logo);
+    expect(withPlate(on, true, '#000000').plate!.fill).toBe('#000000');
   });
 });

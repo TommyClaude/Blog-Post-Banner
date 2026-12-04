@@ -79,6 +79,11 @@ export const ImageElement = z.strictObject({
   src: FileUrl,
   /** Key of the style asset this image came from, if any. */
   assetKey: z.string().max(40).optional(),
+  /**
+   * A rounded plate behind the picture, with a soft shadow, so a logo reads on a busy illustration.
+   * The plate fills the element's box; the picture sits inside it, `padding` from each edge.
+   */
+  plate: z.strictObject({ fill: HexColor, padding: z.number().min(0).max(200), radius: z.number().min(0).max(500) }).optional(),
 });
 
 /** Vector artwork, usually drawn by the AI. `svg` is always sanitized markup. */

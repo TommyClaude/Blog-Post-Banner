@@ -9,6 +9,7 @@ import { PROVIDERS } from '../settings';
 import { logGeneration } from '../store';
 import { AiError, describeAiError } from './client';
 import { fitFrame, titleInkRight } from './compose';
+import { withPlate } from '../../../shared/doc';
 import { cleanImage, generateGeminiImage, generateOpenAiImage, imagePrompt, type ImageProviderId } from './images';
 
 /** Clear space kept between the title and a placed picture. */
@@ -92,8 +93,12 @@ export function placePicture(doc: BannerDoc, config: StyleConfig, picture: Pictu
   const old = index >= 0 ? doc.elements[index] : null;
   const oldBox = old && 'w' in old && 'h' in old && old.w > 0 && old.h > 0 ? { x: old.x, y: old.y, w: old.w, h: old.h } : null;
   let row = 0;
-  const elements = doc.elements.map((el) => {
-    if (el.role !== 'mark' || el.type !== 'image') return el;
+  const elements = doc.elements.map((original) => {
+    if (original.role !== 'mark' || original.type !== 'image') return original;
+    // An image model's picture is busy: a logo on it gets a white plate, as on the sample banners, to stay legible.
+    // A white logo would vanish on it, so it becomes the style's coloured version of the same logo ("woo-3-white" → "woo-3").
+    const coloured = original.assetKey?.endsWith('-white') ? config.assets.find((a) => a.key === original.assetKey!.slice(0, -'-white'.length)) : undefined;
+    const el = withPlate(coloured ? { ...original, src: fileUrl(coloured.fileId), assetKey: coloured.key, name: coloured.name } : original, true);
     if (oldBox) {
       const cx = element.x + ((el.x + el.w / 2 - oldBox.x) / oldBox.w) * element.w;
       const cy = element.y + ((el.y + el.h / 2 - oldBox.y) / oldBox.h) * element.h;

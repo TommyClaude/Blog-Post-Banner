@@ -1,7 +1,7 @@
 // Properties of the selected element, or of the banner when nothing is selected.
 import { ArrowDown, ArrowUp, BringToFront, Copy, Eye, EyeOff, Lock, LockOpen, SendToBack, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { applyPalette, matchPalette, paletteForBackground, replaceSvgColor, svgColors } from '../../../shared/doc';
+import { applyPalette, matchPalette, paletteForBackground, replaceSvgColor, svgColors, withPlate } from '../../../shared/doc';
 import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
 import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
@@ -204,6 +204,7 @@ function ImageFields({ el }: { el: ImageElement }) {
   const [uploading, setUploading] = useState(false);
   // A logo is swapped for another logo, a mark for another mark; other pictures can become anything.
   const kind = el.role === 'logo' ? 'logo' : el.role === 'mark' ? 'mark' : null;
+  const swatches = useSwatches();
   const choices = assets.filter((a) => (kind ? a.kind === kind : true));
 
   const pickAsset = (asset: StyleAsset) => {
@@ -243,6 +244,15 @@ function ImageFields({ el }: { el: ImageElement }) {
       <Button size="sm" icon={<Upload size={14} />} busy={uploading} onClick={() => fileInput.current?.click()}>
         {t('Tải ảnh khác lên')}
       </Button>
+      <label className="check" title={t('Một tấm nền bo góc có bóng nhẹ phía sau ảnh, để logo dễ nhìn khi đặt trên hình nhiều chi tiết.')}>
+        <input type="checkbox" checked={Boolean(el.plate)} onChange={(e) => store.getState().change((doc) => ({ ...doc, elements: doc.elements.map((x) => (x.id === el.id && x.type === 'image' ? withPlate(x, e.target.checked) : x)) }))} />
+        <span>{t('Nền quanh ảnh')}</span>
+      </label>
+      {el.plate && (
+        <Field label={t('Màu nền quanh ảnh')}>
+          <ColorInput value={el.plate.fill} swatches={swatches} onChange={(fill) => store.getState().patch(el.id, { plate: { ...el.plate!, fill } }, `plate:${el.id}`)} />
+        </Field>
+      )}
     </Section>
   );
 }

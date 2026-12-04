@@ -176,3 +176,25 @@ export function paletteForBackground(background: string, palettes: Palette[], ti
   const light = luminance(titleColor) > 0.5;
   return { background: bg, title: titleColor, badgeFill: mixHex(bg, light ? '#ffffff' : '#000000', 0.9), badgeText: bg };
 }
+
+/**
+ * Put a plate behind a picture, or take it away. The box grows by the plate's padding on each side, so the
+ * picture itself keeps its size and place; taking the plate away shrinks the box back.
+ */
+export function withPlate<T extends { x: number; y: number; w: number; h: number; plate?: { fill: string; padding: number; radius: number } }>(
+  el: T,
+  on: boolean,
+  fill = '#ffffff',
+): T {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  if (!on) {
+    if (!el.plate) return el;
+    const p = el.plate.padding;
+    const { plate: _gone, ...rest } = el;
+    return { ...rest, x: r(el.x + p), y: r(el.y + p), w: r(Math.max(1, el.w - 2 * p)), h: r(Math.max(1, el.h - 2 * p)) } as T;
+  }
+  if (el.plate) return { ...el, plate: { ...el.plate, fill } };
+  // Room around the picture in proportion to its shorter side, like the sample banners' white logo cards.
+  const padding = Math.round(Math.min(28, Math.max(10, Math.min(el.w, el.h) * 0.28)));
+  return { ...el, x: r(el.x - padding), y: r(el.y - padding), w: r(el.w + 2 * padding), h: r(el.h + 2 * padding), plate: { fill, padding, radius: Math.round(padding * 1.1) } };
+}

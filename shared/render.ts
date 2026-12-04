@@ -56,6 +56,20 @@ export function roundRectPath(ctx: Ctx2D, x: number, y: number, w: number, h: nu
   ctx.closePath();
 }
 
+/** The plate behind a picture: a rounded box with a soft shadow below it. */
+function drawPlate(ctx: Ctx2D, el: { x: number; y: number; w: number; h: number }, plate: { fill: string; radius: number }): void {
+  // Shadow sizes are in device pixels, not affected by the transform: they are scaled by hand so a 2x export looks the same.
+  const scale = ctx.getTransform().a || 1;
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 18, 28, 0.16)';
+  ctx.shadowBlur = 18 * scale;
+  ctx.shadowOffsetY = 4 * scale;
+  ctx.fillStyle = plate.fill;
+  roundRectPath(ctx, el.x, el.y, el.w, el.h, plate.radius);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawElement(ctx: Ctx2D, el: BannerElement, env: RenderEnv, opts: RenderOptions): void {
   ctx.globalAlpha = el.opacity ?? 1;
   switch (el.type) {
@@ -90,7 +104,23 @@ function drawElement(ctx: Ctx2D, el: BannerElement, env: RenderEnv, opts: Render
     case 'image':
     case 'svg': {
       const img = env.image(el);
-      if (img && el.w > 0 && el.h > 0) ctx.drawImage(img, el.x, el.y, el.w, el.h);
+      if (el.w <= 0 || el.h <= 0) return;
+      const plate = el.type === 'image' ? el.plate : undefined;
+      if (!plate) {
+        if (img) ctx.drawImage(img, el.x, el.y, el.w, el.h);
+        return;
+      }
+      drawPlate(ctx, el, plate);
+      if (!img) return;
+      // The picture keeps its proportions inside the plate.
+      const p = Math.min(plate.padding, el.w / 2 - 1, el.h / 2 - 1);
+      const boxW = el.w - 2 * p;
+      const boxH = el.h - 2 * p;
+      const size = img as { width?: number; height?: number };
+      const ratio = size.width && size.height ? size.width / size.height : boxW / boxH;
+      const w = Math.min(boxW, boxH * ratio);
+      const h = w / ratio;
+      ctx.drawImage(img, el.x + (el.w - w) / 2, el.y + (el.h - h) / 2, w, h);
       return;
     }
     case 'shape': {
