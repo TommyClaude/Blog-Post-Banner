@@ -7,7 +7,7 @@ import { api, errorMessage } from '../api';
 import { roleName } from '../auth';
 import { cx, EmptyState, ErrorNote, formatDate, Modal, Spinner } from '../components/ui';
 import { t } from '../i18n';
-import { fileSlug } from '../lib/assets';
+import { exportBaseName } from '../lib/filename';
 
 /** The banner's name; the default name the server gives is shown in the interface language. */
 const bannerName = (name: string) => (name === 'Banner chưa đặt tên' ? t(name) : name);
@@ -116,7 +116,7 @@ export function AdminUserBannersPage() {
           onClose={() => setPreview(null)}
           width={920}
           footer={
-            <a className="btn btn-primary" href={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} download={`${fileSlug(preview.banner.name)}-${preview.index + 1}.png`}>
+            <a className="btn btn-primary" href={variantThumbUrl(preview.variant.id, preview.variant.updatedAt, 1)} download={`${exportBaseName(preview.banner.sourceUrl, [preview.banner.name])}-${preview.index + 1}.png`}>
               <Download size={16} />
               <span>{t('Tải ảnh PNG')}</span>
             </a>

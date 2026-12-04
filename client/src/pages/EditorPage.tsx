@@ -13,7 +13,8 @@ import { InsertBar, Layers, useEditorShortcuts } from '../editor/Layers';
 import { Stage } from '../editor/Stage';
 import { createEditorStore, EditorContext, useEditor, useEditorStore } from '../editor/store';
 import { t } from '../i18n';
-import { downloadBlob, fileSlug, loadFamily, renderToBlob } from '../lib/assets';
+import { downloadBlob, loadFamily, renderToBlob } from '../lib/assets';
+import { exportBaseName } from '../lib/filename';
 
 /** Name the server gives a new banner; shown in the interface language until the banner is renamed. */
 const DEFAULT_BANNER_NAME = 'Banner chưa đặt tên';
@@ -297,7 +298,10 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
           toast(t('Không nén được, đã tải ảnh chưa nén.'), 'error');
         }
       } else blob = await renderToBlob(doc, scale, type);
-      downloadBlob(blob, `${fileSlug(shownName(banner.name))}${scale === 2 ? '@2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
+      // Named for search engines: the article's URL slug, else the heading on the banner, else the banner's name.
+      const heading = doc.elements.find((e) => e.type === 'text' && e.role === 'title');
+      const base = exportBaseName(banner.sourceUrl, [heading?.type === 'text' ? heading.text : null, banner.name === DEFAULT_BANNER_NAME ? null : banner.name]);
+      downloadBlob(blob, `${base}${scale === 2 ? '-2x' : ''}.${type === 'image/png' ? 'png' : 'jpg'}`);
       if (saved) toast(saved);
     } catch {
       toast(t('Không xuất được ảnh. Vui lòng thử lại.'), 'error');
