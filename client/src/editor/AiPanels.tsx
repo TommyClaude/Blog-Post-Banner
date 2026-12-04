@@ -57,8 +57,8 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes,
   const extraOptions = providers.filter((p) => p.configured && (p.kind === 'image' || p.compare));
   const optionKey = (p: ArtProviderDto) => `${p.id}:${p.model}`;
   // The model is named when it tells two options of one provider apart, or Claude's second model from the first.
-  const optionLabel = (p: ArtProviderDto) =>
-    p.compare || extraOptions.filter((o) => o.id === p.id).length > 1 ? `${p.label} · ${modelName(p.model)}` : p.label;
+  // Every option names its model, as the variants it makes do.
+  const optionLabel = (p: ArtProviderDto) => `${p.label} · ${modelName(p.model)}`;
   const [chosen, setChosen] = useState<string[]>(extraOptions.map(optionKey));
   const [hint, setHint] = useState<string | null>(null);
 
