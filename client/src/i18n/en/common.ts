@@ -1,5 +1,10 @@
 // English text of this part of the interface, keyed by the Vietnamese text shown in the source.
 export const COMMON: Record<string, string> = {
+  // This week's AI spending in the account menu
+  'AI tuần này': 'AI this week',
+  'Đã hết hạn mức. Làm mới lúc 0h {day}.': 'Allowance used up. Starts again {day} at 0:00.',
+  'Làm mới lúc 0h {day}.': 'Starts again {day} at 0:00.',
+  'Không giới hạn': 'No limit',
   // Pagination
   'Phân trang': 'Pagination',
   'Trang trước': 'Previous page',

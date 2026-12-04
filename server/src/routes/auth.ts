@@ -5,6 +5,8 @@ import {
   SESSION_COOKIE, setSessionCookie, toUserDto, verifyPassword, type UserRow,
 } from '../auth';
 import type { Deps } from '../app';
+import type { MyUsageDto } from '../../../shared/api';
+import { nextWeekStart, userWeekSpend, userWeeklyLimit } from '../limits';
 import { now } from '../db';
 import { badRequest, HttpError, parse } from '../http';
 
@@ -14,7 +16,8 @@ const PasswordBody = z.strictObject({ current: z.string().min(1).max(200), next:
 // Checked when the email is unknown, so both cases take about the same time.
 const DUMMY_HASH = `scrypt$32768$8$1$${Buffer.alloc(16).toString('base64')}$${Buffer.alloc(32).toString('base64')}`;
 
-export function authRoutes({ db, config }: Deps): Router {
+export function authRoutes(deps: Deps): Router {
+  const { db, config } = deps;
   const router = Router();
   const loginLimiter = new RateLimiter(10, 15 * 60_000);
 
@@ -42,6 +45,18 @@ export function authRoutes({ db, config }: Deps): Router {
 
   router.get('/me', (req, res) => {
     res.json({ user: req.user ? toUserDto(req.user) : null });
+  });
+
+  // The signed-in user's AI spending this week, for the account menu.
+  router.get('/usage', (req, res) => {
+    const user = requireUser(req);
+    const limit = userWeeklyLimit(deps.settings);
+    const usage: MyUsageDto = {
+      weekCostUsd: userWeekSpend(deps.db, user.id),
+      weeklyLimitUsd: user.role === 'admin' || limit <= 0 ? null : limit,
+      resetsAt: nextWeekStart(),
+    };
+    res.json(usage);
   });
 
   router.post('/password', async (req, res) => {

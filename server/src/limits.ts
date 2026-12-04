@@ -17,6 +17,11 @@ export function weekStart(now = new Date()): string {
   return new Date(monday - WEEK_ZONE_OFFSET_MS).toISOString();
 }
 
+/** The start of next week: when the week's spending starts over. */
+export function nextWeekStart(now = new Date()): string {
+  return new Date(Date.parse(weekStart(now)) + 7 * 24 * 60 * 60_000).toISOString();
+}
+
 /** The weekly limit in USD; 0 means none. */
 export function userWeeklyLimit(settings: Settings): number {
   const saved = Number(settings.get('user_weekly_limit'));

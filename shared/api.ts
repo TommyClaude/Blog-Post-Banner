@@ -28,6 +28,15 @@ export interface AdminUserDto extends UserDto {
   limitResetAt: string | null;
 }
 
+/** What the signed-in user's AI requests cost this week, against their limit. */
+export interface MyUsageDto {
+  weekCostUsd: number;
+  /** The weekly limit in USD; null when the user has none (administrators, or no limit set). */
+  weeklyLimitUsd: number | null;
+  /** When the week's spending starts over (Monday 0:00 Vietnam time), as an ISO timestamp. */
+  resetsAt: string;
+}
+
 export interface AdminUsersDto {
   users: AdminUserDto[];
   /** Weekly AI spending limit of each user, in USD; 0 for none. Administrators have no limit. */

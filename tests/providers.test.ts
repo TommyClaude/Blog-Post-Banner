@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { variantSource, type AdminUserDto, type AdminUsersDto, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type ModelVotesDto, type VariantDto } from '../shared/api';
+import { variantSource, type AdminUserDto, type AdminUsersDto, type AiSettingsDto, type MyUsageDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type ModelVotesDto, type VariantDto } from '../shared/api';
 import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { briefForPictures, cleanImage, imagePrompt } from '../server/src/ai/images';
@@ -699,6 +699,13 @@ describe('weekly limit of each user', () => {
     mock.reply({ blocks: [answer()] });
     const allowed = await bob.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE });
     expect(allowed.status).toBe(200);
+
+    // The user sees their own spending in the account menu.
+    const usage = (await bob.json<MyUsageDto>('GET', '/api/auth/usage')).data;
+    expect(usage).toMatchObject({ weeklyLimitUsd: 30 });
+    expect(usage.weekCostUsd).toBeGreaterThanOrEqual(0);
+    expect(Date.parse(usage.resetsAt)).toBeGreaterThan(Date.now());
+    expect((await admin.json<MyUsageDto>('GET', '/api/auth/usage')).data.weeklyLimitUsd).toBeNull();
 
     // Administrators have no limit; only administrators manage it.
     expect((await bob.json('PUT', '/api/admin/users/limit', { weeklyLimitUsd: 0 })).status).toBe(403);

@@ -2,10 +2,11 @@
 import { BadgeCheck, ChevronDown, Images, KeyRound, LogOut, Palette, Sparkles, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import type { MyUsageDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { roleName, useAuth } from '../auth';
-import { t } from '../i18n';
-import { Button, ErrorNote, Field, Modal, LangToggle, ThemeToggle, toast } from './ui';
+import { locale, t } from '../i18n';
+import { Button, cx, ErrorNote, Field, Modal, LangToggle, ThemeToggle, toast } from './ui';
 
 function PasswordDialog({ onClose }: { onClose(): void }) {
   const [current, setCurrent] = useState('');
@@ -66,6 +67,20 @@ export function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [usage, setUsage] = useState<MyUsageDto | null>(null);
+
+  // This week's AI spending, read afresh each time the menu opens. Weeks follow Vietnam time, so its date is shown in it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    let cancelled = false;
+    api.get<MyUsageDto>('/api/auth/usage').then(
+      (u) => !cancelled && setUsage(u),
+      () => !cancelled && setUsage(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -119,6 +134,7 @@ export function Shell() {
                 <br />
                 {roleName(user.role)}
               </div>
+              {usage && <UsageNote usage={usage} />}
               <button
                 type="button"
                 role="menuitem"
@@ -140,6 +156,35 @@ export function Shell() {
         <Outlet />
       </main>
       {passwordOpen && <PasswordDialog onClose={() => setPasswordOpen(false)} />}
+    </div>
+  );
+}
+
+/** Dollars with cents: "$12.40". */
+const usd = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** This week's AI spending in the account menu: amount, a bar against the limit, and when it starts over. */
+function UsageNote({ usage }: { usage: MyUsageDto }) {
+  const limit = usage.weeklyLimitUsd;
+  const share = limit ? Math.min(1, usage.weekCostUsd / limit) : 0;
+  const state = !limit ? '' : share >= 1 ? 'is-over' : share >= 0.8 ? 'is-near' : '';
+  const resets = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(usage.resetsAt));
+  return (
+    <div className={cx('menu-usage', state)}>
+      <div className="menu-usage-head">
+        <span>{t('AI tuần này')}</span>
+        <strong>{limit ? `${usd(usage.weekCostUsd)} / ${usd(limit)}` : usd(usage.weekCostUsd)}</strong>
+      </div>
+      {limit ? (
+        <>
+          <span className="menu-usage-bar">
+            <span style={{ width: `${Math.round(share * 100)}%` }} />
+          </span>
+          <small>{share >= 1 ? t('Đã hết hạn mức. Làm mới lúc 0h {day}.', { day: resets }) : t('Làm mới lúc 0h {day}.', { day: resets })}</small>
+        </>
+      ) : (
+        <small>{t('Không giới hạn')}</small>
+      )}
     </div>
   );
 }

@@ -584,6 +584,51 @@ td > .tag:first-child {
   font-size: 12px;
   line-height: 1.5;
 }
+/* The account menu's line on this week's AI spending */
+.menu-usage {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.menu-usage-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted-strong);
+  white-space: nowrap;
+}
+.menu-usage-head strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.menu-usage small {
+  color: var(--muted);
+}
+.menu-usage-bar {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.menu-usage-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+}
+.menu-usage.is-near .menu-usage-bar span {
+  background: #d9822b;
+}
+.menu-usage.is-over .menu-usage-bar span {
+  background: var(--danger);
+}
+.menu-usage.is-over .menu-usage-head strong,
+.menu-usage.is-over small {
+  color: var(--danger);
+}
 .menu-assets {
   display: grid;
   grid-template-columns: repeat(3, 78px);
