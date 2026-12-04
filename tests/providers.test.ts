@@ -639,6 +639,8 @@ describe('quality of the results', () => {
     expect(openai().quality).toBe('high');
     expect(gemini().generation_config).toEqual({ thinking_level: 'high' });
     expect(mock.requests[0].body.output_config.effort).toBe('high');
+    // Higher efforts think longer, so they get more room before the answer would be cut off.
+    expect(mock.requests[0].body.max_tokens).toBe(48000);
 
     await admin.json('PUT', '/api/admin/ai/openai', { quality: null });
     await admin.json('PUT', '/api/admin/ai/gemini', { quality: null });

@@ -128,7 +128,7 @@ export async function askDesigner<T>(
   const start = () =>
     ai.stream(
       {
-        max_tokens: 32000,
+        max_tokens: ai.maxTokens,
         system: [{ type: 'text', text: AUTO_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: [...pack, { type: 'text', text: request }] }],
         output_config: { format: { type: 'json_schema', schema: autoOutputSchema(input.style.config, (input.request.brandLogos ?? []).map((b) => b.key)) } },
@@ -155,7 +155,10 @@ export async function askDesigner<T>(
     try {
       // A refusal comes back as a normal response; its content is empty or partial.
       if (message.stop_reason === 'refusal') throw new AiError('AI từ chối tạo banner cho nội dung này. Hãy thử với một bài viết khác.', 'refusal');
-      if (message.stop_reason === 'max_tokens') throw new InvalidOutput('The answer was cut off');
+      // Cut off for length: asking again would run out the same way, so the user hears why at once.
+      if (message.stop_reason === 'max_tokens') {
+        throw new AiError('AI suy nghĩ quá lâu nên câu trả lời bị cắt trước khi vẽ xong. Hãy giảm Effort của Claude trong Cài đặt AI (khuyên dùng high) rồi tạo lại.', 'max_tokens');
+      }
       let output: AutoOutput;
       try {
         output = AutoOutput.parse(JSON.parse(messageText(message)));

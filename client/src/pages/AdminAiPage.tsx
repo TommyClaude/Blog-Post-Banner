@@ -31,8 +31,8 @@ const EFFORTS: Array<{ value: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; label
   { value: 'low', label: 'low — nhanh và rẻ nhất' },
   { value: 'medium', label: 'medium — cân bằng (mặc định)' },
   { value: 'high', label: 'high — kỹ hơn, khuyên dùng khi cần hình đẹp' },
-  { value: 'xhigh', label: 'xhigh — rất kỹ' },
-  { value: 'max', label: 'max — kỹ nhất, chậm và tốn nhất' },
+  { value: 'xhigh', label: 'xhigh — rất kỹ, chậm (vài phút mỗi mẫu)' },
+  { value: 'max', label: 'max — chậm nhất (có thể hơn 10 phút), không khuyên dùng' },
 ];
 
 /** "" stands for "use the default", which the server stores as null. */
@@ -198,7 +198,7 @@ function ProviderCard({ provider, hidden, onChange }: { provider: ProviderSettin
             label={
               <>
                 {t('Effort (mức suy nghĩ)')}
-                <Tip text={t('Claude suy nghĩ kỹ đến đâu trước khi viết tiêu đề và vẽ hình. Effort cao hơn thường cho bố cục và hình đẹp hơn, nhưng chậm hơn và tốn nhiều token hơn.')} />
+                <Tip text={t('Claude suy nghĩ kỹ đến đâu khi vẽ hình minh họa. Effort cao hơn thường cho bố cục và hình đẹp hơn, nhưng chậm hơn và tốn nhiều token hơn.')} />
               </>
             }
           >

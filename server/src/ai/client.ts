@@ -85,6 +85,15 @@ export class AiService {
     return this.client;
   }
 
+  /**
+   * Output tokens one request may use. Thinking counts against them, and at the higher efforts Claude
+   * thinks long enough that 32,000 would cut the answer off before the drawing is complete.
+   */
+  get maxTokens(): number {
+    const effort = this.effort;
+    return effort === 'max' || effort === 'xhigh' ? 96_000 : effort === 'high' ? 48_000 : 32_000;
+  }
+
   /** The effort sent with each request: the one chosen on the settings page, else AI_EFFORT. */
   get effort(): Effort | null {
     return this.settings?.effort() ?? this.config.effort;

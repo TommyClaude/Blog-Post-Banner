@@ -150,7 +150,7 @@ export async function runChat(deps: Deps, user: UserRow, bannerId: number, body:
         () =>
           ai.stream(
             {
-              max_tokens: 32000,
+              max_tokens: deps.ai.maxTokens,
               system: [{ type: 'text', text: CHAT_SYSTEM, cache_control: { type: 'ephemeral' } }],
               tools: TOOL_DEFINITIONS,
               messages,

@@ -109,6 +109,7 @@ export const EN_EXACT: Record<string, string> = {
   'Đang đọc bài viết…': 'Reading the article…',
   'Hãy nhập link bài viết hoặc dán nội dung bài viết.': 'Enter an article link or paste the article text.',
   'AI đang lên ý tưởng…': 'AI is coming up with ideas…',
+  'AI suy nghĩ quá lâu nên câu trả lời bị cắt trước khi vẽ xong. Hãy giảm Effort của Claude trong Cài đặt AI (khuyên dùng high) rồi tạo lại.': "AI thought for so long that its answer was cut off before the drawing was done. Lower Claude's Effort in AI settings (high is recommended) and try again.",
   'Bản vẽ chưa đạt, AI đang vẽ lại…': "The drawing wasn't good enough, AI is redrawing it…",
   'AI đang vẽ hình minh họa…': 'AI is drawing the illustration…',
   'AI từ chối tạo banner cho nội dung này. Hãy thử với một bài viết khác.': 'AI declined to create a banner for this content. Try a different article.',

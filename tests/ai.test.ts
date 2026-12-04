@@ -151,11 +151,20 @@ describe('auto mode', () => {
     expect(ok.events.some((e) => e.type === 'status' && e.message.includes('vẽ lại'))).toBe(true);
     expect(mock.requests).toHaveLength(2);
 
-    mock.reply({ blocks: [answer({ svg: "<svg viewBox='0 0 10 10'><rect width='5' height='5' fill='none'/></svg>" })] });
-    mock.reply({ blocks: [answer()], stopReason: 'max_tokens' });
+    const empty = "<svg viewBox='0 0 10 10'><rect width='5' height='5' fill='none'/></svg>";
+    mock.reply({ blocks: [answer({ svg: empty })] });
+    mock.reply({ blocks: [answer({ svg: empty })] });
     const failed = await user.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {});
     expect(failed.events.at(-1)).toEqual({ type: 'error', message: 'AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.' });
     expect((await reload(banner.id)).variantCount).toBe(2);
+
+    // An answer cut off for length is not asked for again: it would run out the same way.
+    mock.requests.length = 0;
+    mock.reply({ blocks: [answer()], stopReason: 'max_tokens' });
+    const cut = await user.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {});
+    expect(cut.events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('Effort') });
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0].body.max_tokens).toBe(32000);
   });
 
   it('reports a refusal and API failures in plain words', async () => {
