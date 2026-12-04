@@ -39,6 +39,46 @@ export function Grid({ children }: { children: ReactNode }) {
 }
 
 /** Colours that are likely to be wanted next: the banner's own, plus white and near-black. */
+/** What a logo image looks like, measured once per image on a small copy: whether it brings its own background
+ * (mostly opaque: an app icon, a disc) and whether its ink is light (a white wordmark). */
+const logoLooks = new Map<string, Promise<{ ownBackground: boolean; light: boolean } | null>>();
+
+function measureLogo(url: string): Promise<{ ownBackground: boolean; light: boolean } | null> {
+  let look = logoLooks.get(url);
+  if (!look) {
+    look = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = 64;
+          const h = Math.max(1, Math.round((64 * img.naturalHeight) / img.naturalWidth));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 0, w, h);
+          const px = ctx.getImageData(0, 0, w, h).data;
+          let opaque = 0;
+          let light = 0;
+          for (let i = 0; i < px.length; i += 4) {
+            if (px[i + 3] <= 200) continue;
+            opaque++;
+            if (px[i] > 220 && px[i + 1] > 220 && px[i + 2] > 220) light++;
+          }
+          // The same share the server uses when it places logos on pictures.
+          resolve({ ownBackground: opaque / (w * h) >= 0.6, light: opaque > 0 && light / opaque > 0.6 });
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    logoLooks.set(url, look);
+  }
+  return look;
+}
+
 /** Brand colours offered for the plate behind a logo, measured from the Woo and YayCommerce logo files. */
 const WOO_PURPLE = '#873eff';
 const YAY_YELLOW = '#ffc900';
@@ -237,8 +277,12 @@ function ImageFields({ el }: { el: ImageElement }) {
     return asset ? { src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name } : {};
   };
 
-  const pickAsset = (asset: StyleAsset) => {
+  const pickAsset = async (asset: StyleAsset) => {
     const r2 = (n: number) => Math.round(n * 100) / 100;
+    // A bare logo (a wordmark with nothing around it) gets a plate so it reads on the banner: white behind coloured
+    // letters, the Woo purple (or a dark tone) behind white ones. A logo on its own tile or disc needs none.
+    const look = el.role === 'mark' ? await measureLogo(fileUrl(asset.fileId)) : null;
+    const plateFill = look && !look.ownBackground ? (look.light ? (asset.key.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff') : null;
     if (el.role === 'logo' && asset.box) {
       // A logo variant goes to its own place.
       store.getState().patch(el.id, { ...asset.box, plate: undefined, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
@@ -252,8 +296,9 @@ function ImageFields({ el }: { el: ImageElement }) {
     const w = el.role === 'mark' ? Math.sqrt(inner.w * inner.h * ratio) : inner.w;
     const h = w / ratio;
     const sized = { ...inner, x: r2(inner.x + (inner.w - w) / 2), y: r2(inner.y + (inner.h - h) / 2), w: r2(w), h: r2(h) };
-    const next = el.plate ? withPlate(sized, true, el.plate.fill) : sized;
-    store.getState().patch(el.id, { x: next.x, y: next.y, w: next.w, h: next.h, plate: next.plate, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
+    const fill = look ? plateFill : (el.plate?.fill ?? null);
+    const next = fill ? withPlate(sized, true, fill) : sized;
+    store.getState().patch(el.id, { x: next.x, y: next.y, w: next.w, h: next.h, plate: 'plate' in next ? next.plate : undefined, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
   };
 
   const upload = async (file: File) => {
@@ -272,7 +317,7 @@ function ImageFields({ el }: { el: ImageElement }) {
 
   return (
     <Section title={kind === 'logo' ? t('Đổi logo') : kind === 'mark' ? t('Đổi logo phụ') : t('Ảnh')}>
-      <AssetPicker assets={choices} current={el.assetKey} onPick={pickAsset} />
+      <AssetPicker assets={choices} current={el.assetKey} onPick={(asset) => void pickAsset(asset)} />
       <input
         ref={fileInput}
         type="file"
