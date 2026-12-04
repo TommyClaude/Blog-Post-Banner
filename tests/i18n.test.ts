@@ -15,6 +15,8 @@ const ROOT = path.resolve(__dirname, '..');
 
 /** One Vietnamese message for each pattern of EN_PATTERNS, with the English it must become. */
 const SAMPLES: Array<[string, string]> = [
+  ['AI trả về hình minh họa không dùng được (SVG có quá nhiều phần tử). Hãy bấm tạo lại.', "AI returned an illustration that can't be used (The SVG has too many elements). Please generate again."],
+  ['Dữ liệu không hợp lệ: elements.0.w Too small', 'Invalid data: elements.0.w Too small'],
   ['Thư viện đã có logo cho "Shopify"', 'The library already has a logo for "Shopify"'],
   // parse(): custom zod messages, with and without a path, then any other issue
   ['Dữ liệu không hợp lệ (Màu phải có dạng #rrggbb)', 'Invalid data (Colors must be in #rrggbb format)'],
@@ -118,7 +120,7 @@ describe('translation table', () => {
   it('has no English left in Vietnamese or Vietnamese in English', () => {
     const vietnamese = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
     for (const en of Object.values(EN_EXACT)) expect(en, en).not.toMatch(vietnamese);
-    for (const [, en] of EN_PATTERNS) expect(en, en).not.toMatch(vietnamese);
+    for (const [, en] of EN_PATTERNS) if (typeof en === 'string') expect(en, en).not.toMatch(vietnamese);
   });
 
   it('covers every fixed message thrown in the server source', () => {

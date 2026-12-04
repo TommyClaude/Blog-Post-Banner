@@ -155,7 +155,9 @@ describe('auto mode', () => {
     mock.reply({ blocks: [answer({ svg: empty })] });
     mock.reply({ blocks: [answer({ svg: empty })] });
     const failed = await user.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, {});
-    expect(failed.events.at(-1)).toEqual({ type: 'error', message: 'AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.' });
+    expect(failed.events.at(-1)).toEqual({ type: 'error', message: 'AI trả về hình minh họa không dùng được (Hình minh họa không có nội dung nhìn thấy được). Hãy bấm tạo lại.' });
+    // The second attempt was told what went wrong with the first.
+    expect(JSON.stringify(mock.requests.at(-1)!.body.messages[0].content.at(-1))).toContain('Hình minh họa không có nội dung nhìn thấy được');
     expect((await reload(banner.id)).variantCount).toBe(2);
 
     // An answer cut off for length is not asked for again: it would run out the same way.

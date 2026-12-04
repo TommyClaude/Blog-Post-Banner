@@ -113,7 +113,7 @@ export const EN_EXACT: Record<string, string> = {
   'Bản vẽ chưa đạt, AI đang vẽ lại…': "The drawing wasn't good enough, AI is redrawing it…",
   'AI đang vẽ hình minh họa…': 'AI is drawing the illustration…',
   'AI từ chối tạo banner cho nội dung này. Hãy thử với một bài viết khác.': 'AI declined to create a banner for this content. Try a different article.',
-  'AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.': "AI returned an illustration that can't be used. Please generate again.",
+  'Câu trả lời không đúng định dạng JSON yêu cầu': "The answer wasn't in the required JSON format",
   'Không tìm thấy mẫu hiện tại của banner.': "Couldn't find the banner's current variant.",
   'AI đang vẽ thêm mẫu…': 'AI is drawing more variants…',
 
@@ -163,7 +163,10 @@ const literal = (s: string) => s.replace(/\$/g, '$$$$');
 /** parse() in server/src/http.ts: `Dữ liệu không hợp lệ (${path}: ${message})`, the path being optional. */
 const INVALID_DATA = '^Dữ liệu không hợp lệ \\(((?:.*?: )?)';
 
-export const EN_PATTERNS: Array<[RegExp, string]> = [
+export const EN_PATTERNS: Array<[RegExp, string | ((translate: (message: string) => string, ...groups: string[]) => string)]> = [
+  // The reason is itself a message: it is translated too.
+  [/^AI trả về hình minh họa không dùng được \((.+)\)\. Hãy bấm tạo lại\.$/s, (tr, reason) => `AI returned an illustration that can't be used (${tr(reason)}). Please generate again.`],
+  [/^Dữ liệu không hợp lệ: (.*)$/s, (_tr, detail) => `Invalid data: ${detail}`],
   [/^Thư viện đã có logo cho "(.*)"$/, 'The library already has a logo for "$1"'],
   // -- parse() validation messages, custom zod message first, then any other (zod's own messages are English)
   ...Object.entries(ZOD_MESSAGES).map(([vi, en]): [RegExp, string] => [new RegExp(`${INVALID_DATA}${escapeRegExp(vi)}\\)$`), `Invalid data ($1${literal(en)})`]),

@@ -125,12 +125,25 @@ export async function askDesigner<T>(
   const { ai } = deps;
   const pack = await stylePack(input.style, deps.files, serverMeasurer, deps.config.ai.maxReferences);
   const request = autoRequestText(input.request);
+  // A second attempt is told what was wrong with the first, so it fixes that instead of repeating it.
+  let problem: string | null = null;
   const start = () =>
     ai.stream(
       {
         max_tokens: ai.maxTokens,
         system: [{ type: 'text', text: AUTO_SYSTEM, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: [...pack, { type: 'text', text: request }] }],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...pack,
+              { type: 'text', text: request },
+              ...(problem
+                ? [{ type: 'text' as const, text: `<previous_attempt>\nYour previous answer to this request could not be used: ${problem}\nAnswer again and make sure this does not happen again; keep the illustration within the limits above.\n</previous_attempt>` }]
+                : []),
+            ],
+          },
+        ],
         output_config: { format: { type: 'json_schema', schema: autoOutputSchema(input.style.config, (input.request.brandLogos ?? []).map((b) => b.key)) } },
       },
       input.signal,
@@ -163,17 +176,21 @@ export async function askDesigner<T>(
       try {
         output = AutoOutput.parse(JSON.parse(messageText(message)));
       } catch {
-        throw new InvalidOutput('The answer is not the expected JSON');
+        throw new InvalidOutput('Câu trả lời không đúng định dạng JSON yêu cầu');
       }
       try {
         return await build(output);
       } catch (err) {
-        if (err instanceof SvgError || err instanceof z.ZodError) throw new InvalidOutput(err.message);
+        if (err instanceof SvgError) throw new InvalidOutput(err.message);
+        if (err instanceof z.ZodError) throw new InvalidOutput(`Dữ liệu không hợp lệ: ${err.issues[0]?.path.join('.') ?? ''} ${err.issues[0]?.message ?? ''}`.trim());
         throw err;
       }
     } catch (err) {
       if (!(err instanceof InvalidOutput)) throw err;
-      if (attempt >= 2) throw new AiError('AI trả về hình minh họa không dùng được. Hãy bấm tạo lại.', 'invalid_output');
+      const reason = err.message.slice(0, 200);
+      console.warn(`Auto design attempt ${attempt} rejected: ${reason}`);
+      if (attempt >= 2) throw new AiError(`AI trả về hình minh họa không dùng được (${reason}). Hãy bấm tạo lại.`, 'invalid_output');
+      problem = reason;
     }
   }
 }

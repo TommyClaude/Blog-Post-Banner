@@ -16,7 +16,9 @@ export function translate(lang: Lang, message: string): string {
   const exact = EN_EXACT[message];
   if (exact !== undefined) return exact;
   for (const [pattern, english] of EN_PATTERNS) {
-    if (pattern.test(message)) return message.replace(pattern, english);
+    const match = message.match(pattern);
+    if (!match) continue;
+    return typeof english === 'string' ? message.replace(pattern, english) : english((m) => translate(lang, m), ...match.slice(1));
   }
   return message;
 }
