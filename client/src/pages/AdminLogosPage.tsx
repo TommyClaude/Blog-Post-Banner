@@ -3,8 +3,11 @@ import { Search, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { BrandLogoDto, BrandLookupDto } from '../../../shared/api';
 import { api, errorMessage } from '../api';
-import { Button, confirmDialog, ErrorNote, Field, IconButton, Spinner, Tip, toast } from '../components/ui';
+import { Button, confirmDialog, cx, ErrorNote, Field, IconButton, Spinner, Tip, toast } from '../components/ui';
 import { t } from '../i18n';
+
+/** Image types a library logo can be. */
+const LOGO_TYPES = ['image/svg+xml', 'image/png', 'image/webp'];
 
 function AddLogo({ onAdded }: { onAdded(logo: BrandLogoDto): void }) {
   const [file, setFile] = useState<File | null>(null);
@@ -13,7 +16,16 @@ function AddLogo({ onAdded }: { onAdded(logo: BrandLogoDto): void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const preview = file ? URL.createObjectURL(file) : null;
+
+  // A file chosen in the dialog or dropped on the box; only the image types the library takes.
+  const take = (picked: File | null | undefined) => {
+    if (!picked) return;
+    if (!LOGO_TYPES.includes(picked.type)) return setError(t('Chỉ nhận file SVG, PNG hoặc WebP.'));
+    setError(null);
+    setFile(picked);
+  };
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
   const submit = async (e: FormEvent) => {
@@ -43,11 +55,35 @@ function AddLogo({ onAdded }: { onAdded(logo: BrandLogoDto): void }) {
 
   return (
     <form className="logo-add" onSubmit={(e) => void submit(e)}>
-      <button type="button" className="logo-drop" onClick={() => fileRef.current?.click()}>
+      <button
+        type="button"
+        className={cx('logo-drop', dragging && 'is-dragging')}
+        onClick={() => fileRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          take(e.dataTransfer.files[0]);
+        }}
+      >
         {preview ? <img src={preview} alt="" /> : <Upload size={20} />}
-        <span>{file ? file.name : t('Chọn file logo (SVG hoặc PNG nền trong suốt)')}</span>
+        <span>{file ? file.name : t('Kéo thả hoặc chọn file logo (SVG hoặc PNG nền trong suốt)')}</span>
       </button>
-      <input ref={fileRef} type="file" accept="image/svg+xml,image/png,image/webp" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept={LOGO_TYPES.join(',')}
+        hidden
+        onChange={(e) => {
+          take(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       <Field label={t('Tên thương hiệu')}>
         <input className="input" value={name} maxLength={60} placeholder="Shopify" onChange={(e) => setName(e.target.value)} />
       </Field>

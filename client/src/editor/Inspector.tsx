@@ -39,44 +39,17 @@ export function Grid({ children }: { children: ReactNode }) {
 }
 
 /** Colours that are likely to be wanted next: the banner's own, plus white and near-black. */
-/** What a logo image looks like, measured once per image on a small copy: whether it brings its own background
- * (mostly opaque: an app icon, a disc) and whether its ink is light (a white wordmark). */
-const logoLooks = new Map<string, Promise<{ ownBackground: boolean; light: boolean } | null>>();
+/**
+ * How a logo looks, from what the style already knows about it, at once (no image to load): a long, flat logo is a
+ * wordmark with nothing around it, a square or round one sits on its own tile or disc; a "-white" one has white ink.
+ */
+function logoLook(asset: { key?: string; width: number; height: number }): { ownBackground: boolean; light: boolean } {
+  return { ownBackground: asset.width / asset.height < 2, light: Boolean(asset.key?.endsWith('-white')) };
+}
 
-function measureLogo(url: string): Promise<{ ownBackground: boolean; light: boolean } | null> {
-  let look = logoLooks.get(url);
-  if (!look) {
-    look = new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const w = 64;
-          const h = Math.max(1, Math.round((64 * img.naturalHeight) / img.naturalWidth));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d')!;
-          ctx.drawImage(img, 0, 0, w, h);
-          const px = ctx.getImageData(0, 0, w, h).data;
-          let opaque = 0;
-          let light = 0;
-          for (let i = 0; i < px.length; i += 4) {
-            if (px[i + 3] <= 200) continue;
-            opaque++;
-            if (px[i] > 220 && px[i + 1] > 220 && px[i + 2] > 220) light++;
-          }
-          // The same share the server uses when it places logos on pictures.
-          resolve({ ownBackground: opaque / (w * h) >= 0.6, light: opaque > 0 && light / opaque > 0.6 });
-        } catch {
-          resolve(null);
-        }
-      };
-      img.onerror = () => resolve(null);
-      img.src = url;
-    });
-    logoLooks.set(url, look);
-  }
-  return look;
+/** The plate colour that shows a logo: the Woo purple (or a dark tone) behind white ink, white behind anything else. */
+function plateFillFor(key: string | undefined, light: boolean): string {
+  return light ? (key?.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff';
 }
 
 /** Brand colours offered for the plate behind a logo, measured from the Woo and YayCommerce logo files. */
@@ -279,19 +252,18 @@ function ImageFields({ el }: { el: ImageElement }) {
 
   // A plate switched on by hand takes the colour that shows the logo: the Woo purple (or a dark tone) behind
   // white letters, white behind anything else.
-  const togglePlate = async (on: boolean) => {
-    const look = on ? await measureLogo(el.src) : null;
-    const fill = look?.light ? (el.assetKey?.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff';
+  const togglePlate = (on: boolean) => {
+    const fill = plateFillFor(el.assetKey, Boolean(el.assetKey?.endsWith('-white')));
     store.getState().change((doc) => ({ ...doc, elements: doc.elements.map((x) => (x.id === el.id && x.type === 'image' ? withPlate(x, on, fill) : x)) }));
   };
 
-  const pickAsset = async (asset: StyleAsset) => {
+  const pickAsset = (asset: StyleAsset) => {
     const r2 = (n: number) => Math.round(n * 100) / 100;
     // A bare logo (a wordmark with nothing around it) gets a plate so it reads on the banner: white behind coloured
     // letters, the Woo purple (or a dark tone) behind white ones. A logo on its own tile or disc needs none.
     // When the image cannot be measured, its shape decides: a long, flat logo is a wordmark with nothing around it.
-    const look = el.role === 'mark' ? ((await measureLogo(fileUrl(asset.fileId))) ?? { ownBackground: asset.width / asset.height < 2, light: asset.key.endsWith('-white') }) : null;
-    const plateFill = look && !look.ownBackground ? (look.light ? (asset.key.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff') : null;
+    const look = el.role === 'mark' ? logoLook(asset) : null;
+    const plateFill = look && !look.ownBackground ? plateFillFor(asset.key, look.light) : null;
     if (el.role === 'logo' && asset.box) {
       // A logo variant goes to its own place.
       store.getState().patch(el.id, { ...asset.box, plate: undefined, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
@@ -326,7 +298,7 @@ function ImageFields({ el }: { el: ImageElement }) {
 
   return (
     <Section title={kind === 'logo' ? t('Đổi logo') : kind === 'mark' ? t('Đổi logo phụ') : t('Ảnh')}>
-      <AssetPicker assets={choices} current={el.assetKey} onPick={(asset) => void pickAsset(asset)} />
+      <AssetPicker assets={choices} current={el.assetKey} onPick={pickAsset} />
       <input
         ref={fileInput}
         type="file"
@@ -342,7 +314,7 @@ function ImageFields({ el }: { el: ImageElement }) {
         {t('Tải ảnh khác lên')}
       </Button>
       <label className="check" title={t('Một tấm nền bo góc có bóng nhẹ phía sau ảnh, để logo dễ nhìn khi đặt trên hình nhiều chi tiết.')}>
-        <input type="checkbox" checked={Boolean(el.plate)} onChange={(e) => void togglePlate(e.target.checked)} />
+        <input type="checkbox" checked={Boolean(el.plate)} onChange={(e) => togglePlate(e.target.checked)} />
         <span>{t('Nền quanh ảnh')}</span>
       </label>
       {el.plate && (
