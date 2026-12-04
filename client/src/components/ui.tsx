@@ -255,7 +255,7 @@ export function Credit() {
   return (
     <p className="credit">
       <span>
-        Vibe coded by <strong>Tommy</strong> from YayCommerce
+        Vibe coded by <strong>someone</strong> from YayCommerce
       </span>
       <span className="credit-sep" aria-hidden="true">
         —
