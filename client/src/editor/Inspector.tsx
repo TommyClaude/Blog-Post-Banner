@@ -289,7 +289,8 @@ function ImageFields({ el }: { el: ImageElement }) {
     const r2 = (n: number) => Math.round(n * 100) / 100;
     // A bare logo (a wordmark with nothing around it) gets a plate so it reads on the banner: white behind coloured
     // letters, the Woo purple (or a dark tone) behind white ones. A logo on its own tile or disc needs none.
-    const look = el.role === 'mark' ? await measureLogo(fileUrl(asset.fileId)) : null;
+    // When the image cannot be measured, its shape decides: a long, flat logo is a wordmark with nothing around it.
+    const look = el.role === 'mark' ? ((await measureLogo(fileUrl(asset.fileId))) ?? { ownBackground: asset.width / asset.height < 2, light: asset.key.endsWith('-white') }) : null;
     const plateFill = look && !look.ownBackground ? (look.light ? (asset.key.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff') : null;
     if (el.role === 'logo' && asset.box) {
       // A logo variant goes to its own place.
