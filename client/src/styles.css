@@ -2590,3 +2590,82 @@ textarea.brief {
 .limit-currency {
   color: var(--muted);
 }
+
+/* Narrow screens: the top bar keeps to the screen's width (icons only, the labels as tooltips) */
+@media (max-width: 960px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .brand-name,
+  .topnav-label,
+  .account-name {
+    display: none;
+  }
+  .topnav {
+    /* Whatever still does not fit scrolls sideways instead of widening the page. */
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topnav a {
+    flex: none;
+    padding: 0 9px;
+  }
+  .page {
+    padding: 24px 16px 56px;
+  }
+  .page-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .page-actions .search {
+    flex: 1;
+    min-width: 0;
+  }
+  .feature-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* Narrow screens: the editor becomes one scrolling column: the canvas and its variants, then the AI panel,
+   then the properties. */
+@media (max-width: 1100px) {
+  .editor {
+    height: auto;
+    min-height: 100%;
+    min-width: 0;
+    overflow: visible;
+  }
+  .editor-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 12px;
+  }
+  .editor-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .editor-main {
+    order: -1;
+  }
+  .stage-area {
+    flex: none;
+    /* The banner's own proportions (1200 × 628) plus room around it. */
+    height: calc(52vw + 64px);
+  }
+  .variants {
+    overflow-x: auto;
+  }
+  .side-left,
+  .side-right {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .side-scroll {
+    overflow: visible;
+  }
+  .side-fill {
+    height: 70vh;
+  }
+}

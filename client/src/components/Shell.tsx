@@ -96,25 +96,25 @@ export function Shell() {
       <header className="topbar">
         <NavLink to="/" className="brand">
           <img src="/favicon.svg" alt="" width={26} height={26} />
-          <span>Banner Studio</span>
+          <span className="brand-name">Banner Studio</span>
         </NavLink>
         <nav className="topnav">
-          <NavLink to="/" end>
-            <Images size={16} /> {t('Banner của tôi')}
+          <NavLink to="/" end title={t('Banner của tôi')}>
+            <Images size={16} /> <span className="topnav-label">{t('Banner của tôi')}</span>
           </NavLink>
           {user.role === 'admin' && (
             <>
-              <NavLink to="/admin/users">
-                <Users size={16} /> {t('Người dùng')}
+              <NavLink to="/admin/users" title={t('Người dùng')}>
+                <Users size={16} /> <span className="topnav-label">{t('Người dùng')}</span>
               </NavLink>
-              <NavLink to="/admin/styles">
-                <Palette size={16} /> {t('Style')}
+              <NavLink to="/admin/styles" title={t('Style')}>
+                <Palette size={16} /> <span className="topnav-label">{t('Style')}</span>
               </NavLink>
-              <NavLink to="/admin/logos">
-                <BadgeCheck size={16} /> {t('Logo thương hiệu')}
+              <NavLink to="/admin/logos" title={t('Logo thương hiệu')}>
+                <BadgeCheck size={16} /> <span className="topnav-label">{t('Logo thương hiệu')}</span>
               </NavLink>
-              <NavLink to="/admin/ai">
-                <Sparkles size={16} /> {t('Cài đặt AI')}
+              <NavLink to="/admin/ai" title={t('Cài đặt AI')}>
+                <Sparkles size={16} /> <span className="topnav-label">{t('Cài đặt AI')}</span>
               </NavLink>
             </>
           )}
