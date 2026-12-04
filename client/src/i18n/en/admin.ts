@@ -222,8 +222,8 @@ export const ADMIN: Record<string, string> = {
   'Nano Banana Pro — cao cấp, giá gấp bốn': 'Nano Banana Pro — premium, four times the price',
 
   // Sign-in (LoginPage)
-  'Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản quản trị viên đã cấp cho bạn.':
-    'Design banners for blog posts. Sign in with the account your admin gave you.',
+  'Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản chị Bean đã cấp cho bạn.':
+    'A banner design tool for blog posts. Sign in with the account Bean gave you.',
   'Đăng nhập': 'Sign in',
 
   // Top bar and password change (Shell)

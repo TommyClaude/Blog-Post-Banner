@@ -40,7 +40,7 @@ export function LoginPage() {
           <img src="/favicon.svg" alt="" width={32} height={32} />
           <span>Banner Studio</span>
         </div>
-        <p className="login-intro">{t('Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản quản trị viên đã cấp cho bạn.')}</p>
+        <p className="login-intro">{t('Công cụ thiết kế banner cho bài viết blog. Đăng nhập bằng tài khoản chị Bean đã cấp cho bạn.')}</p>
         <Field label="Email">
           <input className="input" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
