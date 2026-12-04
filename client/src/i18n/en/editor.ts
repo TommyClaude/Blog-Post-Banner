@@ -210,6 +210,7 @@ export const EDITOR: Record<string, string> = {
   'Độ đậm nền badge (%)': 'Badge box opacity (%)',
   'Nền quanh ảnh': 'Plate behind the picture',
   'Màu nền quanh ảnh': 'Plate colour',
+  'Độ dày nền (px)': 'Plate thickness (px)',
   'Một tấm nền bo góc có bóng nhẹ phía sau ảnh, để logo dễ nhìn khi đặt trên hình nhiều chi tiết.': 'A rounded plate with a soft shadow behind the picture, so a logo stays legible on a busy illustration.',
   'Thời gian đã chạy': 'Time elapsed',
   'Nén ảnh': 'Compress',

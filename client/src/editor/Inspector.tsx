@@ -1,7 +1,7 @@
 // Properties of the selected element, or of the banner when nothing is selected.
 import { ArrowDown, ArrowUp, BringToFront, Copy, Eye, EyeOff, Lock, LockOpen, SendToBack, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { alphaOf, applyPalette, matchPalette, paletteForBackground, readableOn, replaceSvgColor, shownOn, svgColors, withAlpha, withPlate } from '../../../shared/doc';
+import { alphaOf, applyPalette, contrastRatio, matchPalette, paletteForBackground, readableOn, replaceSvgColor, shownOn, svgColors, withAlpha, withPlate } from '../../../shared/doc';
 import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
 import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
@@ -39,6 +39,10 @@ export function Grid({ children }: { children: ReactNode }) {
 }
 
 /** Colours that are likely to be wanted next: the banner's own, plus white and near-black. */
+/** Brand colours offered for the plate behind a logo, measured from the Woo and YayCommerce logo files. */
+const WOO_PURPLE = '#873eff';
+const YAY_YELLOW = '#ffc900';
+
 function useSwatches(): string[] {
   const doc = useEditor((s) => s.doc);
   const colors = [doc.background];
@@ -219,7 +223,19 @@ function ImageFields({ el }: { el: ImageElement }) {
   // A logo is swapped for another logo, a mark for another mark; other pictures can become anything.
   const kind = el.role === 'logo' ? 'logo' : el.role === 'mark' ? 'mark' : null;
   const swatches = useSwatches();
+  // White, the Woo purple and the YayCommerce yellow (as in their logos), then the banner's own colours.
+  const plateSwatches = [...new Set(['#ffffff', WOO_PURPLE, YAY_YELLOW, ...swatches])].slice(0, 9);
   const choices = assets.filter((a) => (kind ? a.kind === kind : true));
+
+  // A logo with a white and a coloured version (woo-3-white / woo-3) takes the one that shows on the plate's colour.
+  const logoFor = (fill: string) => {
+    const key = el.assetKey;
+    if (!key) return {};
+    const dark = contrastRatio(fill.slice(0, 7), '#ffffff') >= 3;
+    const wanted = dark ? (key.endsWith('-white') ? key : `${key}-white`) : key.endsWith('-white') ? key.slice(0, -'-white'.length) : key;
+    const asset = wanted !== key ? assets.find((a) => a.key === wanted) : undefined;
+    return asset ? { src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name } : {};
+  };
 
   const pickAsset = (asset: StyleAsset) => {
     const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -276,9 +292,29 @@ function ImageFields({ el }: { el: ImageElement }) {
         <span>{t('Nền quanh ảnh')}</span>
       </label>
       {el.plate && (
-        <Field label={t('Màu nền quanh ảnh')}>
-          <ColorInput value={el.plate.fill} swatches={swatches} onChange={(fill) => store.getState().patch(el.id, { plate: { ...el.plate!, fill } }, `plate:${el.id}`)} />
-        </Field>
+        <>
+          <Field label={t('Màu nền quanh ảnh')}>
+            <ColorInput value={el.plate.fill} swatches={plateSwatches} onChange={(fill) => store.getState().patch(el.id, { plate: { ...el.plate!, fill }, ...logoFor(fill) }, `plate:${el.id}`)} />
+          </Field>
+          <Field label={t('Độ dày nền (px)')}>
+            <NumberInput
+              value={el.plate.padding}
+              min={0}
+              max={80}
+              digits={0}
+              onChange={(v) => {
+                // The plate grows or shrinks around the picture, which keeps its size and place; the corners follow.
+                const d = v - el.plate!.padding;
+                const r2 = (n: number) => Math.round(n * 100) / 100;
+                store.getState().patch(
+                  el.id,
+                  { x: r2(el.x - d), y: r2(el.y - d), w: r2(el.w + 2 * d), h: r2(el.h + 2 * d), plate: { ...el.plate!, padding: v, radius: Math.round(v * 1.1) } },
+                  `plateSize:${el.id}`,
+                );
+              }}
+            />
+          </Field>
+        </>
       )}
     </Section>
   );
