@@ -14,6 +14,8 @@ export interface MockReply {
   stopReason?: string;
   /** Answer with an HTTP error instead of a stream. */
   error?: { status: number; type: string; message: string };
+  /** Only for a request to this model; replies without one answer any request, in order. */
+  model?: string;
 }
 
 export interface RecordedRequest {
@@ -89,7 +91,10 @@ export async function startMockAnthropic(): Promise<MockAnthropic> {
     req.on('end', () => {
       const body = parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : null;
       requests.push({ path: req.url ?? '', headers: req.headers, body });
-      const reply = queue.shift();
+      // A reply meant for this model first, else the next reply meant for any.
+      const exact = queue.findIndex((r) => r.model && r.model === body?.model);
+      const index = exact >= 0 ? exact : queue.findIndex((r) => !r.model);
+      const reply = index >= 0 ? queue.splice(index, 1)[0] : undefined;
       if (!reply) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'mock: no reply queued' } }));

@@ -150,6 +150,7 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes,
           <div className="run-status">
             <Spinner />
             <span>{status}</span>
+            <Elapsed />
           </div>
           <Button size="sm" icon={<Square size={13} />} onClick={onCancel}>
             {t('Dừng')}
@@ -186,6 +187,21 @@ export function AutoPanel({ sourceUrl, article, concept, hasGenerated, askVotes,
         </button>
       )}
     </form>
+  );
+}
+
+/** Time since it appeared ("0:42"), so a long AI run visibly keeps going. */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="run-elapsed" title={t('Thời gian đã chạy')}>
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </span>
   );
 }
 

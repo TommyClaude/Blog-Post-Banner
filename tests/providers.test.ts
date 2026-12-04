@@ -299,7 +299,7 @@ describe('variants with pictures from image models', () => {
     mock.requests.length = 0;
     images.requests.length = 0;
     mock.reply({ blocks: [answer()] });
-    mock.reply({ blocks: [answer({ concept: 'Thiết kế của model thứ hai', background: '#1f3a8a' })] });
+    mock.reply({ blocks: [answer({ concept: 'Thiết kế của model thứ hai', background: '#1f3a8a' })], model: 'claude-fable-5-2' });
     const pictures = [{ provider: 'anthropic', model: 'claude-fable-5-2' }, { provider: 'openai', model: 'gpt-image-2.6-flare' }, { provider: 'openai', model: 'gpt-image-2.6-sunburst' }];
     const { events } = await admin.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE, pictures });
     expect(events.filter((e) => e.type === 'notice')).toEqual([]);
@@ -307,6 +307,8 @@ describe('variants with pictures from image models', () => {
     expect(made.map((v) => `${v.provider}:${v.model}`).sort()).toEqual(['anthropic:claude-fable-5-2', 'anthropic:claude-opus-5-5', 'openai:gpt-image-2.6-flare', 'openai:gpt-image-2.6-sunburst']);
     // Claude's second model made a design of its own from the same request.
     expect(mock.requests.map((r) => r.body.model).sort()).toEqual(['claude-fable-5-2', 'claude-opus-5-5']);
+    // It starts at once, next to the main design, instead of waiting for it.
+    expect(mock.requests[0].body.model).toBe('claude-fable-5-2');
     expect(mock.requests[1].body.messages).toEqual(mock.requests[0].body.messages);
     expect(made.find((v) => v.model === 'claude-fable-5-2')).toMatchObject({ concept: 'Thiết kế của model thứ hai', doc: { background: '#1f3a8a' } });
     expect(images.requests.filter((r) => r.path === '/openai/images/generations').map((r) => r.body.model).sort()).toEqual(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']);

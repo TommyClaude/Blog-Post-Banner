@@ -1900,6 +1900,11 @@ textarea.inline-edit {
   color: var(--accent-strong);
   font-size: 13px;
 }
+.run-elapsed {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .article-card {
   display: flex;
   flex-direction: column;

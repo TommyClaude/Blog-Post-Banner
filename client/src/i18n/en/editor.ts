@@ -207,6 +207,7 @@ export const EDITOR: Record<string, string> = {
   'Mẫu {n}': 'Variant {n}',
   'Bình chọn mẫu này': 'Rate this variant',
   'Thao tác khác': 'More actions',
+  'Thời gian đã chạy': 'Time elapsed',
   'Nén ảnh': 'Compress',
   'PNG giảm số màu như TinyPNG (nhẹ hơn 60–90%); JPG nén bằng mozjpeg (nhẹ hơn khoảng 1/3). Nhìn gần như không khác.': 'PNG with fewer colours, as TinyPNG does (60–90% smaller); JPG through mozjpeg (about a third smaller). They look practically the same.',
   'Đã nén JPG: {size}.': 'JPG compressed: {size}.',

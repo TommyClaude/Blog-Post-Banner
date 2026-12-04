@@ -19,6 +19,7 @@ import { SvgError } from '../svg';
 import { articleFromText, fetchArticle, normalizeArticleUrl } from './article';
 import { addUsage, AiError, describeAiError, finalMessageOrRetry, messageText, noUsage, type UsageTotals } from './client';
 import { generatePicture, placePicture } from './artworks';
+import type { ImageProviderId } from './images';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
 import type { ProviderId, StyleDto } from '../../../shared/api';
@@ -308,77 +309,99 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
       return { doc: BannerDoc.parse(doc), concept: output.concept.replace(/\s+/g, ' ').trim().slice(0, 600), colours };
     };
 
-    const result = await askDesigner(
-      deps,
-      {
-        style,
-        signal: sse.signal,
-        usage,
-        onStatus: (message) => sse.send({ type: 'status', message }),
-        request,
-      },
-      build,
-    );
+    // Extra variants. Claude's comparison model makes a complete design of its own from the same request, so it needs
+    // nothing from the main design and starts at once, next to it. Each chosen image model adds the main design with
+    // its own picture on a background of its own (the subject's colours first, then the style's palettes), so those
+    // start once the main design is there. All of them run at the same time.
+    const extras = chosenExtras(deps, body);
+    // Stops the extras when the user cancels or the main design fails.
+    const extraAbort = new AbortController();
+    const stopExtras = () => extraAbort.abort();
+    sse.signal.addEventListener('abort', stopExtras);
+    let colours = readContentColors(banner);
+    const runExtra = async ({ provider, model }: { provider: ProviderId; model: string }, make: (usage: UsageTotals) => Promise<{ doc: BannerDoc; concept: string | null }>) => {
+      const started = Date.now();
+      const extraUsage = noUsage();
+      try {
+        const { doc, concept } = await make(extraUsage);
+        const extra = addVariant(db, { bannerId, origin: 'auto', concept, paletteIndex: null, doc, provider, model });
+        sse.send({ type: 'variant', variant: extra, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
+      } catch (err) {
+        const failure = describeAiError(err, model);
+        if (provider === 'anthropic') {
+          logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model, ...extraUsage, durationMs: Date.now() - started, status: failure.status, error: err instanceof Error ? err.message.slice(0, 500) : String(err) });
+        }
+        if (failure.status === 'aborted' || extraAbort.signal.aborted) return;
+        if (!sse.closed) console.error(`[ai] extra variant by ${provider} (${model}) failed for banner ${bannerId}: ${err instanceof Error ? err.message : String(err)}`);
+        sse.send({ type: 'notice', message: failure.message });
+      }
+    };
+
+    const early = extras
+      .filter((e) => e.provider === 'anthropic')
+      .map((e) =>
+        runExtra(e, async (extraUsage) => {
+          const over = deps.settings.overBudget('anthropic');
+          if (over) throw new AiError(over, 'budget_exceeded');
+          const started = Date.now();
+          const made = await askDesigner(deps, { style, signal: extraAbort.signal, usage: extraUsage, onStatus: () => {}, request, model: e.model }, build);
+          logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model: e.model, ...extraUsage, durationMs: Date.now() - started, status: 'ok' });
+          return { doc: made.doc, concept: made.concept || null };
+        }),
+      );
+
+    let result: Awaited<ReturnType<typeof build>>;
+    try {
+      result = await askDesigner(
+        deps,
+        {
+          style,
+          signal: sse.signal,
+          usage,
+          onStatus: (message) => sse.send({ type: 'status', message }),
+          request,
+        },
+        build,
+      );
+    } catch (err) {
+      // Without the main design the request has failed: the comparison design stops too.
+      stopExtras();
+      await Promise.allSettled(early);
+      throw err;
+    }
 
     // The latest reading of the article decides which colours are offered; an empty answer keeps the earlier ones.
-    const colours = result.colours.length ? result.colours : readContentColors(banner);
+    if (result.colours.length) colours = result.colours;
     db.run('UPDATE banners SET content_colors = ? WHERE id = ?', JSON.stringify(colours), bannerId);
     const paletteIndex = matchPalette(result.doc, config.palettes);
     const variant = addVariant(db, { bannerId, origin: 'auto', concept: result.concept || null, paletteIndex: paletteIndex >= 0 ? paletteIndex : null, doc: result.doc, provider: 'anthropic', model: ai.model });
     logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model: ai.model, ...usage, durationMs: Date.now() - started, status: 'ok' });
     sse.send({ type: 'variant', variant, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
 
-    // Extra variants, all at the same time: each chosen image model adds the main design with its own picture on a
-    // background of its own (the subject's colours first, then the style's palettes); Claude's comparison model
-    // makes a complete design of its own from the same request, so the two models can be compared.
-    const extras = chosenExtras(deps, body);
-    if (extras.length) {
-      const taken = new Set([...used, result.doc.background.toLowerCase()]);
-      const pool = [...colours.map((c) => c.hex), ...config.palettes.map((p) => p.background)].map((c) => c.toLowerCase());
-      const wording = result.doc.elements.find((e) => e.type === 'text' && e.role === 'title');
-      sse.send({ type: 'status', message: 'AI đang vẽ thêm mẫu…' });
-      await Promise.all(
-        extras.map(async ({ provider, model }) => {
-          const label = PROVIDERS[provider].label;
-          const started = Date.now();
-          const extraUsage = noUsage();
-          try {
-            let doc: BannerDoc;
-            let concept: string | null;
-            if (provider === 'anthropic') {
-              const over = deps.settings.overBudget('anthropic');
-              if (over) throw new AiError(over, 'budget_exceeded');
-              const made = await askDesigner(deps, { style, signal: sse.signal, usage: extraUsage, onStatus: () => {}, request, model }, build);
-              logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model, ...extraUsage, durationMs: Date.now() - started, status: 'ok' });
-              doc = made.doc;
-              concept = made.concept || null;
-            } else {
-              const background = pool.find((c) => !taken.has(c)) ?? result.doc.background.toLowerCase();
-              taken.add(background);
-              const base = applyPalette(result.doc, paletteForBackground(background, config.palettes, titleColor));
-              const picture = await generatePicture(
-                deps, user, bannerId, provider,
-                { title: wording?.type === 'text' ? wording.text.replace(/\n/g, ' ') : article.title, excerpt: article.excerpt, brief: config.brief, background: base.background },
-                sse.signal,
-                model,
-              );
-              doc = BannerDoc.parse(placePicture(base, config, picture, serverMeasurer));
-              concept = `Hình do ${label} vẽ`;
-            }
-            const extra = addVariant(db, { bannerId, origin: 'auto', concept, paletteIndex: null, doc, provider, model });
-            sse.send({ type: 'variant', variant: extra, banner: getBannerSummary(db, bannerId, user.id), contentColors: colours });
-          } catch (err) {
-            const failure = describeAiError(err, model);
-            if (provider === 'anthropic') {
-              logGeneration(deps, { userId: user.id, bannerId, kind: 'auto', model, ...extraUsage, durationMs: Date.now() - started, status: failure.status, error: err instanceof Error ? err.message.slice(0, 500) : String(err) });
-            }
-            if (failure.status === 'aborted') return;
-            if (!sse.closed) console.error(`[ai] extra variant by ${provider} (${model}) failed for banner ${bannerId}: ${err instanceof Error ? err.message : String(err)}`);
-            sse.send({ type: 'notice', message: failure.message });
-          }
+    const pictures = extras.filter((e) => e.provider !== 'anthropic');
+    if (extras.length) sse.send({ type: 'status', message: 'AI đang vẽ thêm mẫu…' });
+    const taken = new Set([...used, result.doc.background.toLowerCase()]);
+    const pool = [...colours.map((c) => c.hex), ...config.palettes.map((p) => p.background)].map((c) => c.toLowerCase());
+    const wording = result.doc.elements.find((e) => e.type === 'text' && e.role === 'title');
+    const main = result;
+    await Promise.all([
+      ...early,
+      ...pictures.map((e) =>
+        runExtra(e, async () => {
+          const provider = e.provider as ImageProviderId;
+          const background = pool.find((c) => !taken.has(c)) ?? main.doc.background.toLowerCase();
+          taken.add(background);
+          const base = applyPalette(main.doc, paletteForBackground(background, config.palettes, titleColor));
+          const picture = await generatePicture(
+            deps, user, bannerId, provider,
+            { title: wording?.type === 'text' ? wording.text.replace(/\n/g, ' ') : article.title, excerpt: article.excerpt, brief: config.brief, background: base.background },
+            extraAbort.signal,
+            e.model,
+          );
+          return { doc: BannerDoc.parse(placePicture(base, config, picture, serverMeasurer)), concept: `Hình do ${PROVIDERS[provider].label} vẽ` };
         }),
-      );
-    }
+      ),
+    ]);
     sse.send({ type: 'done' });
   } catch (err) {
     const { message, status } = describeAiError(err, ai.model);
