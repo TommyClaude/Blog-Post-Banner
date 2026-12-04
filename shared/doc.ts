@@ -132,22 +132,48 @@ export function shownOn(fill: string, background: string): string {
   return mixHex(background.slice(0, 7), fill.slice(0, 7), alphaOf(fill));
 }
 
-/** Contrast that text of a badge needs on its box: WCAG's level for large bold text. */
-export const BADGE_TEXT_CONTRAST = 3;
+/** CIE L*a*b* of a "#rrggbb" colour (D65). */
+function labOf(hex: string): [number, number, number] {
+  const [r, g, b] = rgbOf(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const xyz = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883];
+  const [fx, fy, fz] = xyz.map((t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116));
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+/** How different two colours look (CIE76 ΔE): about 2 is barely visible, 25 and more is clearly another colour. */
+function colourDistance(a: string, b: string): number {
+  const [x, y] = [labOf(a), labOf(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
 
 /**
- * A colour of the same hue as `color` that reads on `against`: darker on a light box, lighter on a dark one.
- * Hue and saturation stay, so a yellow becomes a gold rather than an olive. A colour that already reads is kept.
+ * Whether a badge label reads on its box. Light against dark is enough (WCAG's 3:1 for large bold text); so is a
+ * clearly different colour, as yellow letters on a white box are even with little light-dark contrast. Light
+ * grey on a paler grey is neither.
  */
-export function readableOn(color: string, against: string, min = BADGE_TEXT_CONTRAST): string {
+export function readsOn(color: string, against: string): boolean {
+  const [c, a] = [color.slice(0, 7), against.slice(0, 7)];
+  const contrast = contrastRatio(c, a);
+  return contrast >= 3 || (contrast >= 1.3 && colourDistance(c, a) >= 25);
+}
+
+/**
+ * The badge label's colour: `color` itself when it reads on the box (the sample banners write it in the banner's
+ * own colour), else the same hue made darker on a light box or lighter on a dark one until it does. Hue and
+ * saturation stay, so a pale grey becomes a deeper grey of the same tint.
+ */
+export function readableOn(color: string, against: string): string {
   const base = color.slice(0, 7).toLowerCase();
   const back = against.slice(0, 7);
-  if (contrastRatio(base, back) >= min) return base;
+  if (readsOn(base, back)) return base;
   const [h, s, l] = hslOf(base);
   const darker = luminance(back) > 0.4;
   for (let step = 1; step <= 100; step++) {
     const out = hexOfHsl(h, s, darker ? l - step / 100 : l + step / 100);
-    if (contrastRatio(out, back) >= min) return out;
+    if (readsOn(out, back)) return out;
   }
   return darker ? '#000000' : '#ffffff';
 }

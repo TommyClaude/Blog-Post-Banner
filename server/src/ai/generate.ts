@@ -18,7 +18,7 @@ import {
 import { SvgError } from '../svg';
 import { articleFromText, fetchArticle, normalizeArticleUrl } from './article';
 import { addUsage, AiError, describeAiError, finalMessageOrRetry, messageText, noUsage, type UsageTotals } from './client';
-import { generatePicture, placePicture } from './artworks';
+import { generatePicture, marksWithBackground, placePicture } from './artworks';
 import type { ImageProviderId } from './images';
 import { composeVariant } from './compose';
 import { AUTO_SYSTEM, autoOutputSchema, autoRequestText, stylePack, type AutoRequest } from './prompts';
@@ -384,6 +384,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
     const pool = [...colours.map((c) => c.hex), ...config.palettes.map((p) => p.background)].map((c) => c.toLowerCase());
     const wording = result.doc.elements.find((e) => e.type === 'text' && e.role === 'title');
     const main = result;
+    const ownBackground = pictures.length ? await marksWithBackground(deps.files, main.doc) : new Set<string>();
     await Promise.all([
       ...early,
       ...pictures.map((e) =>
@@ -398,7 +399,7 @@ export async function runGenerate(deps: Deps, user: UserRow, bannerId: number, b
             extraAbort.signal,
             e.model,
           );
-          return { doc: BannerDoc.parse(placePicture(base, config, picture, serverMeasurer)), concept: `Hình do ${PROVIDERS[provider].label} vẽ` };
+          return { doc: BannerDoc.parse(placePicture(base, config, picture, serverMeasurer, ownBackground)), concept: `Hình do ${PROVIDERS[provider].label} vẽ` };
         }),
       ),
     ]);

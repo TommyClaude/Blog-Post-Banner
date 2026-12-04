@@ -1,9 +1,10 @@
 // Plugin icons (rounded corners, colours), cut-out edges, light backgrounds and logos beside a picture.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { alphaOf, applyPalette, contrastRatio, DARK_TITLE, paletteForBackground, readableBackground, readableOn, shownOn, withAlpha, withPlate } from '../shared/doc';
+import { alphaOf, applyPalette, contrastRatio, DARK_TITLE, paletteForBackground, readableBackground, readableOn, readsOn, shownOn, withAlpha, withPlate } from '../shared/doc';
 import { placePicture } from '../server/src/ai/artworks';
 import { cleanImage } from '../server/src/ai/images';
+import { layoutText } from '../shared/text';
 import { serverMeasurer } from '../server/src/render';
 import { yayConfig } from './helpers/style';
 import { productNamesIn, roundIcon } from '../server/src/brands';
@@ -109,6 +110,27 @@ describe('logos beside a picture', () => {
   });
 });
 
+describe('logos and the title', () => {
+  it('keeps a logo and its plate clear of the title', () => {
+    const base = applyPalette(yayConfig.template, yayConfig.palettes[0]);
+    const doc = {
+      ...base,
+      elements: [
+        ...base.elements.map((e) => (e.role === 'title' && e.type === 'text' ? { ...e, text: 'WooCommerce Sale\nBadges & Custom\nProduct Labels' } : e)),
+        { id: 'illustration', type: 'image' as const, role: 'illustration' as const, name: 'Art', x: 640, y: 110, w: 460, h: 400, src: '/api/files/a' },
+        // Placed by the earlier artwork right where the long first line of the title ends.
+        { id: 'm1', type: 'image' as const, role: 'mark' as const, name: 'Woo', x: 560, y: 280, w: 120, h: 31, src: '/api/files/yc-woo-3', assetKey: 'woo-3' },
+      ],
+    };
+    const placed = placePicture(doc, yayConfig, { fileId: 'p', width: 1024, height: 1024, provider: 'openai' }, serverMeasurer);
+    const title = placed.elements.find((e) => e.role === 'title')!;
+    const mark = placed.elements.find((e) => e.role === 'mark')!;
+    if (title.type !== 'text' || mark.type !== 'image') throw new Error('missing');
+    const inkRight = title.x + layoutText(title, serverMeasurer).lines.reduce((w, l) => Math.max(w, l.width), 0);
+    expect(mark.x).toBeGreaterThan(inkRight);
+  });
+});
+
 describe('plates behind pictures', () => {
   it('grows the box around the picture and shrinks it back', () => {
     const logo: Parameters<typeof withPlate>[0] = { x: 100, y: 50, w: 160, h: 42 };
@@ -121,17 +143,18 @@ describe('plates behind pictures', () => {
 });
 
 describe('badge labels', () => {
-  it('take the background colour, deepened until they read on the box', () => {
-    // Light grey on a paler grey box would barely show: it turns a darker grey-blue of the same hue.
+  it('take the background colour, deepened only where it would not read on the box', () => {
+    // Light grey on a paler grey box would barely show: it turns a deeper grey of the same tint.
     const grey = paletteForBackground('#e3e7ee', [], '#ffffff');
-    expect(contrastRatio(grey.badgeText, grey.badgeFill)).toBeGreaterThanOrEqual(3);
-    // A brand yellow keeps a gold label on its white badge instead of a dark one.
+    expect(grey.badgeText).not.toBe('#e3e7ee');
+    expect(readsOn(grey.badgeText, grey.badgeFill)).toBe(true);
+    // A brand yellow on its white badge reads by its colour alone: the label stays the banner's yellow.
     const yellow = paletteForBackground('#ffcb0a', [], '#ffffff');
     expect(yellow.badgeFill).toBe('#ffffff');
-    expect(contrastRatio(yellow.badgeText, '#ffffff')).toBeGreaterThanOrEqual(3);
-    expect(yellow.badgeText).not.toBe(DARK_TITLE);
-    // A colour that already reads stays as it is.
-    expect(readableOn('#7f54b3', '#f2eef7')).toBe('#7f54b3');
+    expect(yellow.badgeText).toBe('#ffcb0a');
+    // Saturated colours on their pale tint keep their colour too.
+    for (const bg of ['#02c5d3', '#fd915c', '#7f54b3']) expect(paletteForBackground(bg, [], '#ffffff').badgeText).toBe(bg);
+    expect(readsOn('#e3e7ee', '#fcfdfd')).toBe(false);
   });
 
   it('keep a see-through box see-through through a palette change, and readable', () => {
@@ -146,6 +169,6 @@ describe('badge labels', () => {
     const after = next.elements.find((e) => e.role === 'badge')!;
     if (after.type !== 'badge') throw new Error('no badge');
     expect(alphaOf(after.fill)).toBeCloseTo(0.2, 2);
-    expect(contrastRatio(after.color, shownOn(after.fill, next.background))).toBeGreaterThanOrEqual(3);
+    expect(readsOn(after.color, shownOn(after.fill, next.background))).toBe(true);
   });
 });

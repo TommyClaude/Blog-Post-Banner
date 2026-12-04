@@ -651,3 +651,13 @@ describe('quality of the results', () => {
     await admin.json('PUT', '/api/admin/ai/anthropic', { effort: null });
   });
 });
+
+describe('logos that bring their own background', () => {
+  it('tells an app icon or a disc from a bare wordmark', async () => {
+    const { hasOwnBackground } = await import('../server/src/ai/artworks');
+    expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-1')).toBe(true);
+    expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-2')).toBe(true);
+    expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-3')).toBe(false);
+    expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-3-white')).toBe(false);
+  });
+});

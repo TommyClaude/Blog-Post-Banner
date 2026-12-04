@@ -222,9 +222,22 @@ function ImageFields({ el }: { el: ImageElement }) {
   const choices = assets.filter((a) => (kind ? a.kind === kind : true));
 
   const pickAsset = (asset: StyleAsset) => {
-    // A logo variant goes to its own place; any other picture keeps its position and width.
-    const box = el.role === 'logo' && asset.box ? asset.box : { x: el.x, y: el.y, w: el.w, h: Math.round(((el.w * asset.height) / asset.width) * 100) / 100 };
-    store.getState().patch(el.id, { ...box, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    if (el.role === 'logo' && asset.box) {
+      // A logo variant goes to its own place.
+      store.getState().patch(el.id, { ...asset.box, plate: undefined, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
+      return;
+    }
+    // The size is worked out on the picture itself, inside its plate if it has one, and the plate is put back around it.
+    const inner = withPlate(el, false);
+    const ratio = asset.width / asset.height;
+    // A secondary logo keeps about the same area, so a square icon swapped for a wide wordmark stays as visible;
+    // any other picture keeps its width. Both stay centred where the old one was.
+    const w = el.role === 'mark' ? Math.sqrt(inner.w * inner.h * ratio) : inner.w;
+    const h = w / ratio;
+    const sized = { ...inner, x: r2(inner.x + (inner.w - w) / 2), y: r2(inner.y + (inner.h - h) / 2), w: r2(w), h: r2(h) };
+    const next = el.plate ? withPlate(sized, true, el.plate.fill) : sized;
+    store.getState().patch(el.id, { x: next.x, y: next.y, w: next.w, h: next.h, plate: next.plate, src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name });
   };
 
   const upload = async (file: File) => {
