@@ -43,7 +43,7 @@ Nếu server chỉ ra Internet qua proxy, xem mục "Server chỉ ra Internet đ
 
 ## 3. Lấy mã nguồn
 
-Mã nguồn ở GitHub: `https://github.com/TommyClaude/Blog-Post-Banner`. Bản mới nhất hiện nằm ở nhánh **`claude/trusting-mayer-0aqacl`**: hãy merge nhánh này vào nhánh chính trước khi deploy, hoặc checkout đúng nhánh.
+Mã nguồn ở GitHub: `https://github.com/TommyClaude/Blog-Post-Banner`, nhánh **`main`**: đây là bản để deploy. Các lệnh `git clone` bên dưới lấy nhánh mặc định của repo; nếu nhánh mặc định chưa phải `main`, thêm `--branch main` vào lệnh clone.
 
 Nên dùng GitHub thay vì file zip chép từ máy: file zip từ máy local thường kèm `node_modules` (biên dịch cho hệ điều hành khác), `.env` và `data/`, không dùng lại được trên server và dễ lộ thông tin.
 
