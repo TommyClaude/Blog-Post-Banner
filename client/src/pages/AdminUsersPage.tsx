@@ -1,12 +1,12 @@
 // Administration of accounts: who can sign in, and how much each of them has made.
-import { Images, Lock, Pencil, Trash2, UserPlus } from 'lucide-react';
+import { Images, Lock, Pencil, RotateCcw, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { AdminUserDto, UserRole } from '../../../shared/api';
+import type { AdminUserDto, AdminUsersDto, UserRole } from '../../../shared/api';
 import { api, errorMessage } from '../api';
 import { roleName, useAuth } from '../auth';
-import { Button, confirmDialog, cx, ErrorNote, Field, formatDate, IconButton, Modal, Spinner, toast } from '../components/ui';
-import { t } from '../i18n';
+import { Button, confirmDialog, cx, ErrorNote, Field, formatDate, IconButton, Modal, NumberInput, Spinner, Tip, toast } from '../components/ui';
+import { locale, t } from '../i18n';
 
 function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | null; isSelf: boolean; onClose(): void; onSaved(user: AdminUserDto): void }) {
   const [name, setName] = useState(user?.name ?? '');
@@ -84,16 +84,62 @@ function UserDialog({ user, isSelf, onClose, onSaved }: { user: AdminUserDto | n
   );
 }
 
+/** A date without the time ("04/12/2026"); the full date and time go in the cell's tooltip. */
+const formatDay = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso)) : '—');
+
+/** Dollars with cents: "$12.40". */
+const usd = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** The weekly AI spending limit of every user, and the field that changes it. */
+function LimitRow({ limit, onSaved }: { limit: number; onSaved(list: AdminUsersDto): void }) {
+  const [value, setValue] = useState(limit);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      onSaved(await api.put<AdminUsersDto>('/api/admin/users/limit', { weeklyLimitUsd: value }));
+      toast(value > 0 ? t('Đã đặt hạn mức {amount} mỗi người mỗi tuần.', { amount: usd(value) }) : t('Đã bỏ hạn mức chi phí AI.'));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="feature-row">
+      <div>
+        <strong>
+          {t('Hạn mức AI mỗi người mỗi tuần')}
+          <Tip text={t('Tính theo chi phí ước tính của mọi lần dùng AI (tạo banner, vẽ hình, chat). Tuần bắt đầu lúc 0h thứ Hai (giờ Việt Nam). Hết hạn mức thì người đó không gửi được yêu cầu AI mới cho tới tuần sau, hoặc tới khi quản trị viên đặt lại. Quản trị viên không bị giới hạn. Đặt 0 để bỏ giới hạn.')} />
+        </strong>
+        <p>{limit > 0 ? t('Hiện tại: {amount} / tuần', { amount: usd(limit) }) : t('Hiện tại: không giới hạn')}</p>
+      </div>
+      <div className="limit-form">
+        <span className="limit-currency">$</span>
+        <NumberInput value={value} min={0} max={100000} digits={2} onChange={setValue} aria-label={t('Hạn mức USD mỗi tuần')} />
+        <Button busy={busy} disabled={value === limit} onClick={() => void save()}>
+          {t('Lưu')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function AdminUsersPage() {
   const me = useAuth((s) => s.user)!;
   const [users, setUsers] = useState<AdminUserDto[] | null>(null);
+  const [limit, setLimit] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ user: AdminUserDto | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    api.get<{ users: AdminUserDto[] }>('/api/admin/users').then(
-      (res) => !cancelled && setUsers(res.users),
+    api.get<AdminUsersDto>('/api/admin/users').then(
+      (res) => {
+        if (cancelled) return;
+        setUsers(res.users);
+        setLimit(res.weeklyLimitUsd);
+      },
       (err) => !cancelled && setError(errorMessage(err)),
     );
     return () => {
@@ -108,6 +154,22 @@ export function AdminUsersPage() {
     });
     // Keep the account menu in step when administrators rename themselves.
     if (user.id === me.id) useAuth.setState({ user: { ...me, name: user.name, email: user.email } });
+  };
+
+  const resetLimit = async (user: AdminUserDto) => {
+    const ok = await confirmDialog({
+      title: t('Đặt lại hạn mức tuần?'),
+      message: t('{name} đã dùng {spent} tuần này. Đặt lại thì số này về $0 và người đó dùng lại được AI ngay; chi phí cũ vẫn tính trong tổng.', { name: user.name, spent: usd(user.weekCostUsd) }),
+      confirmLabel: t('Đặt lại'),
+    });
+    if (!ok) return;
+    try {
+      const res = await api.post<{ user: AdminUserDto }>(`/api/admin/users/${user.id}/reset-limit`);
+      saved(res.user);
+      toast(t('Đã đặt lại hạn mức tuần của {name}.', { name: user.name }));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
   };
 
   const remove = async (user: AdminUserDto) => {
@@ -139,7 +201,10 @@ export function AdminUsersPage() {
     }
   };
 
-  const totals = (users ?? []).reduce((sum, u) => ({ banners: sum.banners + u.bannerCount, images: sum.images + u.variantCount, ai: sum.ai + u.aiRequestCount }), { banners: 0, images: 0, ai: 0 });
+  const totals = (users ?? []).reduce(
+    (sum, u) => ({ banners: sum.banners + u.bannerCount, images: sum.images + u.variantCount, ai: sum.ai + u.aiRequestCount, week: sum.week + u.weekCostUsd }),
+    { banners: 0, images: 0, ai: 0, week: 0 },
+  );
 
   return (
     <div className="page">
@@ -180,7 +245,19 @@ export function AdminUsersPage() {
               <strong>{totals.ai}</strong>
               <span>{t('Lượt dùng AI')}</span>
             </div>
+            <div className="stat">
+              <strong>{usd(totals.week)}</strong>
+              <span>{t('Chi phí AI tuần này')}</span>
+            </div>
           </div>
+          <LimitRow
+            key={limit}
+            limit={limit}
+            onSaved={(list) => {
+              setUsers(list.users);
+              setLimit(list.weeklyLimitUsd);
+            }}
+          />
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -189,9 +266,11 @@ export function AdminUsersPage() {
                   <th>{t('Vai trò')}</th>
                   <th className="num">{t('Banner')}</th>
                   <th className="num">{t('Ảnh đã tạo')}</th>
-                  <th className="num">{t('Lượt dùng AI')}</th>
-                  <th>{t('Đăng nhập gần nhất')}</th>
-                  <th>{t('Banner gần nhất')}</th>
+                  <th className="num" title={t('Lượt dùng AI')}>{t('Lượt AI')}</th>
+                  <th>{t('Chi phí tuần này')}</th>
+                  <th className="num">{t('Tổng chi phí')}</th>
+                  <th>{t('Đăng nhập cuối')}</th>
+                  <th>{t('Banner cuối')}</th>
                   <th aria-label={t('Thao tác')} />
                 </tr>
               </thead>
@@ -221,14 +300,24 @@ export function AdminUsersPage() {
                     <td className="num">{user.bannerCount}</td>
                     <td className="num">{user.variantCount}</td>
                     <td className="num">{user.aiRequestCount}</td>
-                    <td>{formatDate(user.lastLoginAt)}</td>
-                    <td>{formatDate(user.lastBannerAt)}</td>
+                    <td>
+                      <SpendCell user={user} limit={limit} />
+                    </td>
+                    <td className="num">{usd(user.totalCostUsd)}</td>
+                    <td title={formatDate(user.lastLoginAt)}>{formatDay(user.lastLoginAt)}</td>
+                    <td title={formatDate(user.lastBannerAt)}>{formatDay(user.lastBannerAt)}</td>
                     <td>
                       <div className="row-actions">
-                        <Link to={`/admin/users/${user.id}`} className="btn btn-default btn-sm">
-                          <Images size={14} />
-                          <span>{t('Xem ảnh')}</span>
+                        <Link to={`/admin/users/${user.id}`} className="icon-btn" title={t('Xem ảnh')} aria-label={t('Xem ảnh')}>
+                          <Images size={15} />
                         </Link>
+                        <IconButton
+                          label={user.role === 'admin' ? t('Quản trị viên không bị giới hạn') : t('Đặt lại hạn mức tuần')}
+                          disabled={user.role === 'admin' || user.weekCostUsd <= 0}
+                          onClick={() => void resetLimit(user)}
+                        >
+                          <RotateCcw size={15} />
+                        </IconButton>
                         <IconButton label={t('Sửa')} onClick={() => setDialog({ user })}>
                           <Pencil size={15} />
                         </IconButton>
@@ -247,5 +336,30 @@ export function AdminUsersPage() {
 
       {dialog && <UserDialog user={dialog.user} isSelf={dialog.user?.id === me.id} onClose={() => setDialog(null)} onSaved={saved} />}
     </div>
+  );
+}
+
+/** This week's spending of a user against the limit: an amount and a bar that turns red once it is used up. */
+function SpendCell({ user, limit }: { user: AdminUserDto; limit: number }) {
+  if (user.role === 'admin' || limit <= 0) {
+    return (
+      <span className="spend" title={user.role === 'admin' ? t('Quản trị viên không bị giới hạn') : undefined}>
+        {usd(user.weekCostUsd)}
+        {user.role === 'admin' && <small>∞</small>}
+      </span>
+    );
+  }
+  const share = Math.min(1, user.weekCostUsd / limit);
+  const over = user.weekCostUsd >= limit;
+  return (
+    <span
+      className={cx('spend', over && 'is-over')}
+      title={[t('{spent} / {limit} tuần này', { spent: usd(user.weekCostUsd), limit: usd(limit) }), user.limitResetAt ? t('Đặt lại lúc {date}', { date: formatDate(user.limitResetAt) }) : ''].filter(Boolean).join('\n')}
+    >
+      <span className="spend-bar">
+        <span style={{ width: `${Math.round(share * 100)}%` }} />
+      </span>
+      {usd(user.weekCostUsd)}
+    </span>
   );
 }

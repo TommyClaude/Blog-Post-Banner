@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { AdminBannerDto, AdminUserDto, AiSettingsDto, BrandLookupDto, ModelVotesDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
+import type { AdminBannerDto, AdminUserDto, AdminUsersDto, AiSettingsDto, BrandLookupDto, ModelVotesDto, ProviderId, ProviderSettingsDto, UsageDto } from '../../../shared/api';
 import { artProviders, testImageKey } from '../ai/images';
 import { monthStart, PROVIDER_IDS, PROVIDERS } from '../settings';
 import { addBrandLogo, deleteBrandLogo, listBrandLogos, resolveBrandLogo } from '../brands';
@@ -10,6 +10,7 @@ import type { Deps } from '../app';
 import { now, type Db } from '../db';
 import { badRequest, idParam, notFound, parse } from '../http';
 import { listBanners, listVariantMeta } from '../store';
+import { userWeeklyLimit, weekStart } from '../limits';
 
 const Email = z.string().trim().toLowerCase().email('Email không hợp lệ').max(200);
 const Password = z.string().min(8, 'Mật khẩu cần ít nhất 8 ký tự').max(200);
@@ -25,14 +26,24 @@ const UpdateUser = z.strictObject({
   disabled: z.boolean().optional(),
 });
 
-type StatsRow = UserRow & { banner_count: number; variant_count: number; ai_request_count: number; last_banner_at: string | null };
+type StatsRow = UserRow & {
+  banner_count: number;
+  variant_count: number;
+  ai_request_count: number;
+  last_banner_at: string | null;
+  spend_reset_at: string | null;
+  week_cost: number;
+  total_cost: number;
+};
 
 const USER_STATS = `
   SELECT u.*,
     (SELECT COUNT(*) FROM banners b WHERE b.user_id = u.id) AS banner_count,
     (SELECT COUNT(*) FROM variants v JOIN banners b ON b.id = v.banner_id WHERE b.user_id = u.id) AS variant_count,
     (SELECT COUNT(*) FROM generations g WHERE g.user_id = u.id) AS ai_request_count,
-    (SELECT MAX(b.updated_at) FROM banners b WHERE b.user_id = u.id) AS last_banner_at
+    (SELECT MAX(b.updated_at) FROM banners b WHERE b.user_id = u.id) AS last_banner_at,
+    (SELECT COALESCE(SUM(g.cost_usd), 0) FROM generations g WHERE g.user_id = u.id AND g.created_at >= MAX(?, COALESCE(u.spend_reset_at, ''))) AS week_cost,
+    (SELECT COALESCE(SUM(g.cost_usd), 0) FROM generations g WHERE g.user_id = u.id) AS total_cost
   FROM users u`;
 
 const toAdminUser = (row: StatsRow): AdminUserDto => ({
@@ -41,10 +52,13 @@ const toAdminUser = (row: StatsRow): AdminUserDto => ({
   variantCount: row.variant_count,
   aiRequestCount: row.ai_request_count,
   lastBannerAt: row.last_banner_at,
+  weekCostUsd: row.week_cost,
+  totalCostUsd: row.total_cost,
+  limitResetAt: row.spend_reset_at,
 });
 
 function getUser(db: Db, id: number): StatsRow {
-  const row = db.get<StatsRow>(`${USER_STATS} WHERE u.id = ?`, id);
+  const row = db.get<StatsRow>(`${USER_STATS} WHERE u.id = ?`, weekStart(), id);
   if (!row) throw notFound('Không tìm thấy người dùng');
   return row;
 }
@@ -54,6 +68,16 @@ function activeAdminCount(db: Db, exceptId: number): number {
 }
 
 const Price = z.number().min(0).max(100_000).nullable();
+
+const UserLimit = z.strictObject({ weeklyLimitUsd: z.number().min(0).max(100_000) });
+
+function usersList({ db, settings }: Deps): AdminUsersDto {
+  return {
+    users: db.all<StatsRow>(`${USER_STATS} ORDER BY u.id`, weekStart()).map(toAdminUser),
+    weeklyLimitUsd: userWeeklyLimit(settings),
+    weekStart: weekStart(),
+  };
+}
 const UpdateProvider = z.strictObject({
   apiKey: z.string().trim().min(8, 'API key quá ngắn').max(500).nullable().optional(),
   model: z.string().trim().max(100).nullable().optional(),
@@ -189,7 +213,22 @@ export function adminRoutes(deps: Deps): Router {
   });
 
   router.get('/users', (_req, res) => {
-    res.json({ users: db.all<StatsRow>(`${USER_STATS} ORDER BY u.id`).map(toAdminUser) });
+    res.json(usersList(deps));
+  });
+
+  // The weekly AI spending limit of every user (administrators have none).
+  router.put('/users/limit', (req, res) => {
+    const { weeklyLimitUsd } = parse(UserLimit, req.body);
+    deps.settings.set('user_weekly_limit', String(weeklyLimitUsd));
+    res.json(usersList(deps));
+  });
+
+  // A user starts the week's limit over: what they spent before now no longer counts.
+  router.post('/users/:id/reset-limit', (req, res) => {
+    const id = idParam(req);
+    getUser(db, id);
+    db.run('UPDATE users SET spend_reset_at = ? WHERE id = ?', now(), id);
+    res.json({ user: toAdminUser(getUser(db, id)) });
   });
 
   router.post('/users', async (req, res) => {

@@ -179,6 +179,10 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE variants ADD COLUMN original_doc TEXT;
   UPDATE variants SET original_doc = doc;
   `,
+  // When an administrator last reset a user's weekly spending limit; spending counts from then on.
+  `
+  ALTER TABLE users ADD COLUMN spend_reset_at TEXT;
+  `,
 ];
 
 export class Db {

@@ -21,6 +21,19 @@ export interface AdminUserDto extends UserDto {
   /** AI requests the user has made. */
   aiRequestCount: number;
   lastBannerAt: string | null;
+  /** Estimated cost of their AI requests this week (since the last reset, if later), and ever. */
+  weekCostUsd: number;
+  totalCostUsd: number;
+  /** When an administrator last reset their weekly limit. */
+  limitResetAt: string | null;
+}
+
+export interface AdminUsersDto {
+  users: AdminUserDto[];
+  /** Weekly AI spending limit of each user, in USD; 0 for none. Administrators have no limit. */
+  weeklyLimitUsd: number;
+  /** Start of the current week (Monday 0:00 Vietnam time), as an ISO timestamp. */
+  weekStart: string;
 }
 
 export interface StyleDto {

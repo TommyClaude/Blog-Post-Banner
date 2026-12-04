@@ -164,6 +164,7 @@ const literal = (s: string) => s.replace(/\$/g, '$$$$');
 const INVALID_DATA = '^Dữ liệu không hợp lệ \\(((?:.*?: )?)';
 
 export const EN_PATTERNS: Array<[RegExp, string | ((translate: (message: string) => string, ...groups: string[]) => string)]> = [
+  [/^Bạn đã dùng hết hạn mức AI của tuần này \((\$[\d.]+) \/ (\$[\d.]+)\)\. Hạn mức mới bắt đầu lúc 0h thứ Hai, hoặc nhờ quản trị viên đặt lại\.$/, "You've used up this week's AI allowance ($1 / $2). It starts again on Monday at 0:00 (Vietnam time), or an administrator can reset it."],
   // The reason is itself a message: it is translated too.
   [/^AI trả về hình minh họa không dùng được \((.+)\)\. Hãy bấm tạo lại\.$/s, (tr, reason) => `AI returned an illustration that can't be used (${tr(reason)}). Please generate again.`],
   [/^Dữ liệu không hợp lệ: (.*)$/s, (_tr, detail) => `Invalid data: ${detail}`],

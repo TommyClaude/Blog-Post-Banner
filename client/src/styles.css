@@ -2500,3 +2500,47 @@ textarea.brief {
 .switch input:disabled + .switch-track {
   opacity: 0.5;
 }
+
+/* Users: this week's AI spending against the limit */
+.spend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.spend small {
+  color: var(--muted);
+}
+.spend-bar {
+  overflow: hidden;
+  width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.spend-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+}
+.spend.is-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+.spend.is-over .spend-bar span {
+  background: var(--danger);
+}
+.limit-form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.limit-form .input {
+  width: 110px;
+}
+.limit-currency {
+  color: var(--muted);
+}

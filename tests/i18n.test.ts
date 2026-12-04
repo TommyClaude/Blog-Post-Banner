@@ -15,6 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 /** One Vietnamese message for each pattern of EN_PATTERNS, with the English it must become. */
 const SAMPLES: Array<[string, string]> = [
+  ['Bạn đã dùng hết hạn mức AI của tuần này ($31.20 / $30.00). Hạn mức mới bắt đầu lúc 0h thứ Hai, hoặc nhờ quản trị viên đặt lại.', "You've used up this week's AI allowance ($31.20 / $30.00). It starts again on Monday at 0:00 (Vietnam time), or an administrator can reset it."],
   ['AI trả về hình minh họa không dùng được (SVG có quá nhiều phần tử). Hãy bấm tạo lại.', "AI returned an illustration that can't be used (The SVG has too many elements). Please generate again."],
   ['Dữ liệu không hợp lệ: elements.0.w Too small', 'Invalid data: elements.0.w Too small'],
   ['Thư viện đã có logo cho "Shopify"', 'The library already has a logo for "Shopify"'],

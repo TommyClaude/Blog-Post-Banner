@@ -202,3 +202,9 @@ Trong trang **Cài đặt AI**:
 
 - **Claude** có ô **Effort** (`low` → `max`, mặc định `medium`): Claude suy nghĩ kỹ đến đâu trước khi viết tiêu đề và vẽ hình. `high` trở lên thường cho bố cục và hình đẹp hơn nhưng chậm và tốn token hơn.
 - **ChatGPT** và **Gemini** có ô **Chất lượng hình** (Tiêu chuẩn / Chất lượng cao, mặc định Tiêu chuẩn). Chất lượng cao gửi `quality: "high"` cho OpenAI và `thinking_level: "high"` cho Gemini; kích thước hình không đổi. Hình đẹp hơn nhưng chậm và tốn hơn (OpenAI tốn hơn vài lần mỗi hình).
+
+## Hạn mức AI của mỗi người dùng
+
+Mỗi người dùng (không tính quản trị viên) dùng AI tối đa **$30 mỗi tuần** theo chi phí ước tính của mọi lần gọi AI: tạo banner, vẽ hình bằng ChatGPT/Gemini, chat. Tuần bắt đầu lúc 0h thứ Hai (giờ Việt Nam). Hết hạn mức thì yêu cầu AI mới bị từ chối kèm thông báo; hạn mức tự làm mới vào tuần sau.
+
+Trang **Người dùng** cho quản trị viên: đổi mức $/tuần (0 là không giới hạn), xem chi phí tuần này (thanh đỏ khi đã hết) và tổng chi phí của từng người, và nút **Đặt lại hạn mức tuần** để người đó dùng tiếp ngay (chi phí cũ vẫn tính trong tổng).

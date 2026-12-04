@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { variantSource, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type ModelVotesDto, type VariantDto } from '../shared/api';
+import { variantSource, type AdminUserDto, type AdminUsersDto, type AiSettingsDto, type AppInfoDto, type BannerDetailDto, type GenerateEvent, type ModelVotesDto, type VariantDto } from '../shared/api';
 import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground } from '../shared/doc';
 import type { BannerDoc } from '../shared/schema';
 import { briefForPictures, cleanImage, imagePrompt } from '../server/src/ai/images';
@@ -659,5 +659,49 @@ describe('logos that bring their own background', () => {
     expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-2')).toBe(true);
     expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-3')).toBe(false);
     expect(await hasOwnBackground(app.deps.files, '/api/files/yc-woo-3-white')).toBe(false);
+  });
+});
+
+describe('weekly limit of each user', () => {
+  it('starts weeks on Monday at 0:00 Vietnam time', async () => {
+    const { weekStart } = await import('../server/src/limits');
+    // Wednesday 2 December 2026, 17:00 in Vietnam.
+    expect(weekStart(new Date('2026-12-02T10:00:00Z'))).toBe('2026-11-29T17:00:00.000Z');
+    // Monday 30 November 2026, 0:30 in Vietnam, is already in that week; 23:30 on Sunday is not.
+    expect(weekStart(new Date('2026-11-29T17:30:00Z'))).toBe('2026-11-29T17:00:00.000Z');
+    expect(weekStart(new Date('2026-11-29T16:30:00Z'))).toBe('2026-11-22T17:00:00.000Z');
+  });
+
+  it('stops a user who used up the week, shows the spending, and lets an administrator reset it', async () => {
+    const created = await admin.json('POST', '/api/admin/users', { email: 'bob@example.com', name: 'Bob', password: 'bob-password-1', role: 'user' });
+    const bobId = created.data.user.id as number;
+    const bob = new Session(app.url);
+    await bob.login('bob@example.com', 'bob-password-1');
+    const banner = (await bob.json<{ banner: BannerDetailDto }>('POST', '/api/banners', { styleId: 1 })).data.banner;
+
+    const limited = await admin.json<AdminUsersDto>('PUT', '/api/admin/users/limit', { weeklyLimitUsd: 30 });
+    expect(limited.data.weeklyLimitUsd).toBe(30);
+    // $31 spent this week, $5 the week before.
+    const db = app.deps.db;
+    db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, model, status, cost_usd, created_at) VALUES (?, ?, 'auto', 'anthropic', 'claude-opus-5-5', 'ok', 31, ?)`, bobId, banner.id, new Date().toISOString());
+    db.run(`INSERT INTO generations (user_id, banner_id, kind, provider, model, status, cost_usd, created_at) VALUES (?, ?, 'auto', 'anthropic', 'claude-opus-5-5', 'ok', 5, '2020-01-01T00:00:00.000Z')`, bobId, banner.id);
+
+    const refused = await bob.events(`/api/banners/${banner.id}/generate`, { text: ARTICLE });
+    expect(refused.status).toBe(429);
+    expect(refused.error.error).toMatchObject({ code: 'user_limit_reached', message: expect.stringContaining('$31.00 / $30.00') });
+
+    const list = (await admin.json<AdminUsersDto>('GET', '/api/admin/users')).data;
+    expect(list.users.find((u) => u.id === bobId)).toMatchObject({ weekCostUsd: 31, totalCostUsd: 36 });
+
+    const reset = await admin.json<{ user: AdminUserDto }>('POST', `/api/admin/users/${bobId}/reset-limit`);
+    expect(reset.data.user.weekCostUsd).toBe(0);
+    expect(reset.data.user.totalCostUsd).toBe(36);
+    mock.reply({ blocks: [answer()] });
+    const allowed = await bob.events<GenerateEvent>(`/api/banners/${banner.id}/generate`, { text: ARTICLE });
+    expect(allowed.status).toBe(200);
+
+    // Administrators have no limit; only administrators manage it.
+    expect((await bob.json('PUT', '/api/admin/users/limit', { weeklyLimitUsd: 0 })).status).toBe(403);
+    await admin.json('DELETE', `/api/admin/users/${bobId}`);
   });
 });
