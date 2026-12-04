@@ -36,7 +36,12 @@ export function applyPalette(doc: BannerDoc, palette: Palette): BannerDoc {
     background: palette.background,
     elements: doc.elements.map((el) => {
       if (el.role === 'title' && el.type === 'text') return { ...el, color: palette.title };
-      if (el.role === 'badge' && el.type === 'badge') return { ...el, fill: palette.badgeFill, color: palette.badgeText };
+      if (el.role === 'badge' && el.type === 'badge') {
+        const alpha = alphaOf(el.fill);
+        if (alpha >= 1) return { ...el, fill: palette.badgeFill, color: palette.badgeText };
+        const fill = withAlpha(palette.badgeFill, alpha);
+        return { ...el, fill, color: readableOn(palette.badgeText, shownOn(fill, palette.background)) };
+      }
       if (el.role === 'accent' && el.type === 'shape') return { ...el, fill: palette.badgeText };
       if (el.role === 'accent' && el.type === 'text') return { ...el, color: palette.badgeText };
       return el;
@@ -110,6 +115,70 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** Opacity of a "#rrggbb" (1) or "#rrggbbaa" colour, from 0 to 1. */
+export function alphaOf(hex: string): number {
+  return hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) / 255 : 1;
+}
+
+/** The colour with the given opacity: "#rrggbb" when fully opaque, "#rrggbbaa" otherwise. */
+export function withAlpha(hex: string, alpha: number): string {
+  const a = Math.max(0, Math.min(1, alpha));
+  const base = hex.slice(0, 7);
+  return a >= 1 ? base : `${base}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
+}
+
+/** The colour a see-through fill shows on a background. */
+export function shownOn(fill: string, background: string): string {
+  return mixHex(background.slice(0, 7), fill.slice(0, 7), alphaOf(fill));
+}
+
+/** Contrast that text of a badge needs on its box: WCAG's level for large bold text. */
+export const BADGE_TEXT_CONTRAST = 3;
+
+/**
+ * A colour of the same hue as `color` that reads on `against`: darker on a light box, lighter on a dark one.
+ * Hue and saturation stay, so a yellow becomes a gold rather than an olive. A colour that already reads is kept.
+ */
+export function readableOn(color: string, against: string, min = BADGE_TEXT_CONTRAST): string {
+  const base = color.slice(0, 7).toLowerCase();
+  const back = against.slice(0, 7);
+  if (contrastRatio(base, back) >= min) return base;
+  const [h, s, l] = hslOf(base);
+  const darker = luminance(back) > 0.4;
+  for (let step = 1; step <= 100; step++) {
+    const out = hexOfHsl(h, s, darker ? l - step / 100 : l + step / 100);
+    if (contrastRatio(out, back) >= min) return out;
+  }
+  return darker ? '#000000' : '#ffffff';
+}
+
+function hslOf(hex: string): [number, number, number] {
+  const [r, g, b] = rgbOf(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) / 6 : max === g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6;
+  return [h, s, l];
+}
+
+function hexOfHsl(h: number, s: number, lightness: number): string {
+  const l = Math.max(0, Math.min(1, lightness));
+  if (s === 0) return hexOf([l * 255, l * 255, l * 255]);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t: number) => {
+    const u = t < 0 ? t + 1 : t > 1 ? t - 1 : t;
+    if (u < 1 / 6) return p + (q - p) * 6 * u;
+    if (u < 1 / 2) return q;
+    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
+    return p;
+  };
+  return hexOf([channel(h + 1 / 3), channel(h), channel(h - 1 / 3)].map((v) => v * 255));
+}
+
 /** WCAG contrast ratio of two "#rrggbb" colours (1 to 21). */
 export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
@@ -172,9 +241,11 @@ export function paletteForBackground(background: string, palettes: Palette[], ti
   const boxless = palettes.length > 0 && palettes.every((p) => p.badgeFill.toLowerCase() === p.background.toLowerCase());
   if (boxless) return { background: bg, title: titleColor, badgeFill: bg, badgeText: accentOf(bg) };
   // A light brand colour keeps its colour: the title turns dark and the badge is white with a dark label.
-  if (wantsDarkTitle(bg, titleColor)) return { background: bg, title: DARK_TITLE, badgeFill: '#ffffff', badgeText: DARK_TITLE };
+  // The badge label takes the background's colour, as on the sample banners, deepened (or lightened) until it reads on the box.
+  if (wantsDarkTitle(bg, titleColor)) return { background: bg, title: DARK_TITLE, badgeFill: '#ffffff', badgeText: readableOn(bg, '#ffffff') };
   const light = luminance(titleColor) > 0.5;
-  return { background: bg, title: titleColor, badgeFill: mixHex(bg, light ? '#ffffff' : '#000000', 0.9), badgeText: bg };
+  const badgeFill = mixHex(bg, light ? '#ffffff' : '#000000', 0.9);
+  return { background: bg, title: titleColor, badgeFill, badgeText: readableOn(bg, badgeFill) };
 }
 
 /**

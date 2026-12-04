@@ -63,6 +63,23 @@ export function upgradeBuiltInStyles(db: Db, settings: Settings, files: FileStor
     settings.set('seed_palettes', '3');
   }
 
+  // The light yellows first shipped with a dark badge label; they take the gold of their own colour now.
+  if (settings.get('seed_yellow_labels') !== '1') {
+    const gold: Record<string, string> = { '#ffc933': '#bd8b00', '#ffe066': '#b28e00' };
+    for (const row of db.all<{ id: number; config: string }>('SELECT id, config FROM styles')) {
+      const style = JSON.parse(row.config) as StyleConfig;
+      let changed = false;
+      style.palettes = style.palettes.map((p) => {
+        const label = gold[p.background.toLowerCase()];
+        if (!label || p.badgeText.toLowerCase() !== '#22252e') return p;
+        changed = true;
+        return { ...p, badgeText: label };
+      });
+      if (changed) db.run('UPDATE styles SET config = ?, updated_at = ? WHERE id = ?', JSON.stringify(style), now(), row.id);
+    }
+    settings.set('seed_yellow_labels', '1');
+  }
+
   if (settings.get('seed_ninjateam') !== '1') {
     const dir = path.join(config.seedDir, 'ninjateam');
     for (const file of [...NINJA_ASSETS, ...NINJA_REFERENCES]) {

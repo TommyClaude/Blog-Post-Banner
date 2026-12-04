@@ -1,7 +1,7 @@
 // Plugin icons (rounded corners, colours), cut-out edges, light backgrounds and logos beside a picture.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, DARK_TITLE, paletteForBackground, readableBackground, withPlate } from '../shared/doc';
+import { alphaOf, applyPalette, contrastRatio, DARK_TITLE, paletteForBackground, readableBackground, readableOn, shownOn, withAlpha, withPlate } from '../shared/doc';
 import { placePicture } from '../server/src/ai/artworks';
 import { cleanImage } from '../server/src/ai/images';
 import { serverMeasurer } from '../server/src/render';
@@ -117,5 +117,35 @@ describe('plates behind pictures', () => {
     expect(on).toMatchObject({ x: 88, y: 38, w: 184, h: 66 });
     expect(withPlate(on, false)).toEqual(logo);
     expect(withPlate(on, true, '#000000').plate!.fill).toBe('#000000');
+  });
+});
+
+describe('badge labels', () => {
+  it('take the background colour, deepened until they read on the box', () => {
+    // Light grey on a paler grey box would barely show: it turns a darker grey-blue of the same hue.
+    const grey = paletteForBackground('#e3e7ee', [], '#ffffff');
+    expect(contrastRatio(grey.badgeText, grey.badgeFill)).toBeGreaterThanOrEqual(3);
+    // A brand yellow keeps a gold label on its white badge instead of a dark one.
+    const yellow = paletteForBackground('#ffcb0a', [], '#ffffff');
+    expect(yellow.badgeFill).toBe('#ffffff');
+    expect(contrastRatio(yellow.badgeText, '#ffffff')).toBeGreaterThanOrEqual(3);
+    expect(yellow.badgeText).not.toBe(DARK_TITLE);
+    // A colour that already reads stays as it is.
+    expect(readableOn('#7f54b3', '#f2eef7')).toBe('#7f54b3');
+  });
+
+  it('keep a see-through box see-through through a palette change, and readable', () => {
+    expect(withAlpha('#ffffff', 0.5)).toBe('#ffffff80');
+    expect(alphaOf('#ffffff80')).toBeCloseTo(0.5, 2);
+    expect(withAlpha('#ffffff80', 1)).toBe('#ffffff');
+    const doc = applyPalette(yayConfig.template, yayConfig.palettes[0]);
+    const badge = doc.elements.find((e) => e.role === 'badge')!;
+    if (badge.type !== 'badge') throw new Error('no badge');
+    const faded = { ...doc, elements: doc.elements.map((e) => (e.id === badge.id ? { ...badge, fill: withAlpha(badge.fill, 0.2) } : e)) };
+    const next = applyPalette(faded, paletteForBackground('#e3e7ee', [], '#ffffff'));
+    const after = next.elements.find((e) => e.role === 'badge')!;
+    if (after.type !== 'badge') throw new Error('no badge');
+    expect(alphaOf(after.fill)).toBeCloseTo(0.2, 2);
+    expect(contrastRatio(after.color, shownOn(after.fill, next.background))).toBeGreaterThanOrEqual(3);
   });
 });

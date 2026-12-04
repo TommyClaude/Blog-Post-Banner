@@ -599,7 +599,7 @@ function BannerEditor({ loaded }: { loaded: Loaded }) {
                   )}
                   <div className="variant-meta">
                     <span title={variantTooltip(variant)}>
-                      {t('Mẫu {n} · {source}', { n: index + 1, source: sourceLabel(variant, variants) })}
+                      {t('Mẫu {n} · {source}', { n: index + 1, source: sourceLabel(variant) })}
                     </span>
                     <VariantMenu
                       canDelete={variants.length > 1}
@@ -715,11 +715,10 @@ function groupByMaker(variants: VariantDto[]): VariantDto[] {
     .map(({ v }) => v);
 }
 
-/** Who made a variant; the model is named when the banner has variants by two models of the same AI. */
-function sourceLabel(variant: VariantDto, all: VariantDto[]): string {
+/** Who made a variant, with the model's name when an AI made it ("Gemini Nano Banana 2.1"). */
+function sourceLabel(variant: VariantDto): string {
   const source = t(variantSource(variant));
-  const sameMaker = all.filter((v) => v.provider && v.provider === variant.provider && v.model);
-  return variant.model && new Set(sameMaker.map((v) => v.model)).size > 1 ? `${source} ${modelName(variant.model)}` : source;
+  return variant.model ? `${source} ${modelName(variant.model)}` : source;
 }
 
 /** Tooltip of a variant: who made it, with the model's name ("Claude Fable 5.2"). */

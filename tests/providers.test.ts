@@ -239,7 +239,9 @@ describe('variants with pictures from image models', () => {
     for (const v of pictures) {
       expect(v.origin).toBe('auto');
       expect(v.doc.elements.find((e) => e.role === 'title')).toMatchObject({ text: 'How to Migrate\nfrom Shopify to\nWooCommerce' });
-      expect(v.doc.elements.find((e) => e.role === 'badge')).toMatchObject({ text: 'TUTORIALS', color: v.doc.background });
+      // The badge label takes the background's colour, deepened where it would not read on the box.
+      const label = paletteForBackground(v.doc.background, getStyle(app.deps.db, 1).config.palettes).badgeText;
+      expect(v.doc.elements.find((e) => e.role === 'badge')).toMatchObject({ text: 'TUTORIALS', color: label });
       expect(v.doc.elements.map((e) => e.role)).toEqual(claude.doc.elements.map((e) => e.role));
       const el = v.doc.elements.find((e) => e.role === 'illustration')!;
       if (el.type !== 'image') throw new Error('not a picture');

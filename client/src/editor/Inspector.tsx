@@ -1,7 +1,7 @@
 // Properties of the selected element, or of the banner when nothing is selected.
 import { ArrowDown, ArrowUp, BringToFront, Copy, Eye, EyeOff, Lock, LockOpen, SendToBack, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { applyPalette, matchPalette, paletteForBackground, replaceSvgColor, svgColors, withPlate } from '../../../shared/doc';
+import { alphaOf, applyPalette, matchPalette, paletteForBackground, readableOn, replaceSvgColor, shownOn, svgColors, withAlpha, withPlate } from '../../../shared/doc';
 import { FONT_FAMILIES, FONT_WEIGHTS, WEIGHT_LABELS } from '../../../shared/fonts';
 import { fileUrl, ROLES, type BadgeElement, type BannerElement, type ImageElement, type Role, type ShapeElement, type StyleAsset, type SvgElement, type TextElement } from '../../../shared/schema';
 import { api, errorMessage } from '../api';
@@ -150,6 +150,7 @@ function BadgeFields({ el }: { el: BadgeElement }) {
   // The style editor can hold a category row that is still being typed; it has no label to offer yet.
   const categories = styleCategories.filter((c) => c.label.trim());
   const swatches = useSwatches();
+  const background = useEditor((s) => s.doc.background);
   return (
     <>
       <Section title={t('Nội dung')}>
@@ -176,7 +177,20 @@ function BadgeFields({ el }: { el: BadgeElement }) {
       </Section>
       <Section title={t('Khung badge')}>
         <Field label={t('Màu nền badge')}>
-          <ColorInput value={el.fill} swatches={swatches} onChange={(fill) => patch(el.id, { fill }, `fill:${el.id}`)} />
+          <ColorInput value={el.fill.slice(0, 7)} swatches={swatches} onChange={(fill) => patch(el.id, { fill: withAlpha(fill, alphaOf(el.fill)) }, `fill:${el.id}`)} />
+        </Field>
+        <Field label={t('Độ đậm nền badge (%)')}>
+          <NumberInput
+            value={Math.round(alphaOf(el.fill) * 100)}
+            min={0}
+            max={100}
+            digits={0}
+            onChange={(v) => {
+              // The box shows more of the banner as it fades: the label changes only if it would stop reading.
+              const fill = withAlpha(el.fill, v / 100);
+              patch(el.id, { fill, color: readableOn(el.color, shownOn(fill, background)) }, `fillAlpha:${el.id}`);
+            }}
+          />
         </Field>
         <Grid>
           <Field label={t('Bo góc')}>
