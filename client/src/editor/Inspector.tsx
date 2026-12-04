@@ -277,6 +277,14 @@ function ImageFields({ el }: { el: ImageElement }) {
     return asset ? { src: fileUrl(asset.fileId), assetKey: asset.key, name: asset.name } : {};
   };
 
+  // A plate switched on by hand takes the colour that shows the logo: the Woo purple (or a dark tone) behind
+  // white letters, white behind anything else.
+  const togglePlate = async (on: boolean) => {
+    const look = on ? await measureLogo(el.src) : null;
+    const fill = look?.light ? (el.assetKey?.startsWith('woo') ? WOO_PURPLE : '#22252e') : '#ffffff';
+    store.getState().change((doc) => ({ ...doc, elements: doc.elements.map((x) => (x.id === el.id && x.type === 'image' ? withPlate(x, on, fill) : x)) }));
+  };
+
   const pickAsset = async (asset: StyleAsset) => {
     const r2 = (n: number) => Math.round(n * 100) / 100;
     // A bare logo (a wordmark with nothing around it) gets a plate so it reads on the banner: white behind coloured
@@ -333,7 +341,7 @@ function ImageFields({ el }: { el: ImageElement }) {
         {t('Tải ảnh khác lên')}
       </Button>
       <label className="check" title={t('Một tấm nền bo góc có bóng nhẹ phía sau ảnh, để logo dễ nhìn khi đặt trên hình nhiều chi tiết.')}>
-        <input type="checkbox" checked={Boolean(el.plate)} onChange={(e) => store.getState().change((doc) => ({ ...doc, elements: doc.elements.map((x) => (x.id === el.id && x.type === 'image' ? withPlate(x, e.target.checked) : x)) }))} />
+        <input type="checkbox" checked={Boolean(el.plate)} onChange={(e) => void togglePlate(e.target.checked)} />
         <span>{t('Nền quanh ảnh')}</span>
       </label>
       {el.plate && (
